@@ -1,15 +1,18 @@
 {
+  "include": ["src", "*.config.ts"],
   "compilerOptions": {
-    "baseUrl": ".",
-    "esModuleInterop": true,
-    "module": "commonjs",
-    "noImplicitAny": true,
-    "outDir": "dist",
-    "paths": {
-      "*": ["node_modules/*"]
-    },
-    "sourceMap": true,
-    "typeRoots": ["node_modules/@types", "./packages/server/src/typings"]
-  },
-  "include": ["electron/**/*"]
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "types": ["node", "vite/client"],
+    "paths": { "@/*": ["./src/*"] },
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true
+  }
 }

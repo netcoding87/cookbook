@@ -1,0 +1,10 @@
+.git
+.agents
+.env
+.env.*
+!.env.example
+node_modules
+legacy
+.output
+.tanstack
+coverage

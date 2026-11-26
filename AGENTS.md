@@ -1,0 +1,48 @@
+# Agent instructions
+
+This is a living document. Keep it and the README current when architecture,
+dependencies, commands, or conventions change.
+
+## Workflow
+
+- Work on a separate feature branch for every feature; do not develop on the
+  main branch.
+- Use Conventional Commits for all commits.
+- Use OpenSpec for feature development: create and maintain the relevant change
+  artifacts before implementation, then keep specifications and tasks in sync.
+- Treat the previous application as legacy reference material, not as the basis
+  for an in-place migration.
+- Follow established standards and existing library features rather than
+  introducing unnecessary custom infrastructure.
+- Add focused tests for new behavior and run the relevant checks.
+
+## Target architecture
+
+- Rebuild the application with TypeScript, TanStack Start and TanStack DB
+  collections backed by PostgreSQL and ElectricSQL.
+- Use Chakra UI v3 for the interface and Drizzle for schema migrations, following
+  the neighboring checkpad project where appropriate.
+- The production Compose configuration must use a standalone PostgreSQL
+  instance; local PostgreSQL belongs in the Compose override.
+- Local development runs the app on the host with Vite. The default local
+  Compose stack starts PostgreSQL and ElectricSQL, not the app container.
+- The initial application has no authentication and must not be exposed
+  publicly without appropriate access controls.
+
+## Conventions and verification
+
+- Keep recipe IDs distinct even when names are equal. Validate input on the
+  server and report persistence and synchronization errors to the user.
+- Use strict TypeScript and `@/*` aliases for application imports. Follow the
+  existing Prettier configuration: single quotes, no semicolons and trailing
+  commas.
+- Sort JSX props alphabetically, with spread props last. Do not reorder or
+  reformat upstream Chakra snippets in `src/components/ui/`.
+- Co-locate focused Vitest tests with the code they exercise. Before completing
+  a change, run `npm run test`, `npm run typecheck`, `npm run lint`,
+  `npm run format`, and `npm run build` as applicable.
+- Do not edit `src/routeTree.gen.ts` or Drizzle-generated migration metadata by
+  hand. Generate and commit schema migrations.
+- Keep production `docker-compose.yaml` independent of the local PostgreSQL
+  service; `docker-compose.override.yaml` is local only.
+- Do not include credentials in commits, logs, or OpenSpec artifacts.
