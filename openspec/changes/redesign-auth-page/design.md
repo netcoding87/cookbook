@@ -51,8 +51,9 @@ necessary for the requested workflow.
 Use the existing next-themes provider and its selected `theme` value, rather
 than only the resolved light/dark value, to expose system, light, and dark.
 Set the system default explicitly and retain browser-local persistence and
-live OS preference updates. Render an accessible selector on authentication
-and in the signed-in interface, sharing the same provider. Handle
+live OS preference updates. Render an accessible icon-triggered menu on
+authentication and in the signed-in interface, sharing the same provider.
+Place the authentication trigger at the top right of the form panel. Handle
 server-rendering and hydration without showing an incorrect selected value;
 preserve any valid previously stored choice. This avoids a new account
 preference or a custom persistence mechanism.

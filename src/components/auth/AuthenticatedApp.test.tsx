@@ -1,9 +1,18 @@
 // @vitest-environment jsdom
-import { ChakraProvider, defaultSystem } from '@chakra-ui/react'
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 import { AuthenticatedApp } from './AuthenticatedApp'
+import { Provider } from '@/components/ui/provider'
 
 const authMocks = vi.hoisted(() => ({
   useSession: vi.fn(),
@@ -33,20 +42,164 @@ vi.mock('@/components/recipes/RecipesPage', () => ({
   RecipesPage: () => <div>Private recipes</div>,
 }))
 
+let systemIsDark = false
+const themeListeners = new Set<(event: MediaQueryListEvent) => void>()
+
+beforeAll(() => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  )
+})
+
+beforeEach(() => {
+  systemIsDark = false
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((query: string) => ({
+      matches: query === '(prefers-color-scheme: dark)' && systemIsDark,
+      media: query,
+      addListener: (listener: (event: MediaQueryListEvent) => void) => {
+        if (query === '(prefers-color-scheme: dark)')
+          themeListeners.add(listener)
+      },
+      removeListener: (listener: (event: MediaQueryListEvent) => void) => {
+        themeListeners.delete(listener)
+      },
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })),
+  )
+})
+
 afterEach(() => {
   cleanup()
+  localStorage.clear()
+  document.documentElement.classList.remove('light', 'dark')
+  themeListeners.clear()
   vi.clearAllMocks()
+})
+
+afterAll(() => {
+  vi.unstubAllGlobals()
 })
 
 function renderApp() {
   return render(
-    <ChakraProvider value={defaultSystem}>
+    <Provider>
       <AuthenticatedApp />
-    </ChakraProvider>,
+    </Provider>,
   )
 }
 
+async function expectSelectedTheme(name: string) {
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Darstellung' }),
+  )
+  const selected = await screen.findByRole('menuitemradio', {
+    name,
+    checked: true,
+  })
+  expect(selected).toBeVisible()
+  expect(selected.querySelectorAll('svg')).toHaveLength(1)
+  await userEvent.keyboard('{Escape}')
+}
+
+async function selectTheme(name: string) {
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Darstellung' }),
+  )
+  await userEvent.click(await screen.findByRole('menuitemradio', { name }))
+}
+
 describe('AuthenticatedApp', () => {
+  it('allows the appearance menu to be operated with the keyboard', async () => {
+    authMocks.useSession.mockReturnValue({
+      data: null,
+      isPending: false,
+      error: null,
+    })
+    renderApp()
+
+    const trigger = await screen.findByRole('button', { name: 'Darstellung' })
+    await userEvent.tab()
+    expect(trigger).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    expect(await screen.findByRole('menu')).toBeVisible()
+    await userEvent.keyboard('{ArrowDown}{Enter}')
+    expect(localStorage.getItem('theme')).toBe('dark')
+    await waitFor(() => expect(trigger).toHaveFocus())
+  })
+
+  it('defaults to system and follows changes to the system appearance', async () => {
+    authMocks.useSession.mockReturnValue({
+      data: null,
+      isPending: false,
+      error: null,
+    })
+    renderApp()
+
+    await expectSelectedTheme('System')
+    await waitFor(() => expect(document.documentElement).toHaveClass('light'))
+
+    systemIsDark = true
+    act(() => {
+      for (const listener of themeListeners) {
+        listener({ matches: true } as MediaQueryListEvent)
+      }
+    })
+    await waitFor(() => expect(document.documentElement).toHaveClass('dark'))
+    await expectSelectedTheme('System')
+  })
+
+  it('persists the selected appearance across session changes and remounts', async () => {
+    authMocks.useSession.mockReturnValue({
+      data: null,
+      isPending: false,
+      error: null,
+    })
+    const app = renderApp()
+
+    await selectTheme('Dunkel')
+    expect(localStorage.getItem('theme')).toBe('dark')
+    await waitFor(() => expect(document.documentElement).toHaveClass('dark'))
+
+    authMocks.useSession.mockReturnValue({
+      data: { user: { email: 'alex@example.com', emailVerified: true } },
+      isPending: false,
+      error: null,
+    })
+    app.rerender(
+      <Provider>
+        <AuthenticatedApp />
+      </Provider>,
+    )
+    await expectSelectedTheme('Dunkel')
+
+    authMocks.useSession.mockReturnValue({
+      data: null,
+      isPending: false,
+      error: null,
+    })
+    app.rerender(
+      <Provider>
+        <AuthenticatedApp />
+      </Provider>,
+    )
+    await expectSelectedTheme('Dunkel')
+
+    app.unmount()
+    renderApp()
+    await expectSelectedTheme('Dunkel')
+    await selectTheme('Hell')
+    expect(localStorage.getItem('theme')).toBe('light')
+    await waitFor(() => expect(document.documentElement).toHaveClass('light'))
+  })
+
   it('does not render recipes without a verified session', () => {
     authMocks.useSession.mockReturnValue({
       data: null,
@@ -93,9 +246,20 @@ describe('AuthenticatedApp', () => {
     await userEvent.type(screen.getByLabelText('Passwort'), 'Password123')
     await userEvent.click(screen.getByRole('button', { name: 'Registrieren' }))
 
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'alex@example.com',
+    const message = await screen.findByRole('status')
+    expect(message).toHaveTextContent(
+      'Bitte bestätige deine E-Mail-Adresse, bevor du dich anmeldest. Prüfe dein Postfach und ggf. den Spam-Ordner. Falls du keine Mail erhalten hast, kannst du einen neuen Bestätigungslink anfordern.',
     )
+    const illustration = screen
+      .getByRole('main')
+      .querySelector('svg[viewBox="0 0 891.191 800"]')
+    expect(illustration).toHaveAttribute('aria-hidden', 'true')
+    const heading = screen.getByRole('heading', { name: 'E-Mail bestätigen' })
+    expect(illustration?.compareDocumentPosition(heading)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+    expect(screen.getByRole('main')).toContainElement(heading)
+    expect(screen.getByLabelText('Darstellung')).toBeVisible()
     expect(authMocks.signUpEmail).toHaveBeenCalledWith({
       name: 'Alex',
       email: 'alex@example.com',

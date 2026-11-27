@@ -82,7 +82,7 @@ export function RecipesPage() {
                 value={name}
               />
             </Field.Root>
-            <Button colorPalette="green" disabled={pending} type="submit">
+            <Button disabled={pending} type="submit">
               Rezept anlegen
             </Button>
           </Stack>

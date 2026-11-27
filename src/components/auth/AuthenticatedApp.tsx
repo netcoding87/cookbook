@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Box, Button, Container, Stack, Text } from '@chakra-ui/react'
 import { AuthPage } from './AuthPage'
 import { RecipesPage } from '@/components/recipes/RecipesPage'
+import { ThemeSelect } from '@/components/ThemeSelect'
 import { authClient } from '@/lib/auth-client'
 import { getAuthErrorMessage } from '@/lib/auth-errors'
 
@@ -103,6 +104,7 @@ export function AuthenticatedApp() {
         >
           <Text>{session.user.email}</Text>
           <Stack direction={{ base: 'column', md: 'row' }} gap={2}>
+            <ThemeSelect />
             <Button
               colorPalette="red"
               onClick={() => {

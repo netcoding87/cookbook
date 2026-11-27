@@ -63,6 +63,13 @@ cookbook/
 The legacy app and its data are not migrated. The new app uses a separate
 dataset.
 
+### Authentication image
+
+The authentication screen uses the local JPEG at `public/login-image.jpg`.
+Replace this file with another JPEG using the same name to change the image;
+wide screens crop it to fill the image panel. Rebuild and redeploy the app (or
+rebuild the Docker image) to include the replacement.
+
 ## Getting Started
 
 ### Requirements

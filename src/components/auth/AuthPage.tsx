@@ -2,8 +2,8 @@ import { useState } from 'react'
 import {
   Box,
   Button,
-  Container,
   Field,
+  Flex,
   Heading,
   Input,
   Link,
@@ -12,11 +12,13 @@ import {
   VisuallyHidden,
 } from '@chakra-ui/react'
 import { FaApple, FaGoogle, FaMicrosoft } from 'react-icons/fa'
-import type { FormEvent } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import type { IconType } from 'react-icons'
 import { authClient } from '@/lib/auth-client'
 import { getAuthErrorMessage } from '@/lib/auth-errors'
 import { PasswordInput } from '@/components/ui/password-input'
+import { ThemeSelect } from '@/components/ThemeSelect'
+import { VerificationIllustration } from '@/components/auth/VerificationIllustration'
 import {
   getPasswordRequirements,
   isValidPassword,
@@ -26,6 +28,37 @@ import {
 
 type AuthMode = 'sign-in' | 'sign-up'
 type SocialProvider = 'google' | 'microsoft' | 'apple'
+
+function AuthLayout({ children }: { children: ReactNode }) {
+  return (
+    <Flex minH="100dvh">
+      <Flex
+        as="main"
+        direction="column"
+        flexShrink={0}
+        minH="100dvh"
+        width={{ base: 'full', md: '45%', lg: '38%' }}
+      >
+        <Flex justify="end" pt={4} px={4}>
+          <ThemeSelect />
+        </Flex>
+        <Flex align="center" flex="1" px={{ base: 6, md: 10, lg: 14 }} py={10}>
+          <Box maxW="sm" mx="auto" width="full">
+            {children}
+          </Box>
+        </Flex>
+      </Flex>
+      <Box
+        aria-hidden="true"
+        backgroundImage="url('/login-image.jpg')"
+        backgroundPosition="center"
+        backgroundSize="cover"
+        display={{ base: 'none', md: 'block' }}
+        flex="1"
+      />
+    </Flex>
+  )
+}
 
 const socialProviders: Array<{
   id: SocialProvider
@@ -174,16 +207,16 @@ export function AuthPage() {
 
   if (verificationSent) {
     return (
-      <Container maxW="md" py={{ base: 8, md: 16 }}>
+      <AuthLayout>
         <Stack gap={6}>
-          <Heading as="h1" size="xl">
+          <VerificationIllustration />
+          <Heading as="h1" mt={6} size="xl">
             E-Mail bestätigen
           </Heading>
           <Text role="status">
             Bitte bestätige deine E-Mail-Adresse, bevor du dich anmeldest. Prüfe
-            dein Postfach und den Spam-Ordner. Falls ein unbestätigtes Konto für{' '}
-            {email.trim()} besteht, kannst du einen neuen Bestätigungslink
-            anfordern.
+            dein Postfach und ggf. den Spam-Ordner. Falls du keine Mail erhalten
+            hast, kannst du einen neuen Bestätigungslink anfordern.
           </Text>
           {error && (
             <Text color="fg.error" role="alert">
@@ -201,7 +234,6 @@ export function AuthPage() {
             Bestätigungslink erneut senden
           </Button>
           <Button
-            colorPalette="green"
             disabled={pending}
             onClick={() => {
               setVerificationSent(false)
@@ -214,12 +246,12 @@ export function AuthPage() {
             Zur Anmeldung
           </Button>
         </Stack>
-      </Container>
+      </AuthLayout>
     )
   }
 
   return (
-    <Container maxW="md" py={{ base: 8, md: 16 }}>
+    <AuthLayout>
       <Stack gap={6}>
         <Stack gap={2}>
           <Heading as="h1" size="2xl">
@@ -301,7 +333,7 @@ export function AuthPage() {
                 {error}
               </Text>
             )}
-            <Button colorPalette="green" disabled={pending} type="submit">
+            <Button disabled={pending} type="submit">
               {pending
                 ? 'Bitte warten …'
                 : mode === 'sign-in'
@@ -323,7 +355,7 @@ export function AuthPage() {
             </Button>
           ))}
         </Stack>
-        <Text textAlign="center">
+        <Text color="fg.muted" textAlign="center">
           {mode === 'sign-in' ? 'Noch kein Konto? ' : 'Schon registriert? '}
           <Link asChild color="fg.info" textDecoration="underline">
             <button
@@ -339,6 +371,6 @@ export function AuthPage() {
           </Link>
         </Text>
       </Stack>
-    </Container>
+    </AuthLayout>
   )
 }
