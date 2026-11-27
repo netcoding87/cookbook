@@ -2,27 +2,27 @@
 
 ## Why
 
-Die lokale Entwicklung soll ausschließlich über den Vite-Server auf dem Host
-statt über einen App-Container erfolgen.
+Local development should use only the Vite server on the host instead of an
+app container.
 
 ## What Changes
 
-- Der lokale Compose-Standard startet nur PostgreSQL und ElectricSQL.
-- Die README beschreibt einen einzigen lokalen Entwicklungsablauf mit Vite.
-- Das produktive Compose-Setup mit App-Container bleibt unverändert.
+- The default local Compose configuration starts only PostgreSQL and ElectricSQL.
+- The README describes a single local development workflow using Vite.
+- The production Compose setup with an app container remains unchanged.
 
 ## Capabilities
 
 ### New Capabilities
 
-Keine.
+None.
 
 ### Modified Capabilities
 
-- `application-deployment`: Lokaler Compose-Start und Vite-Entwicklung werden
-  eindeutig voneinander abgegrenzt.
+- `application-deployment`: Local Compose startup and Vite development are
+  clearly distinguished.
 
 ## Impact
 
-Betroffen sind das lokale Compose-Override, die README und die Agentenregeln.
-Das Deployment mit der produktiven Compose-Datei bleibt unverändert.
+The local Compose override, README, and agent rules are affected. Deployment
+using the production Compose file remains unchanged.

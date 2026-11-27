@@ -2,8 +2,8 @@
 
 ## Purpose
 
-Rezepte mit eindeutiger Identität dauerhaft verwalten und ihre Änderungen
-zwischen Benutzern synchronisieren.
+Persistently manage recipes with unique identities and synchronize their
+changes between users.
 
 ## Requirements
 
@@ -57,14 +57,14 @@ without affecting other recipes with the same name.
 - **WHEN** a user attempts to delete a recipe owned by another user
 - **THEN** the recipe remains unchanged and is not disclosed to the requesting user
 
-### Requirement: Fehler anzeigen
+### Requirement: Display errors
 
-Das System SHALL Fehler beim Laden, Anlegen und Löschen sichtbar melden.
+The system SHALL visibly report errors when loading, creating, and deleting recipes.
 
-#### Scenario: Speichern schlägt fehl
+#### Scenario: Saving fails
 
-- **WHEN** ein Rezept nicht gespeichert werden kann
-- **THEN** wird der Fehler angezeigt und kein dauerhafter Erfolg vorgetäuscht
+- **WHEN** a recipe cannot be saved
+- **THEN** the error is displayed and no persistent success is falsely reported
 
 ### Requirement: Delete recipes when an account is deleted
 

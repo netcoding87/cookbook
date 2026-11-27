@@ -1,19 +1,19 @@
 ## MODIFIED Requirements
 
-### Requirement: Lokaler Betrieb
+### Requirement: Local operation
 
-Das System SHALL lokal PostgreSQL über ein Compose-Override bereitstellen und
-Rezeptdaten über Container-Neustarts hinweg erhalten. Der lokale
-Compose-Standard SHALL nur PostgreSQL und ElectricSQL starten; die App SHALL
-lokal über den Vite-Entwicklungsserver auf dem Host ausgeführt werden.
+The system SHALL provide PostgreSQL locally through a Compose override and
+preserve recipe data across container restarts. The default local Compose
+configuration SHALL start only PostgreSQL and ElectricSQL; the app SHALL run
+locally on the host through the Vite development server.
 
-#### Scenario: Lokale Datenbank starten
+#### Scenario: Start the local database
 
-- **WHEN** die lokale Compose-Konfiguration gestartet wird
-- **THEN** steht PostgreSQL mit aktivierter logischer Replikation zur Verfügung
+- **WHEN** the local Compose configuration is started
+- **THEN** PostgreSQL is available with logical replication enabled
 
-#### Scenario: Lokale Entwicklung starten
+#### Scenario: Start local development
 
-- **WHEN** die lokale Compose-Konfiguration ohne zusätzliches Profil gestartet wird
-- **THEN** laufen PostgreSQL und ElectricSQL, aber kein App-Container
-- **AND** die App wird mit dem lokalen Vite-Entwicklungsserver gestartet
+- **WHEN** the local Compose configuration is started without an additional profile
+- **THEN** PostgreSQL and ElectricSQL are running, but no app container is running
+- **AND** the app is started with the local Vite development server

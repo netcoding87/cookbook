@@ -2,38 +2,38 @@
 
 ## Purpose
 
-Die Anwendung lokal und mit einer externen PostgreSQL-Instanz betreiben und
-den erforderlichen Zugriffsschutz für die Version ohne Anmeldung sicherstellen.
+Run the application locally and with an external PostgreSQL instance, and
+ensure the required access protection for the unauthenticated version.
 
 ## Requirements
 
-### Requirement: Lokaler Betrieb
+### Requirement: Local operation
 
-Das System SHALL lokal PostgreSQL über ein Compose-Override bereitstellen und
-Rezeptdaten über Container-Neustarts hinweg erhalten. Der lokale
-Compose-Standard SHALL nur PostgreSQL und ElectricSQL starten; die App SHALL
-lokal über den Vite-Entwicklungsserver auf dem Host ausgeführt werden.
+The system SHALL provide PostgreSQL locally through a Compose override and
+preserve recipe data across container restarts. The default local Compose
+configuration SHALL start only PostgreSQL and ElectricSQL; the app SHALL run
+locally on the host through the Vite development server.
 
-#### Scenario: Lokale Datenbank starten
+#### Scenario: Start the local database
 
-- **WHEN** die lokale Compose-Konfiguration gestartet wird
-- **THEN** steht PostgreSQL mit aktivierter logischer Replikation zur Verfügung
+- **WHEN** the local Compose configuration is started
+- **THEN** PostgreSQL is available with logical replication enabled
 
-#### Scenario: Lokale Entwicklung starten
+#### Scenario: Start local development
 
-- **WHEN** die lokale Compose-Konfiguration ohne zusätzliches Profil gestartet wird
-- **THEN** laufen PostgreSQL und ElectricSQL, aber kein App-Container
-- **AND** die App wird mit dem lokalen Vite-Entwicklungsserver gestartet
+- **WHEN** the local Compose configuration is started without an additional profile
+- **THEN** PostgreSQL and ElectricSQL are running, but no app container is running
+- **AND** the app is started with the local Vite development server
 
-### Requirement: Externer PostgreSQL-Server
+### Requirement: External PostgreSQL server
 
-Die produktive Compose-Konfiguration MUST ohne lokale PostgreSQL-Instanz
-auskommen und einen konfigurierten externen Server verwenden.
+The production Compose configuration MUST run without a local PostgreSQL
+instance and use a configured external server.
 
-#### Scenario: Deployment konfigurieren
+#### Scenario: Configure deployment
 
-- **WHEN** nur die produktive Compose-Datei verwendet wird
-- **THEN** verbinden sich Anwendung und ElectricSQL mit dem externen PostgreSQL
+- **WHEN** only the production Compose file is used
+- **THEN** the application and ElectricSQL connect to the external PostgreSQL server
 
 ### Requirement: Provide protected application access
 

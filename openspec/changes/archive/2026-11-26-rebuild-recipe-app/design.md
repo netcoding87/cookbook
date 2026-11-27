@@ -2,35 +2,35 @@
 
 ## Context
 
-Die Legacy-Anwendung dient ausschließlich als Referenz. Die neue Anwendung
-orientiert sich an der Struktur von checkpad und verwendet PostgreSQL als
-dauerhafte Datenquelle.
+The legacy application is used only as a reference. The new application
+follows the structure of checkpad and uses PostgreSQL as its persistent data
+source.
 
 ## Goals / Non-Goals
 
-- Rezepte nach ID anlegen, auflisten und löschen, auch bei gleichen Namen.
-- Änderungen über ElectricSQL und TanStack DB zwischen Clients synchronisieren.
-- Lokal per Compose-Override PostgreSQL bereitstellen; im Deployment einen
-  externen PostgreSQL-Server verwenden.
-- Keine Anmeldung, Datenmigration, Rezeptbearbeitung oder weiteren Rezeptfelder.
+- Create, list, and delete recipes by ID, including recipes with duplicate names.
+- Synchronize changes between clients through ElectricSQL and TanStack DB.
+- Provide PostgreSQL locally through a Compose override; use an external
+  PostgreSQL server in deployment.
+- No authentication, data migration, recipe editing, or additional recipe fields.
 
 ## Decisions
 
-- TanStack Start stellt Oberfläche und serverseitige APIs bereit; Chakra UI v3
-  implementiert die Oberfläche.
-- Drizzle verwaltet Schema und Migrationen. ElectricSQL synchronisiert
-  PostgreSQL-Daten über einen serverseitigen Proxy in eine TanStack-Collection;
-  Schreibzugriffe laufen über die Anwendung und geben die Transaktions-ID zur
-  Synchronisierung zurück.
-- Die produktive Compose-Datei enthält keine PostgreSQL-Instanz; das lokale
-  Override ergänzt eine persistente PostgreSQL-Instanz mit logischer Replikation.
-- Der Zugriff muss außerhalb der Anwendung geschützt werden, solange es keine
-  Authentifizierung gibt.
+- TanStack Start provides the UI and server-side APIs; Chakra UI v3 implements
+  the UI.
+- Drizzle manages the schema and migrations. ElectricSQL synchronizes
+  PostgreSQL data into a TanStack collection through a server-side proxy;
+  writes go through the application and return the transaction ID for
+  synchronization.
+- The production Compose file contains no PostgreSQL instance; the local
+  override adds a persistent PostgreSQL instance with logical replication.
+- Access must be protected outside the application while authentication is
+  unavailable.
 
 ## Risks / Trade-offs
 
-- ElectricSQL benötigt logische Replikation und passende Rechte auf dem externen
-  PostgreSQL-Server.
-- Fehler bei Datenbank oder Synchronisierung müssen sichtbar bleiben; optimistische
-  Änderungen dürfen nicht fälschlich als dauerhaft gespeichert erscheinen.
-- Unauthentifizierte Schreibzugriffe sind für eine öffentliche Anwendung ungeeignet.
+- ElectricSQL requires logical replication and appropriate permissions on the
+  external PostgreSQL server.
+- Database and synchronization errors must remain visible; optimistic changes
+  must not be falsely presented as persistently saved.
+- Unauthenticated writes are unsuitable for a public application.

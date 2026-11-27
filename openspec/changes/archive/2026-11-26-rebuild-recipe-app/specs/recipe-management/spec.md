@@ -1,45 +1,45 @@
 ## ADDED Requirements
 
-### Requirement: Rezepte anzeigen
+### Requirement: View recipes
 
-Das System SHALL gespeicherte Rezepte mit ihrem Namen anzeigen und Änderungen
-anderer Clients synchronisieren.
+The system SHALL display saved recipes with their names and synchronize
+changes from other clients.
 
-#### Scenario: Gespeicherte Rezepte
+#### Scenario: Saved recipes
 
-- **WHEN** ein Benutzer die Anwendung öffnet
-- **THEN** werden die gespeicherten Rezepte angezeigt
+- **WHEN** a user opens the application
+- **THEN** their saved recipes are displayed
 
-### Requirement: Rezepte anlegen
+### Requirement: Create recipes
 
-Das System SHALL Rezepte mit einer eindeutigen ID und einem nicht leeren Namen
-dauerhaft speichern. Derselbe Name MUST mehrfach zulässig sein.
+The system SHALL persist recipes with a unique ID and a non-empty name.
+Duplicate names MUST be allowed.
 
-#### Scenario: Gleicher Name
+#### Scenario: Duplicate names
 
-- **WHEN** zwei Rezepte mit demselben gültigen Namen angelegt werden
-- **THEN** werden zwei unabhängig identifizierbare Rezepte gespeichert
+- **WHEN** two recipes are created with the same valid name
+- **THEN** two independently identifiable recipes are stored
 
-#### Scenario: Leerer Name
+#### Scenario: Empty name
 
-- **WHEN** ein leerer oder nur aus Leerzeichen bestehender Name eingegeben wird
-- **THEN** wird kein Rezept gespeichert und ein Fehler angezeigt
+- **WHEN** an empty or whitespace-only name is entered
+- **THEN** no recipe is stored and an error is displayed
 
-### Requirement: Rezepte löschen
+### Requirement: Delete recipes
 
-Das System SHALL ein Rezept anhand seiner ID löschen, ohne andere Rezepte mit
-demselben Namen zu verändern.
+The system SHALL delete a recipe by its ID without affecting other recipes
+with the same name.
 
-#### Scenario: Ein Rezept löschen
+#### Scenario: Delete one recipe
 
-- **WHEN** ein Benutzer ein Rezept löscht
-- **THEN** verschwindet nur das ausgewählte Rezept dauerhaft aus der Liste
+- **WHEN** a user deletes a recipe
+- **THEN** only the selected recipe is permanently removed from the list
 
-### Requirement: Fehler anzeigen
+### Requirement: Display errors
 
-Das System SHALL Fehler beim Laden, Anlegen und Löschen sichtbar melden.
+The system SHALL visibly report errors when loading, creating, and deleting recipes.
 
-#### Scenario: Speichern schlägt fehl
+#### Scenario: Saving fails
 
-- **WHEN** ein Rezept nicht gespeichert werden kann
-- **THEN** wird der Fehler angezeigt und kein dauerhafter Erfolg vorgetäuscht
+- **WHEN** a recipe cannot be saved
+- **THEN** the error is displayed and no persistent success is falsely reported

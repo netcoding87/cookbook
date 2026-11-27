@@ -2,34 +2,34 @@
 
 ## Why
 
-Die bisherige Electron-Anwendung basiert auf veralteter Infrastruktur. Ein
-unabhängiger Neubau schafft eine wartbare Grundlage für die zukünftige
-Rezeptverwaltung.
+The existing Electron application is based on outdated infrastructure. An
+independent rebuild provides a maintainable foundation for future recipe
+management.
 
 ## What Changes
 
-- **BREAKING**: Die bisherige Anwendung wird unverändert nach `legacy/`
-  verschoben; im Projekt-Root entsteht eine neue Webanwendung.
-- Rezepte mit Namen und eindeutiger ID können angezeigt, angelegt und gelöscht
-  werden; gleiche Namen sind zulässig.
-- PostgreSQL, ElectricSQL und TanStack DB ermöglichen persistente und
-  synchronisierte Daten. Lokal läuft PostgreSQL in Docker, im Deployment extern.
-- OpenSpec, Agentenregeln und Entwicklungsdokumentation bilden den Workflow ab.
+- **BREAKING**: The existing application is moved unchanged to `legacy/`; a
+  new web application is created in the project root.
+- Recipes with names and unique IDs can be displayed, created, and deleted;
+  duplicate names are allowed.
+- PostgreSQL, ElectricSQL, and TanStack DB provide persistent and synchronized
+  data. PostgreSQL runs in Docker locally and externally in deployment.
+- OpenSpec, agent rules, and development documentation describe the workflow.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `recipe-management`: Rezepte anzeigen, anlegen und löschen.
-- `application-deployment`: Lokaler Betrieb und Deployment mit externer Datenbank.
+- `recipe-management`: Display, create, and delete recipes.
+- `application-deployment`: Local operation and deployment with an external database.
 
 ### Modified Capabilities
 
-Keine.
+None.
 
 ## Impact
 
-Neues TypeScript-Projekt mit TanStack Start, TanStack DB, ElectricSQL, Drizzle,
-PostgreSQL und Chakra UI. Die erste Version hat keine Anmeldung und darf nicht
-ungeschützt öffentlich bereitgestellt werden. Eine Migration bestehender Daten
-und die Bearbeitung von Rezepten sind nicht Teil dieser Änderung.
+New TypeScript project with TanStack Start, TanStack DB, ElectricSQL, Drizzle,
+PostgreSQL, and Chakra UI. The first version has no authentication and must not
+be deployed publicly without protection. Migrating existing data and editing
+recipes are not part of this change.

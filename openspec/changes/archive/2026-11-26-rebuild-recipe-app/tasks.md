@@ -1,17 +1,17 @@
-## 1. Grundlagen
+## 1. Foundation
 
-- [x] 1.1 Feature-Branch und Agentenregeln anlegen, Legacy-Code verschieben.
-- [x] 1.2 OpenSpec initialisieren und diese Änderung spezifizieren.
-- [x] 1.3 Neues TypeScript- und TanStack-Start-Projekt einrichten.
+- [x] 1.1 Create a feature branch and agent rules, and move the legacy code.
+- [x] 1.2 Initialize OpenSpec and specify this change.
+- [x] 1.3 Set up a new TypeScript and TanStack Start project.
 
-## 2. Persistenz und Synchronisierung
+## 2. Persistence and synchronization
 
-- [x] 2.1 Drizzle-Schema, Migration und PostgreSQL-Konfiguration erstellen.
-- [x] 2.2 ElectricSQL-Proxy, Collection und Rezept-Mutationen implementieren.
-- [x] 2.3 Docker-Konfiguration für lokalen und externen PostgreSQL-Betrieb erstellen.
+- [x] 2.1 Create the Drizzle schema, migration, and PostgreSQL configuration.
+- [x] 2.2 Implement the ElectricSQL proxy, collection, and recipe mutations.
+- [x] 2.3 Create the Docker configuration for local and external PostgreSQL operation.
 
-## 3. Oberfläche und Qualität
+## 3. UI and quality
 
-- [x] 3.1 Chakra-Oberfläche zum Anzeigen, Anlegen und Löschen erstellen.
-- [x] 3.2 Fehlerfälle und gleiche Namen gezielt testen.
-- [x] 3.3 README und Agentenregeln vervollständigen und Prüfungen ausführen.
+- [x] 3.1 Build a Chakra UI interface for displaying, creating, and deleting recipes.
+- [x] 3.2 Test error cases and duplicate names explicitly.
+- [x] 3.3 Complete the README and agent rules, and run the checks.

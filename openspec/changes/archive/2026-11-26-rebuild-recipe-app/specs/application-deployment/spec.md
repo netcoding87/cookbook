@@ -1,32 +1,31 @@
 ## ADDED Requirements
 
-### Requirement: Lokaler Betrieb
+### Requirement: Local operation
 
-Das System SHALL lokal PostgreSQL über ein Compose-Override bereitstellen und
-Rezeptdaten über Container-Neustarts hinweg erhalten.
+The system SHALL provide PostgreSQL locally through a Compose override and
+preserve recipe data across container restarts.
 
-#### Scenario: Lokale Datenbank starten
+#### Scenario: Start the local database
 
-- **WHEN** die lokale Compose-Konfiguration gestartet wird
-- **THEN** steht PostgreSQL mit aktivierter logischer Replikation zur Verfügung
+- **WHEN** the local Compose configuration is started
+- **THEN** PostgreSQL is available with logical replication enabled
 
-### Requirement: Externer PostgreSQL-Server
+### Requirement: External PostgreSQL server
 
-Die produktive Compose-Konfiguration MUST ohne lokale PostgreSQL-Instanz
-auskommen und einen konfigurierten externen Server verwenden.
+The production Compose configuration MUST run without a local PostgreSQL
+instance and use a configured external server.
 
-#### Scenario: Deployment konfigurieren
+#### Scenario: Configure deployment
 
-- **WHEN** nur die produktive Compose-Datei verwendet wird
-- **THEN** verbinden sich Anwendung und ElectricSQL mit dem externen PostgreSQL
+- **WHEN** only the production Compose file is used
+- **THEN** the application and ElectricSQL connect to the external PostgreSQL server
 
-### Requirement: Schutz ohne Anmeldung
+### Requirement: Protection without authentication
 
-Die erste Version SHALL als nicht authentifiziert dokumentiert werden und MUST
-vor einer öffentlichen Bereitstellung durch externe Zugriffskontrolle geschützt
-werden.
+The initial version SHALL be documented as unauthenticated and MUST be
+protected by external access control before public deployment.
 
-#### Scenario: Betriebsdokumentation lesen
+#### Scenario: Read deployment documentation
 
-- **WHEN** ein Betreiber das Deployment vorbereitet
-- **THEN** wird er auf die fehlende Anmeldung und den erforderlichen Zugriffsschutz hingewiesen
+- **WHEN** an operator prepares a deployment
+- **THEN** they are informed that authentication is missing and external access control is required

@@ -2,24 +2,24 @@
 
 ## Context
 
-Die Produktions-Compose-Datei enthält die App und ElectricSQL. Das lokale
-Override ergänzt PostgreSQL und wird beim lokalen Compose-Start automatisch
-einbezogen.
+The production Compose file contains the app and ElectricSQL. The local
+override adds PostgreSQL and is automatically included when Compose is started
+locally.
 
 ## Goals / Non-Goals
 
-- Lokal standardmäßig nur PostgreSQL und ElectricSQL über Compose starten.
-- Die App lokal über den Vite-Server ausführen und diesen Weg dokumentieren.
-- Die produktive Compose-Datei und das Deployment nicht verändern.
+- Start only PostgreSQL and ElectricSQL through Compose by default for local development.
+- Run the app locally through the Vite server and document this workflow.
+- Do not change the production Compose file or deployment.
 
 ## Decisions
 
-Das lokale Override weist dem App-Service ein eigenes Compose-Profil zu. Dadurch
-ist er beim normalen lokalen Compose-Start nicht aktiv, während die produktive
-Compose-Datei den App-Service unverändert startet. Die README beschreibt die
-Migrationen und den Vite-Start als getrennte Schritte.
+The local override assigns the app service its own Compose profile. This keeps
+it inactive during a standard local Compose startup, while the production
+Compose file continues to start the app service unchanged. The README documents
+migrations and Vite startup as separate steps.
 
 ## Risks / Trade-offs
 
-Ein bereits laufender App-Container aus einer älteren Konfiguration wird durch
-die Profiländerung nicht automatisch angehalten und kann den Vite-Port belegen.
+An app container already running from an older configuration is not stopped
+automatically by the profile change and may occupy the Vite port.

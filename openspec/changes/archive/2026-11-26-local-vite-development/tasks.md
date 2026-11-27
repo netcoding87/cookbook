@@ -1,5 +1,5 @@
-## 1. Lokaler Workflow
+## 1. Local workflow
 
-- [x] 1.1 Compose-Override so anpassen, dass lokal standardmäßig nur PostgreSQL und ElectricSQL starten.
-- [x] 1.2 README und Agentenregeln auf Vite-Entwicklung abstimmen.
-- [x] 1.3 Lokale und produktive Compose-Konfiguration sowie Dokumentation prüfen.
+- [x] 1.1 Update the Compose override so that only PostgreSQL and ElectricSQL start by default locally.
+- [x] 1.2 Align the README and agent rules with Vite development.
+- [x] 1.3 Verify the local and production Compose configurations and documentation.
