@@ -35,13 +35,18 @@ auskommen und einen konfigurierten externen Server verwenden.
 - **WHEN** nur die produktive Compose-Datei verwendet wird
 - **THEN** verbinden sich Anwendung und ElectricSQL mit dem externen PostgreSQL
 
-### Requirement: Schutz ohne Anmeldung
+### Requirement: Provide protected application access
 
-Die erste Version SHALL als nicht authentifiziert dokumentiert werden und MUST
-vor einer öffentlichen Bereitstellung durch externe Zugriffskontrolle geschützt
-werden.
+The production deployment SHALL expose recipe functionality only through the
+authenticated application and protect ElectricSQL from direct public access.
 
-#### Scenario: Betriebsdokumentation lesen
+#### Scenario: Unauthenticated access
 
-- **WHEN** ein Betreiber das Deployment vorbereitet
-- **THEN** wird er auf die fehlende Anmeldung und den erforderlichen Zugriffsschutz hingewiesen
+- **WHEN** an unauthenticated user calls a recipe API or recipe synchronization
+- **THEN** they receive no recipe data and cannot change recipes
+
+#### Scenario: Configure authentication
+
+- **WHEN** an operator configures the application for production
+- **THEN** they provide the required authentication and OAuth secrets and email delivery as secure runtime configuration
+- **AND** they do not store secrets in the repository

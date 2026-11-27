@@ -1,23 +1,22 @@
 # Cookbook
 
-> Eine Webanwendung zur Rezeptverwaltung mit TanStack Start, TanStack DB,
-> ElectricSQL und PostgreSQL.
+> A recipe management app built with TanStack Start, TanStack DB, ElectricSQL,
+> and PostgreSQL.
 
-Cookbook ermöglicht es, Rezepte anzuzeigen, mit einem Namen anzulegen und zu
-löschen. Jedes Rezept besitzt eine eindeutige ID, sodass gleiche Namen mehrfach
-vorkommen dürfen. Die Bearbeitung und weitere Rezeptfelder folgen später.
+Cookbook lets users view, create, and delete named recipes. Each recipe has a
+unique ID, so multiple recipes may share the same name. Editing and additional
+recipe fields may be added later.
 
-> **Sicherheit:** Die Anwendung hat derzeit keine Anmeldung. Jeder mit Zugriff
-> kann Rezepte lesen, anlegen und löschen. App und ElectricSQL dürfen nicht
-> ungeschützt öffentlich erreichbar sein. Vor einem öffentlichen Deployment ist
-> eine geeignete externe Zugriffskontrolle erforderlich.
+> **Security:** Recipe API and synchronization requests require a verified
+> session and are scoped to the signed-in user. Keep ElectricSQL on a private
+> network; browsers must access it only through the authenticated app proxy.
 
-## Architektur
+## Architecture
 
 ```text
 Browser: React + Chakra UI + TanStack DB Collection
    |                               |
-   | Mutationen                    | Shape-Proxy
+   | Mutations                     | Shape proxy
    v                               v
 TanStack Start API             ElectricSQL
    |                               |
@@ -25,238 +24,293 @@ TanStack Start API             ElectricSQL
                  Drizzle
 ```
 
-### Architekturprinzipien
+### Architecture principles
 
-- **Persistenz:** PostgreSQL ist die dauerhafte Datenquelle.
-- **Synchronisierung:** ElectricSQL überträgt Rezeptänderungen in eine
-  TanStack-DB-Collection. Änderungen anderer Clients werden angezeigt.
-- **Schreibzugriffe:** Die App-API schreibt in PostgreSQL und gibt eine
-  Transaktions-ID zurück, damit die Collection auf die Synchronisierung warten
-  kann.
-- **Typsicherheit:** TypeScript im Strict-Modus und serverseitige Validierung
-  unterstützen die einheitliche Verarbeitung von Rezeptdaten.
-- **Schema und Migrationen:** Drizzle verwaltet das Datenbankschema und die
-  Migrationen.
-- **Routing:** TanStack Start verwendet dateibasierte Routen. Die Rezeptseite
-  wird aktuell clientseitig gerendert.
+- **Persistence:** PostgreSQL is the durable source of truth.
+- **Synchronization:** ElectricSQL streams only the signed-in user's recipes to
+  that user's TanStack DB collection.
+- **Writes:** The app API writes to PostgreSQL and returns a transaction ID so
+  the collection can wait for synchronization.
+- **Type safety:** Strict TypeScript and server-side validation provide
+  consistent handling of recipe data.
+- **Schema and migrations:** Drizzle manages the database schema and
+  migrations.
+- **Routing:** TanStack Start uses file-based routes. The recipe page currently
+  renders on the client.
 
-## Projektstruktur
+## Project structure
 
 ```text
 cookbook/
 ├── src/
 │   ├── components/
-│   │   ├── recipes/          # Rezeptoberfläche
-│   │   └── ui/               # Chakra-UI-Snippets und Provider
-│   ├── db/                   # Schema, Datenbankverbindung und Collection
-│   ├── lib/                  # Gemeinsame Validierung
-│   ├── routes/               # Seiten und serverseitige APIs
-│   ├── router.ts             # Router-Konfiguration
-│   └── routeTree.gen.ts      # Generierter Routenbaum
-├── drizzle/                  # Generierte Datenbankmigrationen
-├── openspec/                 # Spezifikationen und Changes
-├── legacy/                   # Bisherige Electron-Anwendung als Referenz
-├── Dockerfile                # App-Image und Migrationsstart
-├── docker-compose.yaml       # Produktionskonfiguration ohne PostgreSQL
-├── docker-compose.override.yaml # Lokales PostgreSQL und lokale Ports
-└── AGENTS.md                 # Hinweise für KI-Agenten
+│   │   ├── recipes/          # Recipe interface
+│   │   └── ui/               # Chakra UI snippets and provider
+│   ├── db/                   # Schema, database connection, and collection
+│   ├── lib/                  # Shared validation
+│   ├── routes/               # Pages and server APIs
+│   ├── router.ts             # Router configuration
+│   └── routeTree.gen.ts      # Generated route tree
+├── drizzle/                  # Generated database migrations
+├── openspec/                 # Specifications and changes
+├── legacy/                   # Previous Electron app for reference
+├── Dockerfile                # App image and migration startup
+├── docker-compose.yaml       # Production configuration without PostgreSQL
+├── docker-compose.override.yaml # Local PostgreSQL and local ports
+└── AGENTS.md                 # AI agent guidance
 ```
 
-Die Legacy-Anwendung und ihre Daten werden nicht migriert. Der Neubau
-verwendet einen eigenen Datenbestand.
+The legacy app and its data are not migrated. The new app uses a separate
+dataset.
 
 ## Getting Started
 
-### Voraussetzungen
+### Requirements
 
-- **Node.js 24.12.0** und npm für die lokale Entwicklung; die Node-Version ist
-  auch für [Volta](https://volta.sh/) in `package.json` hinterlegt.
-- **Docker und Docker Compose** für PostgreSQL und ElectricSQL.
-- **Git** für die Versionsverwaltung.
-- **OpenSpec CLI** für spezifikationsgetriebene Entwicklung:
+- **Node.js 24.12.0** and npm for local development; the Node version is also
+  configured for [Volta](https://volta.sh/) in `package.json`.
+- **Docker and Docker Compose** for PostgreSQL and ElectricSQL.
+- **Git** for version control.
+- **OpenSpec CLI** for spec-driven development:
   <https://openspec.dev/>.
 
-### Ersteinrichtung
+### Initial setup
 
-1. **Repository klonen**
+1. **Clone the repository**
 
    ```bash
    git clone <repository-url>
    cd cookbook
    ```
 
-2. **Abhängigkeiten installieren**
+2. **Install dependencies**
 
    ```bash
    npm ci
    ```
 
-3. **Umgebungsvariablen anlegen**
+3. **Create the environment file**
 
    ```bash
    cp .env.example .env
    ```
 
-   Falls bereits eine `.env` existiert, diese nicht überschreiben. Die
-   Platzhalter in der Datei durch lokale Werte ersetzen. Datenbankname,
-   Benutzername und Passwort müssen in den PostgreSQL-Variablen und beiden
-   Datenbank-URLs übereinstimmen. `ELECTRIC_URL` für den Zugriff vom Host auf
-   `http://localhost:3001` setzen. URL-Sonderzeichen in Zugangsdaten
-   müssen in den URLs kodiert werden.
+   Do not overwrite an existing `.env` file. Replace the placeholders with
+   local values. The database name, user, and password must match across the
+   PostgreSQL variables and both database URLs. Set `ELECTRIC_URL` to
+   `http://localhost:3001` when running the app on the host. Configure
+   `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, and SMTP credentials before starting
+   the app. When running the app with Vite, social provider credentials may be
+   left blank to disable those providers; the containerized production app
+   requires all three provider pairs. URL-encode special characters in database
+   credentials.
 
-4. **Docker-Dienste starten**
+4. **Start Docker services**
 
    ```bash
    docker compose up -d
    ```
 
-   Compose verwendet lokal sowohl `docker-compose.yaml` als auch
-   `docker-compose.override.yaml`. Es startet PostgreSQL und ElectricSQL im
-   Hintergrund; die App wird lokal mit Vite gestartet.
+   Compose uses both `docker-compose.yaml` and
+   `docker-compose.override.yaml` locally. It starts PostgreSQL, ElectricSQL,
+   and Mailpit in the background; the app runs locally through Vite.
 
-5. **Datenbankmigrationen anwenden**
+5. **Apply database migrations**
 
    ```bash
    npm run db:migrate
    ```
 
-   PostgreSQL muss dazu erreichbar sein. Den Status der Docker-Dienste kannst
-   du bei Bedarf prüfen:
+   PostgreSQL must be reachable. Check the Docker service status if needed:
 
    ```bash
    docker compose ps
    docker compose logs postgres electric
    ```
 
-6. **Entwicklungsserver starten**
+6. **Start the development server**
 
    ```bash
    npm run dev
    ```
 
-7. **App öffnen**
+7. **Open the app**
 
-   Die Anwendung ist unter <http://localhost:5371> erreichbar.
+   The app is available at <http://localhost:5371>.
 
-### Lokale Dienste
+### Local services
 
-| Dienst      | Adresse                           | Zweck                       |
-| ----------- | --------------------------------- | --------------------------- |
-| Vite-App    | <http://localhost:5371>           | Lokale Rezeptverwaltung     |
-| PostgreSQL  | `127.0.0.1:15432`                 | Persistente Datenbank       |
-| ElectricSQL | <http://localhost:3001/v1/health> | Synchronisierung und Status |
+| Service     | Address                           | Purpose                    |
+| ----------- | --------------------------------- | -------------------------- |
+| Vite app    | <http://localhost:5371>           | Local recipe management    |
+| PostgreSQL  | `127.0.0.1:15432`                 | Persistent database        |
+| ElectricSQL | <http://localhost:3001/v1/health> | Synchronization and status |
+| Mailpit     | <http://localhost:8025>           | Local email inbox          |
 
-Die Docker-Ports sind nur an `127.0.0.1` gebunden. PostgreSQL-Daten liegen in einem
-benannten Docker-Volume und bleiben bei `docker compose down` erhalten. Die
-PostgreSQL-Initialisierungsvariablen werden bei der ersten Erstellung eines
-leeren Datenverzeichnisses verwendet; spätere Änderungen an `.env` ändern
-einen bereits angelegten Datenbankbenutzer nicht automatisch.
+Docker ports are bound to `127.0.0.1` only. PostgreSQL data is stored in a
+named Docker volume and persists after `docker compose down`. PostgreSQL
+initialization variables are applied when an empty data directory is first
+created; changing `.env` later does not automatically update an existing
+database user.
 
-Bei einem Portkonflikt durch einen noch laufenden App-Container aus einer älteren
-lokalen Konfiguration kann dieser mit `docker compose stop app` angehalten
-werden.
+To capture authentication emails locally, use these SMTP settings in `.env`
+when running the app with Vite:
 
-### Umgebungsvariablen
-
-| Variable               | Verwendung                                                 |
-| ---------------------- | ---------------------------------------------------------- |
-| `APP_DB_NAME`          | Datenbankname beim ersten lokalen PostgreSQL-Start         |
-| `APP_DB_USER`          | Datenbankbenutzer beim ersten lokalen PostgreSQL-Start     |
-| `APP_DB_PASSWORD`      | Passwort beim ersten lokalen PostgreSQL-Start              |
-| `DATABASE_URL`         | PostgreSQL-Verbindung für Migrationen und App auf dem Host |
-| `COMPOSE_DATABASE_URL` | PostgreSQL-Verbindung für App und ElectricSQL in Compose   |
-| `ELECTRIC_URL`         | ElectricSQL-Adresse für die App auf dem Host               |
-
-Im Deployment erhält die App ihre eigene `ELECTRIC_URL` für das interne
-Netzwerk; `DATABASE_URL` im App-Container wird aus `COMPOSE_DATABASE_URL`
-gesetzt. Die Beispielkonfiguration ist für die lokale Entwicklung gedacht;
-Zugangsdaten gehören nicht ins Repository.
-
-## Datenbank und Synchronisierung
-
-### Migrationen
-
-```bash
-npm run db:generate  # Migration nach einer Schemaänderung erzeugen
-npm run db:migrate   # Vorhandene Migrationen anwenden
+```dotenv
+SMTP_HOST=127.0.0.1
+SMTP_PORT=1025
+SMTP_SECURE=false
+SMTP_USER=local
+SMTP_PASSWORD=local-only
+SMTP_FROM=Cookbook <no-reply@example.test>
 ```
 
-Bei lokaler Host-Entwicklung muss PostgreSQL erreichbar und `DATABASE_URL`
-gesetzt sein. Im App-Container werden vorhandene Migrationen beim Start
-angewendet. Generierte Migrationen und Metadaten gehören zum Projekt.
+Restart Vite after changing `.env`. Open the Mailpit inbox to use verification
+and account deletion links. Mailpit captures messages rather than delivering
+them externally; its messages do not persist when the container is removed.
+For the optional app container, use `SMTP_HOST=mailpit` instead. Mailpit accepts
+any SMTP credentials without TLS, so these settings are for local testing only.
 
-### API-Endpunkte
+If an app container from an older local configuration causes a port conflict,
+stop it with `docker compose stop app`.
 
-| Methode  | Pfad                    | Funktion                          |
-| -------- | ----------------------- | --------------------------------- |
-| `GET`    | `/api/electric/recipes` | ElectricSQL-Shape-Proxy zum Lesen |
-| `POST`   | `/api/recipes`          | Rezept anlegen                    |
-| `DELETE` | `/api/recipes`          | Rezept anhand seiner ID löschen   |
+### Environment variables
 
-Die erste Version bietet keine Bearbeitung und keine Anmeldung. Fehler beim
-Anlegen, Löschen oder bei der Synchronisierung werden in der Oberfläche
-angezeigt.
+| Variable                  | Purpose                                                          |
+| ------------------------- | ---------------------------------------------------------------- |
+| `APP_DB_NAME`             | Database name used when initializing local PostgreSQL            |
+| `APP_DB_USER`             | Database user used when initializing local PostgreSQL            |
+| `APP_DB_PASSWORD`         | Database password used when initializing local PostgreSQL        |
+| `DATABASE_URL`            | PostgreSQL connection for host-side migrations and app           |
+| `COMPOSE_DATABASE_URL`    | PostgreSQL connection for the app and ElectricSQL in Compose     |
+| `ELECTRIC_URL`            | ElectricSQL URL used by the app running on the host              |
+| `BETTER_AUTH_URL`         | Canonical public URL of the app, including its scheme            |
+| `BETTER_AUTH_SECRET`      | Random secret used by Better Auth; use a unique value per deploy |
+| `GOOGLE_CLIENT_ID`        | Google OAuth application client ID                               |
+| `GOOGLE_CLIENT_SECRET`    | Google OAuth application client secret                           |
+| `MICROSOFT_CLIENT_ID`     | Microsoft OAuth application client ID                            |
+| `MICROSOFT_CLIENT_SECRET` | Microsoft OAuth application client secret                        |
+| `APPLE_CLIENT_ID`         | Apple OAuth application client ID                                |
+| `APPLE_CLIENT_SECRET`     | Apple OAuth application client secret                            |
+| `SMTP_HOST`               | SMTP server hostname                                             |
+| `SMTP_PORT`               | SMTP server port, commonly `587` or `465`                        |
+| `SMTP_SECURE`             | Whether SMTP uses implicit TLS (`true` for port `465`)           |
+| `SMTP_USER`               | SMTP authentication username                                     |
+| `SMTP_PASSWORD`           | SMTP authentication password                                     |
+| `SMTP_FROM`               | Sender address for verification and account deletion emails      |
 
-## Tests und Codequalität
+In deployments, the app receives its internal `ELECTRIC_URL`; its
+`DATABASE_URL` is set from `COMPOSE_DATABASE_URL`. Keep all credentials and
+secrets in the deployment environment, never in the repository. Generate a
+production `BETTER_AUTH_SECRET` with a cryptographically secure random source,
+for example `openssl rand -base64 32`. All three social provider credential
+pairs are required by the production app.
+
+## Database and synchronization
+
+### Migrations
 
 ```bash
-npm run test       # Vitest-Tests einmal ausführen
-npm run typecheck  # TypeScript prüfen
-npm run lint       # ESLint ausführen
-npm run format     # Formatierung mit Prettier prüfen
-npm run build      # Produktions-Build erstellen
+npm run db:generate  # Generate a migration after a schema change
+npm run db:migrate   # Apply pending migrations
 ```
 
-Tests liegen zusammen mit dem zugehörigen Quellcode. Neue oder geänderte
-Funktionen sollen durch gezielte Tests abgedeckt werden. Die Prüfungen werden
-derzeit nicht durch einen projektspezifischen Pre-commit-Hook erzwungen und
-sollten vor einem Commit manuell ausgeführt werden.
+For local development, PostgreSQL must be reachable and `DATABASE_URL` must be
+set. The app container applies pending migrations at startup. Commit generated
+migrations and metadata.
+
+### API endpoints
+
+| Methods       | Path                    | Purpose                                                               |
+| ------------- | ----------------------- | --------------------------------------------------------------------- |
+| `GET`, `POST` | `/api/auth/*`           | Better Auth email/OAuth, verification, sessions, and account deletion |
+| `GET`         | `/api/electric/recipes` | Read the authenticated user's ElectricSQL recipe shape                |
+| `POST`        | `/api/recipes`          | Create a recipe for the authenticated user                            |
+| `DELETE`      | `/api/recipes`          | Delete an owned recipe by ID                                          |
+
+Recipe and synchronization endpoints require a verified session. The server
+sets recipe ownership from that session; client-supplied owner IDs and Electric
+shape filters are not trusted. Deleting another user's recipe returns `404`.
+Expose the app proxy to browsers, but do not expose ElectricSQL directly.
+
+Better Auth does not disclose whether a registration email already exists. If a
+verification message does not arrive, users can request another link from the
+verification screen. The resend reports SMTP delivery errors; operators should
+also check server logs and SMTP settings when delivery fails. SMTP acceptance
+is logged without recipient details and does not guarantee final delivery.
+
+New passwords must have at least eight characters, an uppercase letter, a
+lowercase letter, and a digit. Better Auth also limits passwords to 128 UTF-16
+code units. These rules are checked on the server as well as in the
+registration form; existing passwords remain valid for sign-in.
+
+## Tests and code quality
+
+```bash
+npm run test       # Run Vitest once
+npm run typecheck  # Check TypeScript
+npm run lint       # Run ESLint
+npm run format     # Check formatting with Prettier
+npm run build      # Create a production build
+```
+
+Tests live alongside the related source code. Add focused tests for new or
+changed behavior. Project-specific pre-commit hooks do not currently enforce
+these checks, so run them manually before committing.
 
 ### Coding Guidelines
 
-- TypeScript im Strict-Modus; für Anwendungsimporte `@/*` verwenden.
-- Prettier: einfache Anführungszeichen, keine Semikolons, abschließende Kommas.
-- Bestehende Bibliotheksfunktionen und etablierte Standards bevorzugen.
-- Fehler bei Speicherung und Synchronisierung sichtbar behandeln.
-- Den generierten Routenbaum und Drizzle-Metadaten nicht manuell bearbeiten.
+- Use strict TypeScript and the `@/*` alias for application imports.
+- Prettier uses single quotes, no semicolons, and trailing commas.
+- Prefer existing library features and established standards.
+- Surface storage and synchronization errors.
+- Do not manually edit the generated route tree or Drizzle metadata.
 
 ### React Conventions
 
-- JSX-Props alphabetisch sortieren; Spread-Props stehen zuletzt.
-- Chakra-UI-Snippets in `src/components/ui/` bleiben wie upstream und werden
-  nicht nach dieser Prop-Konvention umsortiert.
+- Sort JSX props alphabetically; place spread props last.
+- Keep Chakra UI snippets in `src/components/ui/` as generated upstream and do
+  not reorder their props to match this convention.
 
-## Deployment mit Dokploy
+## Dokploy deployment
 
-1. Eine eigenständige PostgreSQL-Instanz bereitstellen und sichern. ElectricSQL
-   benötigt logische Replikation (`wal_level=logical`) und einen Datenbanknutzer
-   mit den erforderlichen Replikations- und Schema-Rechten.
-2. In Dokploy das Repository als Compose-Projekt konfigurieren und ausdrücklich
-   **nur** `docker-compose.yaml` auswählen; das lokale Override darf nicht
-   eingebunden werden.
-3. `COMPOSE_DATABASE_URL` als Dokploy-Umgebungsvariable auf den externen
-   PostgreSQL-Server setzen. Zugangsdaten mit URL-Sonderzeichen müssen in der
-   Verbindungs-URL URL-kodiert sein. Geeignete TLS-Einstellungen für die
-   Datenbankverbindung verwenden.
-4. App und ElectricSQL müssen den PostgreSQL-Server über das Docker-Netzwerk
-   erreichen können. ElectricSQL bleibt netzintern; Dokploy routet zur App auf
-   Container-Port `3000`. Die App führt Migrationen vor dem Start aus.
-5. Den Zugriff extern absichern und Backups sowie Wiederherstellung einrichten.
-   Die Beispielkonfiguration enthält keine Produktions-Zugangsdaten.
+1. Provision and back up a dedicated PostgreSQL instance. ElectricSQL requires
+   logical replication (`wal_level=logical`) and a database user with the
+   required replication and schema privileges.
+2. Configure the repository as a Compose project in Dokploy and select only
+   `docker-compose.yaml`. Do not include the local override file.
+3. Set `COMPOSE_DATABASE_URL` to the external PostgreSQL connection string.
+   URL-encode special characters in credentials and use appropriate TLS
+   settings.
+4. Set `BETTER_AUTH_URL` to the app's canonical public HTTPS URL and generate a
+   unique `BETTER_AUTH_SECRET`. Configure all Google, Microsoft, and Apple
+   credentials and the SMTP settings as deployment secrets or protected
+   environment variables.
+5. Register these OAuth callback URLs with the corresponding providers, using
+   the same scheme and host as `BETTER_AUTH_URL`:
+   - `${BETTER_AUTH_URL}/api/auth/callback/google`
+   - `${BETTER_AUTH_URL}/api/auth/callback/microsoft`
+   - `${BETTER_AUTH_URL}/api/auth/callback/apple`
+6. Ensure the app and ElectricSQL can reach PostgreSQL over the Docker network.
+   Keep ElectricSQL private and route public traffic only to the app on
+   container port `3000`; browsers must use the authenticated app proxy.
+7. Before applying the ownership migration, create and verify a restorable
+   database backup. The migration deletes recipes without an owner. The app
+   applies migrations at startup, so do not roll it out until the backup and
+   all runtime configuration are ready.
 
-Das Compose-Setup wurde lokal geprüft; ein tatsächliches Deployment auf dem
-vorhandenen Dokploy-Server wurde nicht durchgeführt.
+The Compose setup has been checked locally. A deployment to the existing
+Dokploy server has not been performed.
 
-## Git und OpenSpec
+## Git and OpenSpec
 
-Jedes Feature entsteht auf einem separaten Feature-Branch. Commits folgen
-[Conventional Commits](https://www.conventionalcommits.org/), zum Beispiel
+Develop each feature on a separate feature branch. Follow
+[Conventional Commits](https://www.conventionalcommits.org/), for example
 `feat(recipes): add recipe creation`.
 
-OpenSpec nutzt das Schema `spec-driven`. Neue Features werden vor der
-Implementierung als Change mit Proposal, Design, Specs und Tasks beschrieben.
-Aufgaben und Specs werden während der Umsetzung aktuell gehalten und nach
-Prüfung archiviert. Beispielsweise:
+OpenSpec uses the `spec-driven` schema. Describe new features as changes with a
+proposal, design, specs, and tasks before implementation. Keep tasks and specs
+up to date during implementation and archive them after review. For example:
 
 ```bash
 openspec new change <name>
@@ -265,6 +319,5 @@ openspec instructions apply --change <name>
 openspec validate <name> --strict
 ```
 
-Weitere verbindliche Hinweise für KI-Agenten stehen in [AGENTS.md](./AGENTS.md).
-README und Agentenregeln sind lebende Dokumente und werden bei relevanten
-Änderungen aktualisiert.
+See [AGENTS.md](./AGENTS.md) for additional required AI agent guidance. Update
+the README and agent instructions when relevant behavior changes.

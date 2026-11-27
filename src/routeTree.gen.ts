@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ApiRecipesRouteImport } from './routes/api.recipes'
+import { Route as ApiAuthSplatRouteImport } from './routes/api.auth.$'
 import { Route as ApiElectricRecipesRouteImport } from './routes/api.electric.recipes'
 
 const IndexRoute = IndexRouteImport.update({
@@ -23,6 +24,11 @@ const ApiRecipesRoute = ApiRecipesRouteImport.update({
   path: '/api/recipes',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
+  id: '/api/auth/$',
+  path: '/api/auth/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiElectricRecipesRoute = ApiElectricRecipesRouteImport.update({
   id: '/api/electric/recipes',
   path: '/api/electric/recipes',
@@ -32,30 +38,35 @@ const ApiElectricRecipesRoute = ApiElectricRecipesRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/api/recipes': typeof ApiRecipesRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/electric/recipes': typeof ApiElectricRecipesRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/api/recipes': typeof ApiRecipesRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/electric/recipes': typeof ApiElectricRecipesRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/api/recipes': typeof ApiRecipesRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/electric/recipes': typeof ApiElectricRecipesRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/api/recipes' | '/api/electric/recipes'
+  fullPaths: '/' | '/api/recipes' | '/api/auth/$' | '/api/electric/recipes'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/api/recipes' | '/api/electric/recipes'
-  id: '__root__' | '/' | '/api/recipes' | '/api/electric/recipes'
+  to: '/' | '/api/recipes' | '/api/auth/$' | '/api/electric/recipes'
+  id:
+    '__root__' | '/' | '/api/recipes' | '/api/auth/$' | '/api/electric/recipes'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ApiRecipesRoute: typeof ApiRecipesRoute
+  ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiElectricRecipesRoute: typeof ApiElectricRecipesRoute
 }
 
@@ -75,6 +86,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiRecipesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/auth/$': {
+      id: '/api/auth/$'
+      path: '/api/auth/$'
+      fullPath: '/api/auth/$'
+      preLoaderRoute: typeof ApiAuthSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/electric/recipes': {
       id: '/api/electric/recipes'
       path: '/api/electric/recipes'
@@ -88,6 +106,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ApiRecipesRoute: ApiRecipesRoute,
+  ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiElectricRecipesRoute: ApiElectricRecipesRoute,
 }
 export const routeTree = rootRouteImport

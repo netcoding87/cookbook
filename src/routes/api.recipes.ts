@@ -1,8 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { eq, sql } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { db } from '@/db'
 import { recipes } from '@/db/schema'
+import { getAuthenticatedSession } from '@/lib/auth'
 import { recipeSchema } from '@/lib/recipe'
 
 async function readJson(request: Request) {
@@ -26,18 +27,34 @@ async function transactionId(
 }
 
 export async function createRecipe({ request }: { request: Request }) {
+  const session = await getAuthenticatedSession(request)
+  if (!session) {
+    return Response.json(
+      { error: 'Authentifizierung erforderlich.' },
+      { status: 401 },
+    )
+  }
+
   const parsed = recipeSchema.safeParse(await readJson(request))
   if (!parsed.success) {
     return Response.json({ error: 'Ungültiges Rezept.' }, { status: 400 })
   }
   const txid = await db.transaction(async (tx) => {
-    await tx.insert(recipes).values(parsed.data)
+    await tx.insert(recipes).values({ ...parsed.data, userId: session.user.id })
     return transactionId(tx)
   })
   return Response.json({ txid }, { status: 201 })
 }
 
 export async function deleteRecipe({ request }: { request: Request }) {
+  const session = await getAuthenticatedSession(request)
+  if (!session) {
+    return Response.json(
+      { error: 'Authentifizierung erforderlich.' },
+      { status: 401 },
+    )
+  }
+
   const parsed = z.object({ id: z.uuid() }).safeParse(await readJson(request))
   if (!parsed.success) {
     return Response.json({ error: 'Ungültige Rezept-ID.' }, { status: 400 })
@@ -45,7 +62,12 @@ export async function deleteRecipe({ request }: { request: Request }) {
   const txid = await db.transaction(async (tx) => {
     const deleted = await tx
       .delete(recipes)
-      .where(eq(recipes.id, parsed.data.id))
+      .where(
+        and(
+          eq(recipes.id, parsed.data.id),
+          eq(recipes.userId, session.user.id),
+        ),
+      )
       .returning()
     if (deleted.length === 0) return null
     return transactionId(tx)
