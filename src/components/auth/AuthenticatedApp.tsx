@@ -1,23 +1,91 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Box, Button, Container, Stack, Text } from '@chakra-ui/react'
+import { getGlobalBroadcastChannel } from 'better-auth/client'
 import { AuthPage } from './AuthPage'
+import type { RecipeScope } from '@/db/collections'
 import { RecipesPage } from '@/components/recipes/RecipesPage'
 import { ThemeSelect } from '@/components/ThemeSelect'
 import { authClient } from '@/lib/auth-client'
 import { getAuthErrorMessage } from '@/lib/auth-errors'
+import { createRecipeScope } from '@/db/collections'
+
+function SessionRecipes({ sessionId }: { sessionId: string }) {
+  const [scope, setScope] = useState<RecipeScope | null>(null)
+
+  useEffect(() => {
+    const next = createRecipeScope(sessionId)
+    setScope(next)
+    return () => {
+      void next.dispose()
+    }
+  }, [sessionId])
+
+  if (!scope) return null
+  return <RecipesPage scope={scope} />
+}
 
 export function AuthenticatedApp() {
   const {
     data: session,
     isPending,
+    isRefetching,
     error: sessionError,
+    refetch,
   } = authClient.useSession()
+  const lastSessionId = useRef<string | null>(null)
+  const [needsSessionCheck, setNeedsSessionCheck] = useState(
+    () => !navigator.onLine || document.visibilityState !== 'visible',
+  )
+  const [offline, setOffline] = useState(() => !navigator.onLine)
   const [signOutError, setSignOutError] = useState('')
   const [signingOut, setSigningOut] = useState(false)
   const [confirmingDeletion, setConfirmingDeletion] = useState(false)
   const [deletionPending, setDeletionPending] = useState(false)
   const [deletionMessage, setDeletionMessage] = useState('')
   const [deletionError, setDeletionError] = useState('')
+
+  useEffect(() => {
+    let revision = 0
+    let mounted = true
+    function revalidate() {
+      const current = ++revision
+      setNeedsSessionCheck(true)
+      setOffline(!navigator.onLine)
+      if (!navigator.onLine || document.visibilityState !== 'visible') return
+      void refetch().then(
+        () => {
+          if (mounted && revision === current) setNeedsSessionCheck(false)
+        },
+        (error: unknown) => {
+          console.error('Sitzung konnte nicht überprüft werden:', error)
+          if (mounted && revision === current) setOffline(true)
+        },
+      )
+    }
+
+    document.addEventListener('visibilitychange', revalidate)
+    window.addEventListener('offline', revalidate)
+    window.addEventListener('online', revalidate)
+    return () => {
+      mounted = false
+      document.removeEventListener('visibilitychange', revalidate)
+      window.removeEventListener('offline', revalidate)
+      window.removeEventListener('online', revalidate)
+    }
+  }, [refetch])
+
+  useEffect(() => {
+    if (isPending || isRefetching || sessionError) return
+    const id = session?.session.id ?? null
+    if (id && id !== lastSessionId.current) {
+      getGlobalBroadcastChannel().post({
+        event: 'session',
+        data: { trigger: 'getSession' },
+        clientId: crypto.randomUUID(),
+      })
+    }
+    lastSessionId.current = id
+  }, [session, isPending, isRefetching, sessionError])
 
   async function signOut() {
     setSignOutError('')
@@ -72,7 +140,18 @@ export function AuthenticatedApp() {
     }
   }
 
-  if (isPending) {
+  if (offline) {
+    return (
+      <Container maxW="md" py={{ base: 8, md: 16 }}>
+        <Text color="fg.error" role="alert">
+          Die Sitzung konnte nicht überprüft werden. Bitte überprüfe deine
+          Internetverbindung.
+        </Text>
+      </Container>
+    )
+  }
+
+  if (isPending || isRefetching || needsSessionCheck) {
     return (
       <Container maxW="md" py={{ base: 8, md: 16 }}>
         <Text role="status">Sitzung wird geladen …</Text>
@@ -167,7 +246,14 @@ export function AuthenticatedApp() {
           </Text>
         )}
       </Container>
-      <RecipesPage />
+      {signingOut ? (
+        <Text role="status">Sitzung wird beendet …</Text>
+      ) : (
+        <SessionRecipes
+          key={session.session.id}
+          sessionId={session.session.id}
+        />
+      )}
     </Stack>
   )
 }

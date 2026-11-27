@@ -138,3 +138,11 @@ export async function getAuthenticatedSession(request: Request) {
   const authSession = await getSessionFromRequest(request)
   return authSession?.user.emailVerified ? authSession : null
 }
+
+export async function getRecipeSession(request: Request) {
+  const authSession = await getAuthenticatedSession(request)
+  const expectedSession = request.headers.get('X-Cookbook-Session')
+  if (expectedSession && expectedSession !== authSession?.session.id)
+    return null
+  return authSession
+}

@@ -3,7 +3,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { db } from '@/db'
 import { recipes } from '@/db/schema'
-import { getAuthenticatedSession } from '@/lib/auth'
+import { getRecipeSession } from '@/lib/auth'
 import { recipeSchema } from '@/lib/recipe'
 
 async function readJson(request: Request) {
@@ -27,7 +27,7 @@ async function transactionId(
 }
 
 export async function createRecipe({ request }: { request: Request }) {
-  const session = await getAuthenticatedSession(request)
+  const session = await getRecipeSession(request)
   if (!session) {
     return Response.json(
       { error: 'Authentifizierung erforderlich.' },
@@ -47,7 +47,7 @@ export async function createRecipe({ request }: { request: Request }) {
 }
 
 export async function deleteRecipe({ request }: { request: Request }) {
-  const session = await getAuthenticatedSession(request)
+  const session = await getRecipeSession(request)
   if (!session) {
     return Response.json(
       { error: 'Authentifizierung erforderlich.' },

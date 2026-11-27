@@ -240,6 +240,15 @@ sets recipe ownership from that session; client-supplied owner IDs and Electric
 shape filters are not trusted. Deleting another user's recipe returns `404`.
 Expose the app proxy to browsers, but do not expose ElectricSQL directly.
 
+Recipe synchronization state is scoped to the current session. Authenticated
+shape responses are not stored by compliant browser or intermediary caches,
+and current clients reject results from a previous session. When deploying
+the session-isolation change, reload every existing application tab: older
+clients may still use previously cached responses and do not send the
+session-consistency precondition. Configure any external proxy or CDN to honor
+`Cache-Control: no-store`; a server response cannot remove entries that were
+already cached.
+
 Better Auth does not disclose whether a registration email already exists. If a
 verification message does not arrive, users can request another link from the
 verification screen. The resend reports SMTP delivery errors; operators should

@@ -33,6 +33,8 @@ dependencies, commands, or conventions change.
 
 - Keep recipe IDs distinct even when names are equal. Validate input on the
   server and report persistence and synchronization errors to the user.
+- Scope recipe synchronization to the verified session and prevent authenticated
+  shape responses from being stored in browser or intermediary caches.
 - Use strict TypeScript and `@/*` aliases for application imports. Follow the
   existing Prettier configuration: single quotes, no semicolons and trailing
   commas.

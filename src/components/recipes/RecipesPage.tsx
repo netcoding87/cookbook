@@ -10,17 +10,14 @@ import {
   Text,
 } from '@chakra-ui/react'
 import { useLiveQuery } from '@tanstack/react-db'
-import {
-  getRecipeSyncError,
-  recipesCollection,
-  subscribeToRecipeSync,
-} from '@/db/collections'
+import type { RecipeScope } from '@/db/collections'
 
-export function RecipesPage() {
+export function RecipesPage({ scope }: { scope: RecipeScope }) {
+  const recipesCollection = scope.collection
   const { data: recipes, isLoading, isError } = useLiveQuery(recipesCollection)
   const syncError = useSyncExternalStore(
-    subscribeToRecipeSync,
-    getRecipeSyncError,
+    scope.subscribeToSync,
+    scope.getSyncError,
     () => null,
   )
   const [name, setName] = useState('')
@@ -82,7 +79,10 @@ export function RecipesPage() {
                 value={name}
               />
             </Field.Root>
-            <Button disabled={pending} type="submit">
+            <Button
+              disabled={pending || isError || Boolean(syncError)}
+              type="submit"
+            >
               Rezept anlegen
             </Button>
           </Stack>
@@ -106,25 +106,33 @@ export function RecipesPage() {
             <Text>Noch keine Rezepte vorhanden.</Text>
           )}
           <Stack as="ul" gap={3} listStyleType="none">
-            {recipes.map((recipe) => (
-              <Box as="li" borderWidth="1px" key={recipe.id} p={4} rounded="md">
-                <Stack
-                  alignItems={{ base: 'start', md: 'center' }}
-                  direction={{ base: 'column', md: 'row' }}
-                  justifyContent="space-between"
+            {!isError &&
+              !syncError &&
+              recipes.map((recipe) => (
+                <Box
+                  as="li"
+                  borderWidth="1px"
+                  key={recipe.id}
+                  p={4}
+                  rounded="md"
                 >
-                  <Text overflowWrap="anywhere">{recipe.name}</Text>
-                  <Button
-                    aria-label={`${recipe.name} löschen`}
-                    onClick={() => void deleteRecipe(recipe.id)}
-                    size="sm"
-                    variant="outline"
+                  <Stack
+                    alignItems={{ base: 'start', md: 'center' }}
+                    direction={{ base: 'column', md: 'row' }}
+                    justifyContent="space-between"
                   >
-                    Löschen
-                  </Button>
-                </Stack>
-              </Box>
-            ))}
+                    <Text overflowWrap="anywhere">{recipe.name}</Text>
+                    <Button
+                      aria-label={`${recipe.name} löschen`}
+                      onClick={() => void deleteRecipe(recipe.id)}
+                      size="sm"
+                      variant="outline"
+                    >
+                      Löschen
+                    </Button>
+                  </Stack>
+                </Box>
+              ))}
           </Stack>
         </Box>
       </Stack>

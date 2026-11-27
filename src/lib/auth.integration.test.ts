@@ -504,7 +504,12 @@ describe.skipIf(!process.env.AUTH_TEST_DATABASE_URL)(
       const ownerSession = await getAuthenticatedSession(
         new Request(`${baseURL}/`, { headers: { cookie: ownerCookie } }),
       )
-      if (!ownerSession) throw new Error('Test owner session was not created')
+      const otherSession = await getAuthenticatedSession(
+        new Request(`${baseURL}/`, { headers: { cookie: otherCookie } }),
+      )
+      if (!ownerSession || !otherSession) {
+        throw new Error('Test user sessions were not created')
+      }
 
       const recipeId = 'c08b2b86-284a-4739-81da-c85b947c2ab7'
       const payload = {
@@ -521,12 +526,26 @@ describe.skipIf(!process.env.AUTH_TEST_DATABASE_URL)(
       })
       expect(anonymousCreate.status).toBe(401)
 
+      const staleCreate = await createRecipe({
+        request: new Request(`${baseURL}/api/recipes`, {
+          method: 'POST',
+          headers: {
+            cookie: otherCookie,
+            'content-type': 'application/json',
+            'x-cookbook-session': ownerSession.session.id,
+          },
+          body: JSON.stringify(payload),
+        }),
+      })
+      expect(staleCreate.status).toBe(401)
+
       const created = await createRecipe({
         request: new Request(`${baseURL}/api/recipes`, {
           method: 'POST',
           headers: {
             cookie: ownerCookie,
             'content-type': 'application/json',
+            'x-cookbook-session': ownerSession.session.id,
           },
           body: JSON.stringify(payload),
         }),
@@ -545,6 +564,7 @@ describe.skipIf(!process.env.AUTH_TEST_DATABASE_URL)(
           headers: {
             cookie: otherCookie,
             'content-type': 'application/json',
+            'x-cookbook-session': otherSession.session.id,
           },
           body: JSON.stringify({ id: recipeId }),
         }),
@@ -572,6 +592,7 @@ describe.skipIf(!process.env.AUTH_TEST_DATABASE_URL)(
           headers: {
             cookie: ownerCookie,
             'content-type': 'application/json',
+            'x-cookbook-session': ownerSession.session.id,
           },
           body: JSON.stringify({ id: recipeId }),
         }),
@@ -621,7 +642,10 @@ describe.skipIf(!process.env.AUTH_TEST_DATABASE_URL)(
 
       const ownerResponse = await proxyRecipes({
         request: new Request(`${baseURL}/api/electric/recipes?${clientQuery}`, {
-          headers: { cookie: ownerCookie },
+          headers: {
+            cookie: ownerCookie,
+            'x-cookbook-session': ownerSession.session.id,
+          },
         }),
       })
       expect(ownerResponse.status).toBe(200)
@@ -630,7 +654,10 @@ describe.skipIf(!process.env.AUTH_TEST_DATABASE_URL)(
 
       const otherResponse = await proxyRecipes({
         request: new Request(`${baseURL}/api/electric/recipes?${clientQuery}`, {
-          headers: { cookie: otherCookie },
+          headers: {
+            cookie: otherCookie,
+            'x-cookbook-session': otherSession.session.id,
+          },
         }),
       })
       expect(otherResponse.status).toBe(200)
@@ -643,6 +670,18 @@ describe.skipIf(!process.env.AUTH_TEST_DATABASE_URL)(
       expect(upstreamRequests[1]?.searchParams.get('where')).toBe(
         `user_id='${otherSession.user.id}'`,
       )
+
+      const staleResponse = await proxyRecipes({
+        request: new Request(`${baseURL}/api/electric/recipes?${clientQuery}`, {
+          headers: {
+            cookie: otherCookie,
+            'x-cookbook-session': ownerSession.session.id,
+          },
+        }),
+      })
+      expect(staleResponse.status).toBe(401)
+      expect(staleResponse.headers.get('cache-control')).toBe('no-store')
+      expect(upstreamRequests).toHaveLength(2)
 
       const anonymousResponse = await proxyRecipes({
         request: new Request(`${baseURL}/api/electric/recipes?${clientQuery}`),

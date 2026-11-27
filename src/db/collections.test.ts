@@ -1,0 +1,206 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createRecipeScope } from './collections'
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+describe('session recipe scopes', () => {
+  it('uses separate uncached shapes and aborts a disposed stream', async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        calls.push({ url: input.toString(), init })
+        return new Promise<Response>((_, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('Aborted', 'AbortError'))
+          })
+        })
+      }),
+    )
+    const first = createRecipeScope('session-a')
+    const second = createRecipeScope('session-b')
+    const firstReady = first.collection.preload()
+    const secondReady = second.collection.preload()
+    await vi.waitFor(() => expect(calls).toHaveLength(2))
+
+    const firstUrl = new URL(calls[0].url)
+    const secondUrl = new URL(calls[1].url)
+    expect(firstUrl.searchParams.get('scope')).not.toBe(
+      secondUrl.searchParams.get('scope'),
+    )
+    expect(calls[0].init?.cache).toBe('no-store')
+    expect(new Headers(calls[0].init?.headers).get('x-cookbook-session')).toBe(
+      'session-a',
+    )
+    expect(new Headers(calls[1].init?.headers).get('x-cookbook-session')).toBe(
+      'session-b',
+    )
+
+    await first.dispose()
+    expect(calls[0].init?.signal?.aborted).toBe(true)
+    expect(calls[1].init?.signal?.aborted).toBe(false)
+    await second.dispose()
+    await Promise.all([firstReady, secondReady])
+  })
+
+  it('rejects a mutation that completes after its session was disposed', async () => {
+    let finishRequest: ((response: Response) => void) | undefined
+    const fetchMock = vi.fn(
+      (_input: RequestInfo | URL, _init?: RequestInit) =>
+        new Promise<Response>((resolve) => {
+          finishRequest = resolve
+        }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const scope = createRecipeScope('session-a')
+    const transaction = scope.collection.insert({
+      id: '98bfbf4a-5d4a-4771-8dce-e68f949c688f',
+      name: 'Test recipe',
+    })
+    const persistence = transaction.isPersisted.promise
+    const rejection = expect(persistence).rejects.toThrow(
+      'Die Sitzung wurde beendet.',
+    )
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled())
+
+    const init = fetchMock.mock.calls[0][1]
+    expect(new Headers(init?.headers).get('x-cookbook-session')).toBe(
+      'session-a',
+    )
+    await scope.dispose()
+    expect(init?.signal?.aborted).toBe(true)
+    if (!finishRequest) throw new Error('Mutation request did not start')
+    finishRequest(Response.json({ txid: 42 }))
+    await rejection
+  })
+
+  it('does not apply a delayed shape response after its session is disposed', async () => {
+    let finishRequest: ((response: Response) => void) | undefined
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            finishRequest = resolve
+          }),
+      ),
+    )
+    const oldScope = createRecipeScope('session-a')
+    const nextScope = createRecipeScope('session-b')
+    const ready = oldScope.collection.preload()
+    await vi.waitFor(() => expect(finishRequest).toBeDefined())
+    await oldScope.dispose()
+    if (!finishRequest) throw new Error('Shape request did not start')
+    finishRequest(
+      new Response(
+        JSON.stringify([
+          {
+            key: '"recipes"/"98bfbf4a-5d4a-4771-8dce-e68f949c688f"',
+            value: {
+              id: '98bfbf4a-5d4a-4771-8dce-e68f949c688f',
+              name: 'Previous session recipe',
+            },
+            headers: { operation: 'insert' },
+          },
+          { headers: { control: 'up-to-date' } },
+        ]),
+        {
+          headers: {
+            'content-type': 'application/json',
+            'electric-handle': 'old-handle',
+            'electric-offset': '0_0',
+            'electric-schema': '{"id":{"type":"uuid"},"name":{"type":"text"}}',
+            'electric-up-to-date': 'true',
+          },
+        },
+      ),
+    )
+    await ready
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(oldScope.collection.size).toBe(0)
+    expect(nextScope.collection.size).toBe(0)
+    await nextScope.dispose()
+  })
+
+  it('clears a synchronization error only after the stream recovers', async () => {
+    let recover: ((response: Response) => void) | undefined
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response('unavailable', { status: 401 }))
+      .mockImplementation(
+        () =>
+          new Promise<Response>((resolve) => {
+            recover = resolve
+          }),
+      )
+    vi.stubGlobal('fetch', fetchMock)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const scope = createRecipeScope('session-a')
+    const ready = scope.collection.preload()
+
+    await vi.waitFor(() => expect(scope.getSyncError()).not.toBeNull())
+    const nextScope = createRecipeScope('session-b')
+    expect(nextScope.getSyncError()).toBeNull()
+    await nextScope.dispose()
+    await vi.waitFor(() => expect(recover).toBeDefined(), { timeout: 10000 })
+    if (!recover) throw new Error('Retry did not start')
+    recover(
+      new Response(JSON.stringify([{ headers: { control: 'up-to-date' } }]), {
+        headers: {
+          'content-type': 'application/json',
+          'electric-handle': 'test-handle',
+          'electric-offset': '0_0',
+          'electric-schema': '{}',
+          'electric-up-to-date': 'true',
+        },
+      }),
+    )
+    await vi.waitFor(() => expect(scope.getSyncError()).toBeNull())
+    await scope.dispose()
+    await ready
+  })
+
+  it('lets Electric refetch a 409 without showing a synchronization error', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response('conflict', {
+          status: 409,
+          headers: { 'electric-handle': 'replacement-handle' },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify([{ headers: { control: 'up-to-date' } }]), {
+          headers: {
+            'content-type': 'application/json',
+            'electric-handle': 'replacement-handle',
+            'electric-offset': '0_0',
+            'electric-schema': '{}',
+            'electric-up-to-date': 'true',
+          },
+        }),
+      )
+      .mockImplementation(
+        () =>
+          new Promise<Response>(() => {
+            // The live request remains open until the test disposes the scope.
+          }),
+      )
+    vi.stubGlobal('fetch', fetchMock)
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const scope = createRecipeScope('session-a')
+    await scope.collection.preload()
+
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(
+      new URL(fetchMock.mock.calls[1][0]).searchParams.has('cache-buster'),
+    ).toBe(true)
+    expect(scope.getSyncError()).toBeNull()
+    expect(log).not.toHaveBeenCalled()
+    await scope.dispose()
+  })
+})

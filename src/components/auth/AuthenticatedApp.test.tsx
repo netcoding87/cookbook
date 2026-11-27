@@ -22,6 +22,18 @@ const authMocks = vi.hoisted(() => ({
   signOut: vi.fn(),
   deleteUser: vi.fn(),
   sendVerificationEmail: vi.fn(),
+  broadcast: vi.fn(),
+  createRecipeScope: vi.fn(() => ({
+    dispose: vi.fn().mockResolvedValue(undefined),
+  })),
+}))
+
+vi.mock('better-auth/client', () => ({
+  getGlobalBroadcastChannel: () => ({ post: authMocks.broadcast }),
+}))
+
+vi.mock('@/db/collections', () => ({
+  createRecipeScope: authMocks.createRecipeScope,
 }))
 
 vi.mock('@/lib/auth-client', () => ({
@@ -82,6 +94,7 @@ afterEach(() => {
   document.documentElement.classList.remove('light', 'dark')
   themeListeners.clear()
   vi.clearAllMocks()
+  vi.restoreAllMocks()
 })
 
 afterAll(() => {
@@ -169,7 +182,10 @@ describe('AuthenticatedApp', () => {
     await waitFor(() => expect(document.documentElement).toHaveClass('dark'))
 
     authMocks.useSession.mockReturnValue({
-      data: { user: { email: 'alex@example.com', emailVerified: true } },
+      data: {
+        session: { id: 'test-session' },
+        user: { email: 'alex@example.com', emailVerified: true },
+      },
       isPending: false,
       error: null,
     })
@@ -216,6 +232,7 @@ describe('AuthenticatedApp', () => {
   it('does not render recipes for a session with an unverified email', () => {
     authMocks.useSession.mockReturnValue({
       data: {
+        session: { id: 'test-session' },
         user: { email: 'alex@example.com', emailVerified: false },
       },
       isPending: false,
@@ -543,6 +560,7 @@ describe('AuthenticatedApp', () => {
   it('renders recipes only for a verified session and supports sign-out', async () => {
     authMocks.useSession.mockReturnValue({
       data: {
+        session: { id: 'test-session' },
         user: { email: 'alex@example.com', emailVerified: true },
       },
       isPending: false,
@@ -551,16 +569,154 @@ describe('AuthenticatedApp', () => {
     authMocks.signOut.mockResolvedValue({ data: {}, error: null })
     renderApp()
 
-    expect(screen.getByText('Private recipes')).toBeVisible()
+    expect(await screen.findByText('Private recipes')).toBeVisible()
     expect(screen.getByText('alex@example.com')).toBeVisible()
     await userEvent.click(screen.getByRole('button', { name: 'Abmelden' }))
 
     expect(authMocks.signOut).toHaveBeenCalledOnce()
   })
 
+  it('disposes recipe state while revalidating and creates it for the new session', async () => {
+    const user = { email: 'alex@example.com', emailVerified: true }
+    authMocks.useSession.mockReturnValue({
+      data: { session: { id: 'session-a' }, user },
+      isPending: false,
+      isRefetching: false,
+      error: null,
+    })
+    const app = renderApp()
+    await screen.findByText('Private recipes')
+    const firstScope = authMocks.createRecipeScope.mock.results[0].value
+    expect(authMocks.createRecipeScope).toHaveBeenLastCalledWith('session-a')
+
+    authMocks.useSession.mockReturnValue({
+      data: { session: { id: 'session-a' }, user },
+      isPending: false,
+      isRefetching: true,
+      error: null,
+    })
+    app.rerender(
+      <Provider>
+        <AuthenticatedApp />
+      </Provider>,
+    )
+    expect(screen.queryByText('Private recipes')).not.toBeInTheDocument()
+    expect(firstScope.dispose).toHaveBeenCalledOnce()
+
+    authMocks.useSession.mockReturnValue({
+      data: { session: { id: 'session-b' }, user },
+      isPending: false,
+      isRefetching: false,
+      error: null,
+    })
+    app.rerender(
+      <Provider>
+        <AuthenticatedApp />
+      </Provider>,
+    )
+    await screen.findByText('Private recipes')
+    expect(authMocks.createRecipeScope).toHaveBeenLastCalledWith('session-b')
+    expect(authMocks.broadcast).toHaveBeenCalledTimes(2)
+    expect(authMocks.broadcast).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        event: 'session',
+        data: { trigger: 'getSession' },
+      }),
+    )
+
+    const secondScope = authMocks.createRecipeScope.mock.results[1].value
+    authMocks.useSession.mockReturnValue({
+      data: null,
+      isPending: false,
+      isRefetching: false,
+      error: null,
+    })
+    app.rerender(
+      <Provider>
+        <AuthenticatedApp />
+      </Provider>,
+    )
+    expect(secondScope.dispose).toHaveBeenCalledOnce()
+    expect(screen.queryByText('Private recipes')).not.toBeInTheDocument()
+  })
+
+  it('hides recipes offline and until the session has been revalidated', async () => {
+    let online = true
+    vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => online)
+    let finishRefetch: () => void = () => {}
+    const refetch = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finishRefetch = resolve
+        }),
+    )
+    authMocks.useSession.mockReturnValue({
+      data: {
+        session: { id: 'session-a' },
+        user: { email: 'alex@example.com', emailVerified: true },
+      },
+      isPending: false,
+      isRefetching: false,
+      error: null,
+      refetch,
+    })
+    renderApp()
+    await screen.findByText('Private recipes')
+
+    online = false
+    act(() => window.dispatchEvent(new Event('offline')))
+    expect(screen.queryByText('Private recipes')).not.toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Internetverbindung')
+
+    online = true
+    act(() => window.dispatchEvent(new Event('online')))
+    expect(refetch).toHaveBeenCalledOnce()
+    expect(screen.queryByText('Private recipes')).not.toBeInTheDocument()
+    await act(() => finishRefetch())
+    await screen.findByText('Private recipes')
+  })
+
+  it('hides recipes while a tab is hidden and until focus revalidation finishes', async () => {
+    let visibility: DocumentVisibilityState = 'visible'
+    vi.spyOn(document, 'visibilityState', 'get').mockImplementation(
+      () => visibility,
+    )
+    let finishRefetch: () => void = () => {}
+    const refetch = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finishRefetch = resolve
+        }),
+    )
+    authMocks.useSession.mockReturnValue({
+      data: {
+        session: { id: 'session-a' },
+        user: { email: 'alex@example.com', emailVerified: true },
+      },
+      isPending: false,
+      isRefetching: false,
+      error: null,
+      refetch,
+    })
+    renderApp()
+    await screen.findByText('Private recipes')
+
+    visibility = 'hidden'
+    act(() => document.dispatchEvent(new Event('visibilitychange')))
+    expect(screen.queryByText('Private recipes')).not.toBeInTheDocument()
+    expect(refetch).not.toHaveBeenCalled()
+
+    visibility = 'visible'
+    act(() => document.dispatchEvent(new Event('visibilitychange')))
+    expect(refetch).toHaveBeenCalledOnce()
+    expect(screen.queryByText('Private recipes')).not.toBeInTheDocument()
+    await act(() => finishRefetch())
+    await screen.findByText('Private recipes')
+  })
   it('requires explicit confirmation before requesting account deletion', async () => {
     authMocks.useSession.mockReturnValue({
       data: {
+        session: { id: 'test-session' },
         user: { email: 'alex@example.com', emailVerified: true },
       },
       isPending: false,
@@ -583,6 +739,24 @@ describe('AuthenticatedApp', () => {
     expect(authMocks.deleteUser).toHaveBeenCalledWith({ callbackURL: '/' })
     expect(await screen.findByRole('status')).toHaveTextContent(
       'Bestätigungslink wurde an alex@example.com gesendet',
+    )
+  })
+
+  it('does not render stale recipes when session revalidation fails', () => {
+    authMocks.useSession.mockReturnValue({
+      data: {
+        session: { id: 'session-a' },
+        user: { email: 'alex@example.com', emailVerified: true },
+      },
+      isPending: false,
+      isRefetching: false,
+      error: { message: 'unavailable' },
+    })
+    renderApp()
+
+    expect(screen.queryByText('Private recipes')).not.toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Die Sitzung konnte nicht geladen werden',
     )
   })
 })

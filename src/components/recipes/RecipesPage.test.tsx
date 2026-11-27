@@ -4,6 +4,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RecipesPage } from './RecipesPage'
+import { createRecipeScope } from '@/db/collections'
 
 const mocks = vi.hoisted(() => ({
   insert: vi.fn(),
@@ -23,9 +24,11 @@ vi.mock('@tanstack/react-db', () => ({
 }))
 
 vi.mock('@/db/collections', () => ({
-  recipesCollection: { insert: mocks.insert, delete: mocks.delete },
-  getRecipeSyncError: () => mocks.syncError,
-  subscribeToRecipeSync: () => () => {},
+  createRecipeScope: () => ({
+    collection: { insert: mocks.insert, delete: mocks.delete },
+    getSyncError: () => mocks.syncError,
+    subscribeToSync: () => () => {},
+  }),
 }))
 
 afterEach(() => {
@@ -37,7 +40,7 @@ afterEach(() => {
 function renderPage() {
   return render(
     <ChakraProvider value={defaultSystem}>
-      <RecipesPage />
+      <RecipesPage scope={createRecipeScope('test-session')} />
     </ChakraProvider>,
   )
 }
