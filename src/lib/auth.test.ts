@@ -23,12 +23,6 @@ process.env.SMTP_SECURE = 'false'
 process.env.SMTP_USER = 'smtp-test-user'
 process.env.SMTP_PASSWORD = 'smtp-test-password'
 process.env.SMTP_FROM = 'Cookbook <no-reply@example.test>'
-process.env.GOOGLE_CLIENT_ID = 'google-test-client'
-process.env.GOOGLE_CLIENT_SECRET = 'google-test-secret'
-process.env.MICROSOFT_CLIENT_ID = 'microsoft-test-client'
-process.env.MICROSOFT_CLIENT_SECRET = 'microsoft-test-secret'
-process.env.APPLE_CLIENT_ID = 'apple-test-client'
-process.env.APPLE_CLIENT_SECRET = 'apple-test-secret'
 
 const { auth, getSessionFromRequest } = await import('./auth')
 
@@ -58,19 +52,30 @@ describe('Better Auth configuration', () => {
     })
   })
 
-  it('configures Google, Microsoft, and Apple without trusted linking bypasses', () => {
-    expect(Object.keys(auth.options.socialProviders).sort()).toEqual([
-      'apple',
-      'google',
-      'microsoft',
-    ])
-    expect(auth.options.account.accountLinking).toMatchObject({
-      enabled: true,
-      trustedProviders: [],
-      requireLocalEmailVerified: true,
-      allowDifferentEmails: false,
-    })
-  })
+  it.each([false, true])(
+    'starts in production without social providers (obsolete credentials: %s)',
+    async (withCredentials) => {
+      vi.stubEnv('NODE_ENV', 'production')
+      for (const provider of ['GOOGLE', 'MICROSOFT', 'APPLE']) {
+        vi.stubEnv(`${provider}_CLIENT_ID`, withCredentials ? 'old-id' : '')
+        vi.stubEnv(
+          `${provider}_CLIENT_SECRET`,
+          withCredentials ? 'old-secret' : '',
+        )
+      }
+
+      try {
+        vi.resetModules()
+        const { auth: productionAuth } = await import('./auth')
+        expect((await productionAuth.$context).socialProviders).toEqual([])
+        expect(productionAuth.options.account.accountLinking.enabled).toBe(
+          false,
+        )
+      } finally {
+        vi.unstubAllEnvs()
+      }
+    },
+  )
 
   it('serves the session handler without a session cookie', async () => {
     const response = await auth.handler(

@@ -48,5 +48,10 @@ authenticated application and protect ElectricSQL from direct public access.
 #### Scenario: Configure authentication
 
 - **WHEN** an operator configures the application for production
-- **THEN** they provide the required authentication and OAuth secrets and email delivery as secure runtime configuration
+- **THEN** they provide the required authentication secret and email delivery as secure runtime configuration
 - **AND** they do not store secrets in the repository
+
+#### Scenario: Deploy without social provider credentials
+
+- **WHEN** the production Compose configuration is deployed without Google, Microsoft, or Apple credentials
+- **THEN** the application does not require those credentials to start or provide email/password authentication

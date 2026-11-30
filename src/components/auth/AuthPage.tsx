@@ -10,9 +10,7 @@ import {
   Stack,
   Text,
 } from '@chakra-ui/react'
-import { FaApple, FaGoogle, FaMicrosoft } from 'react-icons/fa'
 import type { FormEvent, ReactNode } from 'react'
-import type { IconType } from 'react-icons'
 import { authClient } from '@/lib/auth-client'
 import { getAuthErrorMessage } from '@/lib/auth-errors'
 import { PasswordInput } from '@/components/ui/password-input'
@@ -26,7 +24,6 @@ import {
 } from '@/lib/password-policy'
 
 type AuthMode = 'sign-in' | 'sign-up'
-type SocialProvider = 'google' | 'microsoft' | 'apple'
 
 function AuthLayout({ children }: { children: ReactNode }) {
   return (
@@ -58,16 +55,6 @@ function AuthLayout({ children }: { children: ReactNode }) {
     </Flex>
   )
 }
-
-const socialProviders: Array<{
-  id: SocialProvider
-  label: string
-  icon: IconType
-}> = [
-  { id: 'google', label: 'Google', icon: FaGoogle },
-  { id: 'microsoft', label: 'Microsoft', icon: FaMicrosoft },
-  { id: 'apple', label: 'Apple', icon: FaApple },
-]
 
 export function AuthPage() {
   const [mode, setMode] = useState<AuthMode>('sign-in')
@@ -124,31 +111,6 @@ export function AuthPage() {
           setVerificationSent(true)
           return
         }
-        setError(
-          getAuthErrorMessage(
-            result.error,
-            'Die Anmeldung ist fehlgeschlagen. Bitte versuche es erneut.',
-          ),
-        )
-      }
-    } catch {
-      setError(
-        'Der Authentifizierungsdienst ist nicht erreichbar. Bitte versuche es erneut.',
-      )
-    } finally {
-      setPending(false)
-    }
-  }
-
-  async function signInWithProvider(provider: SocialProvider) {
-    setError('')
-    setPending(true)
-    try {
-      const result = await authClient.signIn.social({
-        provider,
-        callbackURL: '/',
-      })
-      if (result.error) {
         setError(
           getAuthErrorMessage(
             result.error,
@@ -315,19 +277,6 @@ export function AuthPage() {
             </Button>
           </Stack>
         </Box>
-        <Stack gap={3}>
-          {socialProviders.map(({ id, label, icon: Icon }) => (
-            <Button
-              disabled={pending}
-              key={id}
-              onClick={() => void signInWithProvider(id)}
-              variant="outline"
-            >
-              <Icon aria-hidden="true" focusable="false" />
-              Mit {label} fortfahren
-            </Button>
-          ))}
-        </Stack>
         <Text color="fg.muted" textAlign="center">
           {mode === 'sign-in' ? 'Noch kein Konto? ' : 'Schon registriert? '}
           <Link asChild color="fg.info" textDecoration="underline">

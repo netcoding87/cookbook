@@ -9,9 +9,9 @@ account data from unauthorized access.
 
 ### Requirement: Email registration and sign-in
 
-The system SHALL support registration and sign-in with an email address and
-password. Newly registered email accounts MUST verify their email address
-before accessing protected application data.
+The system SHALL support registration and sign-in exclusively with an email
+address and password. Newly registered email accounts MUST verify their email
+address before accessing protected application data.
 
 #### Scenario: Verified email account
 
@@ -23,30 +23,11 @@ before accessing protected application data.
 - **WHEN** a user with an unverified email address accesses protected application data
 - **THEN** access is denied
 
-### Requirement: Sign in with social providers
+#### Scenario: Social sign-in is unavailable
 
-The system SHALL support sign-in and registration through Google, Microsoft,
-and Apple.
-
-#### Scenario: Successful social sign-in
-
-- **WHEN** a user successfully completes sign-in with Google, Microsoft, or Apple
-- **THEN** they receive a session for their user account
-
-### Requirement: Safely link sign-in methods
-
-The system SHALL automatically link a social account to an existing user
-account when both have the same provider-verified email address.
-
-#### Scenario: Same verified email address
-
-- **WHEN** an authenticated provider returns the same verified email address as an existing account
-- **THEN** the sign-in method is linked to that user account
-
-#### Scenario: Provider email is not verified
-
-- **WHEN** the email address returned by the provider is not marked as verified
-- **THEN** the social account is not automatically linked to an existing account
+- **WHEN** a user opens the authentication page or directly requests a social sign-in, callback, or account-linking operation
+- **THEN** no social sign-in option is offered
+- **AND** no social authentication or account link is created
 
 ### Requirement: End a user session
 
@@ -98,8 +79,8 @@ hide the image and keep authentication controls accessible.
 
 #### Scenario: Existing authentication flows
 
-- **WHEN** a user signs in, registers, uses a social provider, or requests a verification email
-- **THEN** the existing authentication and verification flows remain available
+- **WHEN** a user signs in, registers, or requests a verification email
+- **THEN** the existing email/password authentication and verification flows remain available
 
 ### Requirement: Replaceable authentication image
 

@@ -36,7 +36,6 @@ vi.mock('@tanstack/react-router', () => ({
 const authMocks = vi.hoisted(() => ({
   useSession: vi.fn(),
   signInEmail: vi.fn(),
-  signInSocial: vi.fn(),
   signUpEmail: vi.fn(),
   signOut: vi.fn(),
   sendVerificationEmail: vi.fn(),
@@ -60,7 +59,6 @@ vi.mock('@/lib/auth-client', () => ({
     useSession: authMocks.useSession,
     signIn: {
       email: authMocks.signInEmail,
-      social: authMocks.signInSocial,
     },
     signUp: { email: authMocks.signUpEmail },
     signOut: authMocks.signOut,
@@ -364,31 +362,27 @@ describe('AuthenticatedApp', () => {
     })
   })
 
-  it('starts social sign-in with the selected provider', async () => {
+  it('does not offer social sign-in during sign-in or registration', async () => {
     authMocks.useSession.mockReturnValue({
       data: null,
       isPending: false,
       error: null,
     })
-    authMocks.signInSocial.mockResolvedValue({ data: {}, error: null })
     renderApp()
 
-    for (const provider of ['Google', 'Microsoft', 'Apple']) {
+    for (const provider of ['Google', 'Microsoft', 'Apple'])
       expect(
-        screen
-          .getByRole('button', { name: `Mit ${provider} fortfahren` })
-          .querySelector('svg[aria-hidden="true"]'),
-      ).toBeInTheDocument()
-    }
+        screen.queryByRole('button', { name: `Mit ${provider} fortfahren` }),
+      ).not.toBeInTheDocument()
 
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Mit Microsoft fortfahren' }),
-    )
-
-    expect(authMocks.signInSocial).toHaveBeenCalledWith({
-      provider: 'microsoft',
-      callbackURL: '/',
-    })
+    await userEvent.click(screen.getByRole('button', { name: 'Registrieren' }))
+    expect(
+      screen.getByRole('heading', { name: 'Konto erstellen' }),
+    ).toBeVisible()
+    for (const provider of ['Google', 'Microsoft', 'Apple'])
+      expect(
+        screen.queryByRole('button', { name: `Mit ${provider} fortfahren` }),
+      ).not.toBeInTheDocument()
   })
 
   it('shows authentication failures to the user', async () => {

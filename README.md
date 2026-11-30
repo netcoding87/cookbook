@@ -107,10 +107,8 @@ rebuild the Docker image) to include the replacement.
    PostgreSQL variables and both database URLs. Set `ELECTRIC_URL` to
    `http://localhost:3001` when running the app on the host. Configure
    `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, and SMTP credentials before starting
-   the app. When running the app with Vite, social provider credentials may be
-   left blank to disable those providers; the containerized production app
-   requires all three provider pairs. URL-encode special characters in database
-   credentials.
+   the app. Sign-in and registration use an email address and password only.
+   URL-encode special characters in database credentials.
 
 4. **Start Docker services**
 
@@ -183,35 +181,28 @@ stop it with `docker compose stop app`.
 
 ### Environment variables
 
-| Variable                  | Purpose                                                          |
-| ------------------------- | ---------------------------------------------------------------- |
-| `APP_DB_NAME`             | Database name used when initializing local PostgreSQL            |
-| `APP_DB_USER`             | Database user used when initializing local PostgreSQL            |
-| `APP_DB_PASSWORD`         | Database password used when initializing local PostgreSQL        |
-| `DATABASE_URL`            | PostgreSQL connection for host-side migrations and app           |
-| `COMPOSE_DATABASE_URL`    | PostgreSQL connection for the app and ElectricSQL in Compose     |
-| `ELECTRIC_URL`            | ElectricSQL URL used by the app running on the host              |
-| `BETTER_AUTH_URL`         | Canonical public URL of the app, including its scheme            |
-| `BETTER_AUTH_SECRET`      | Random secret used by Better Auth; use a unique value per deploy |
-| `GOOGLE_CLIENT_ID`        | Google OAuth application client ID                               |
-| `GOOGLE_CLIENT_SECRET`    | Google OAuth application client secret                           |
-| `MICROSOFT_CLIENT_ID`     | Microsoft OAuth application client ID                            |
-| `MICROSOFT_CLIENT_SECRET` | Microsoft OAuth application client secret                        |
-| `APPLE_CLIENT_ID`         | Apple OAuth application client ID                                |
-| `APPLE_CLIENT_SECRET`     | Apple OAuth application client secret                            |
-| `SMTP_HOST`               | SMTP server hostname                                             |
-| `SMTP_PORT`               | SMTP server port, commonly `587` or `465`                        |
-| `SMTP_SECURE`             | Whether SMTP uses implicit TLS (`true` for port `465`)           |
-| `SMTP_USER`               | SMTP authentication username                                     |
-| `SMTP_PASSWORD`           | SMTP authentication password                                     |
-| `SMTP_FROM`               | Sender address for verification and account deletion emails      |
+| Variable               | Purpose                                                          |
+| ---------------------- | ---------------------------------------------------------------- |
+| `APP_DB_NAME`          | Database name used when initializing local PostgreSQL            |
+| `APP_DB_USER`          | Database user used when initializing local PostgreSQL            |
+| `APP_DB_PASSWORD`      | Database password used when initializing local PostgreSQL        |
+| `DATABASE_URL`         | PostgreSQL connection for host-side migrations and app           |
+| `COMPOSE_DATABASE_URL` | PostgreSQL connection for the app and ElectricSQL in Compose     |
+| `ELECTRIC_URL`         | ElectricSQL URL used by the app running on the host              |
+| `BETTER_AUTH_URL`      | Canonical public URL of the app, including its scheme            |
+| `BETTER_AUTH_SECRET`   | Random secret used by Better Auth; use a unique value per deploy |
+| `SMTP_HOST`            | SMTP server hostname                                             |
+| `SMTP_PORT`            | SMTP server port, commonly `587` or `465`                        |
+| `SMTP_SECURE`          | Whether SMTP uses implicit TLS (`true` for port `465`)           |
+| `SMTP_USER`            | SMTP authentication username                                     |
+| `SMTP_PASSWORD`        | SMTP authentication password                                     |
+| `SMTP_FROM`            | Sender address for verification and account deletion emails      |
 
 In deployments, the app receives its internal `ELECTRIC_URL`; its
 `DATABASE_URL` is set from `COMPOSE_DATABASE_URL`. Keep all credentials and
 secrets in the deployment environment, never in the repository. Generate a
 production `BETTER_AUTH_SECRET` with a cryptographically secure random source,
-for example `openssl rand -base64 32`. All three social provider credential
-pairs are required by the production app.
+for example `openssl rand -base64 32`.
 
 ## Database and synchronization
 
@@ -234,14 +225,14 @@ permanently delete the saved custom avatars.
 
 ### API endpoints
 
-| Methods                | Path                    | Purpose                                                               |
-| ---------------------- | ----------------------- | --------------------------------------------------------------------- |
-| `GET`, `POST`          | `/api/auth/*`           | Better Auth email/OAuth, verification, sessions, and account deletion |
-| `GET`                  | `/api/electric/recipes` | Read the authenticated user's ElectricSQL recipe shape                |
-| `GET`, `PUT`, `DELETE` | `/api/avatar`           | Read, replace, or remove the authenticated user's custom avatar       |
-| `GET`                  | `/api/account/password` | Check whether the authenticated user has a password                   |
-| `POST`                 | `/api/recipes`          | Create a recipe for the authenticated user                            |
-| `DELETE`               | `/api/recipes`          | Delete an owned recipe by ID                                          |
+| Methods                | Path                    | Purpose                                                                  |
+| ---------------------- | ----------------------- | ------------------------------------------------------------------------ |
+| `GET`, `POST`          | `/api/auth/*`           | Better Auth email/password, verification, sessions, and account deletion |
+| `GET`                  | `/api/electric/recipes` | Read the authenticated user's ElectricSQL recipe shape                   |
+| `GET`, `PUT`, `DELETE` | `/api/avatar`           | Read, replace, or remove the authenticated user's custom avatar          |
+| `GET`                  | `/api/account/password` | Check whether the authenticated user has a password                      |
+| `POST`                 | `/api/recipes`          | Create a recipe for the authenticated user                               |
+| `DELETE`               | `/api/recipes`          | Delete an owned recipe by ID                                             |
 
 Recipe and synchronization endpoints require a verified session. The server
 sets recipe ownership from that session; client-supplied owner IDs and Electric
@@ -316,18 +307,12 @@ these checks, so run them manually before committing.
    URL-encode special characters in credentials and use appropriate TLS
    settings.
 4. Set `BETTER_AUTH_URL` to the app's canonical public HTTPS URL and generate a
-   unique `BETTER_AUTH_SECRET`. Configure all Google, Microsoft, and Apple
-   credentials and the SMTP settings as deployment secrets or protected
-   environment variables.
-5. Register these OAuth callback URLs with the corresponding providers, using
-   the same scheme and host as `BETTER_AUTH_URL`:
-   - `${BETTER_AUTH_URL}/api/auth/callback/google`
-   - `${BETTER_AUTH_URL}/api/auth/callback/microsoft`
-   - `${BETTER_AUTH_URL}/api/auth/callback/apple`
-6. Ensure the app and ElectricSQL can reach PostgreSQL over the Docker network.
+   unique `BETTER_AUTH_SECRET`. Configure the secret and SMTP settings as
+   deployment secrets or protected environment variables.
+5. Ensure the app and ElectricSQL can reach PostgreSQL over the Docker network.
    Keep ElectricSQL private and route public traffic only to the app on
    container port `3000`; browsers must use the authenticated app proxy.
-7. Before applying the ownership migration, create and verify a restorable
+6. Before applying the ownership migration, create and verify a restorable
    database backup. The migration deletes recipes without an owner. The app
    applies migrations at startup, so do not roll it out until the backup and
    all runtime configuration are ready.

@@ -17,49 +17,6 @@ function requiredEnvironmentVariable(name: string) {
   return value
 }
 
-function socialProviderCredentials(
-  provider: string,
-  clientIdName: string,
-  clientSecretName: string,
-) {
-  const clientId = process.env[clientIdName]
-  const clientSecret = process.env[clientSecretName]
-
-  if (!clientId && !clientSecret) {
-    if (process.env.NODE_ENV === 'production') {
-      throw new Error(`${clientIdName} and ${clientSecretName} are required`)
-    }
-    console.warn(
-      `${provider} sign-in is disabled because ${clientIdName} and ${clientSecretName} are not set`,
-    )
-    return undefined
-  }
-
-  if (!clientId || !clientSecret) {
-    throw new Error(
-      `${clientIdName} and ${clientSecretName} must be set together`,
-    )
-  }
-
-  return { clientId, clientSecret }
-}
-
-const google = socialProviderCredentials(
-  'Google',
-  'GOOGLE_CLIENT_ID',
-  'GOOGLE_CLIENT_SECRET',
-)
-const microsoft = socialProviderCredentials(
-  'Microsoft',
-  'MICROSOFT_CLIENT_ID',
-  'MICROSOFT_CLIENT_SECRET',
-)
-const apple = socialProviderCredentials(
-  'Apple',
-  'APPLE_CLIENT_ID',
-  'APPLE_CLIENT_SECRET',
-)
-
 export const auth = betterAuth({
   appName: 'Cookbook',
   baseURL: requiredEnvironmentVariable('BETTER_AUTH_URL'),
@@ -103,17 +60,9 @@ export const auth = betterAuth({
       return Promise.resolve()
     }),
   },
-  socialProviders: {
-    ...(google ? { google } : {}),
-    ...(microsoft ? { microsoft } : {}),
-    ...(apple ? { apple } : {}),
-  },
   account: {
     accountLinking: {
-      enabled: true,
-      trustedProviders: [],
-      requireLocalEmailVerified: true,
-      allowDifferentEmails: false,
+      enabled: false,
     },
   },
   user: {
