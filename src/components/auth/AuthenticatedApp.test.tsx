@@ -1,5 +1,12 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
   afterAll,
@@ -12,7 +19,19 @@ import {
   vi,
 } from 'vitest'
 import { AuthenticatedApp } from './AuthenticatedApp'
+import { SignedInRecipes } from './SignedInRecipes'
+import type { AnchorHTMLAttributes } from 'react'
 import { Provider } from '@/components/ui/provider'
+import { SettingsPage } from '@/components/settings/SettingsPage'
+
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({
+    to,
+    ...props
+  }: AnchorHTMLAttributes<HTMLAnchorElement> & { to: string }) => (
+    <a href={to} {...props} />
+  ),
+}))
 
 const authMocks = vi.hoisted(() => ({
   useSession: vi.fn(),
@@ -20,9 +39,9 @@ const authMocks = vi.hoisted(() => ({
   signInSocial: vi.fn(),
   signUpEmail: vi.fn(),
   signOut: vi.fn(),
-  deleteUser: vi.fn(),
   sendVerificationEmail: vi.fn(),
   broadcast: vi.fn(),
+  passwordSettingsProps: vi.fn(),
   createRecipeScope: vi.fn(() => ({
     dispose: vi.fn().mockResolvedValue(undefined),
   })),
@@ -45,13 +64,43 @@ vi.mock('@/lib/auth-client', () => ({
     },
     signUp: { email: authMocks.signUpEmail },
     signOut: authMocks.signOut,
-    deleteUser: authMocks.deleteUser,
     sendVerificationEmail: authMocks.sendVerificationEmail,
   },
 }))
 
 vi.mock('@/components/recipes/RecipesPage', () => ({
   RecipesPage: () => <div>Private recipes</div>,
+}))
+
+vi.mock('@/components/settings/useAvatar', () => ({
+  useAvatar: () => ({
+    url: null,
+    loading: false,
+    save: vi.fn(),
+    remove: vi.fn(),
+  }),
+}))
+
+vi.mock('@/components/settings/AvatarSettings', () => ({
+  AvatarSettings: () => <div>Avatar settings</div>,
+}))
+
+vi.mock('@/components/settings/PasswordSettings', () => ({
+  PasswordSettings: (props: {
+    onPasswordChange: (changed: boolean) => void
+    passwordChanged: boolean
+  }) => {
+    authMocks.passwordSettingsProps(props)
+    return (
+      <div>
+        {props.passwordChanged ? 'Password changed' : 'Password settings'}
+      </div>
+    )
+  },
+}))
+
+vi.mock('@/components/settings/UserAvatar', () => ({
+  UserAvatar: () => <span>Avatar</span>,
 }))
 
 let systemIsDark = false
@@ -101,10 +150,18 @@ afterAll(() => {
   vi.unstubAllGlobals()
 })
 
-function renderApp() {
+function TestApp({ page = 'recipes' }: { page?: 'recipes' | 'settings' }) {
+  return (
+    <AuthenticatedApp>
+      {page === 'settings' ? <SettingsPage /> : <SignedInRecipes />}
+    </AuthenticatedApp>
+  )
+}
+
+function renderApp(page: 'recipes' | 'settings' = 'recipes') {
   return render(
     <Provider>
-      <AuthenticatedApp />
+      <TestApp page={page} />
     </Provider>,
   )
 }
@@ -191,7 +248,7 @@ describe('AuthenticatedApp', () => {
     })
     app.rerender(
       <Provider>
-        <AuthenticatedApp />
+        <TestApp />
       </Provider>,
     )
     await expectSelectedTheme('Dunkel')
@@ -203,7 +260,7 @@ describe('AuthenticatedApp', () => {
     })
     app.rerender(
       <Provider>
-        <AuthenticatedApp />
+        <TestApp />
       </Provider>,
     )
     await expectSelectedTheme('Dunkel')
@@ -570,10 +627,111 @@ describe('AuthenticatedApp', () => {
     renderApp()
 
     expect(await screen.findByText('Private recipes')).toBeVisible()
-    expect(screen.getByText('alex@example.com')).toBeVisible()
-    await userEvent.click(screen.getByRole('button', { name: 'Abmelden' }))
+    expect(screen.queryByText('alex@example.com')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Benutzermenü' }))
+    expect(
+      await screen.findByRole('menuitem', { name: 'Einstellungen' }),
+    ).toHaveAttribute('href', '/settings')
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Abmelden' }))
 
     expect(authMocks.signOut).toHaveBeenCalledOnce()
+  })
+
+  it('opens and dismisses the avatar menu with the keyboard', async () => {
+    authMocks.useSession.mockReturnValue({
+      data: {
+        session: { id: 'test-session' },
+        user: { name: 'Alex', email: 'alex@example.com', emailVerified: true },
+      },
+      isPending: false,
+      isRefetching: false,
+      error: null,
+    })
+    renderApp()
+    const user = userEvent.setup()
+    const menuButton = screen.getByRole('button', { name: 'Benutzermenü' })
+    menuButton.focus()
+    await user.keyboard('{Enter}')
+    expect(
+      await screen.findByRole('menuitem', { name: 'Einstellungen' }),
+    ).toBeVisible()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(menuButton).toHaveFocus())
+  })
+
+  it('reports sign-out failures from the avatar menu', async () => {
+    authMocks.useSession.mockReturnValue({
+      data: {
+        session: { id: 'test-session' },
+        user: { name: 'Alex', email: 'alex@example.com', emailVerified: true },
+      },
+      isPending: false,
+      isRefetching: false,
+      error: null,
+    })
+    authMocks.signOut.mockResolvedValue({
+      data: null,
+      error: { code: 'UNEXPECTED_ERROR' },
+    })
+    renderApp()
+    await userEvent.click(screen.getByRole('button', { name: 'Benutzermenü' }))
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Abmelden' }),
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Abmeldung ist fehlgeschlagen',
+    )
+  })
+
+  it('keeps password confirmation through revalidation but not across sessions', async () => {
+    const user = {
+      name: 'Alex',
+      email: 'alex@example.com',
+      emailVerified: true,
+    }
+    const sessionState = {
+      data: { session: { id: 'session-a' }, user },
+      isPending: false,
+      isRefetching: false,
+      error: null,
+    }
+    authMocks.useSession.mockReturnValue(sessionState)
+    const app = renderApp('settings')
+    await screen.findByText('Password settings')
+    const { onPasswordChange } =
+      authMocks.passwordSettingsProps.mock.lastCall![0]
+
+    authMocks.useSession.mockReturnValue({
+      ...sessionState,
+      isRefetching: true,
+    })
+    app.rerender(
+      <Provider>
+        <TestApp page="settings" />
+      </Provider>,
+    )
+    expect(screen.queryByText('Password settings')).not.toBeInTheDocument()
+    act(() => onPasswordChange(true))
+
+    authMocks.useSession.mockReturnValue(sessionState)
+    app.rerender(
+      <Provider>
+        <TestApp page="settings" />
+      </Provider>,
+    )
+    expect(await screen.findByText('Password changed')).toBeVisible()
+
+    authMocks.useSession.mockReturnValue({
+      ...sessionState,
+      data: { session: { id: 'session-b' }, user },
+    })
+    app.rerender(
+      <Provider>
+        <TestApp page="settings" />
+      </Provider>,
+    )
+    expect(await screen.findByText('Password settings')).toBeVisible()
+    expect(screen.queryByText('Password changed')).not.toBeInTheDocument()
   })
 
   it('disposes recipe state while revalidating and creates it for the new session', async () => {
@@ -597,10 +755,13 @@ describe('AuthenticatedApp', () => {
     })
     app.rerender(
       <Provider>
-        <AuthenticatedApp />
+        <TestApp />
       </Provider>,
     )
     expect(screen.queryByText('Private recipes')).not.toBeInTheDocument()
+    expect(screen.getByRole('banner')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Benutzermenü' })).toBeDisabled()
+    expect(screen.getByRole('status')).toHaveTextContent('Wird geladen')
     expect(firstScope.dispose).toHaveBeenCalledOnce()
 
     authMocks.useSession.mockReturnValue({
@@ -611,7 +772,7 @@ describe('AuthenticatedApp', () => {
     })
     app.rerender(
       <Provider>
-        <AuthenticatedApp />
+        <TestApp />
       </Provider>,
     )
     await screen.findByText('Private recipes')
@@ -633,7 +794,7 @@ describe('AuthenticatedApp', () => {
     })
     app.rerender(
       <Provider>
-        <AuthenticatedApp />
+        <TestApp />
       </Provider>,
     )
     expect(secondScope.dispose).toHaveBeenCalledOnce()
@@ -714,6 +875,11 @@ describe('AuthenticatedApp', () => {
     await screen.findByText('Private recipes')
   })
   it('requires explicit confirmation before requesting account deletion', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(
+        Response.json({ success: true, notificationSent: true }),
+      )
     authMocks.useSession.mockReturnValue({
       data: {
         session: { id: 'test-session' },
@@ -721,24 +887,167 @@ describe('AuthenticatedApp', () => {
       },
       isPending: false,
       error: null,
+      refetch: vi.fn().mockResolvedValue(undefined),
     })
-    authMocks.deleteUser.mockResolvedValue({
-      data: { success: true, message: 'Verification email sent' },
-      error: null,
-    })
-    renderApp()
+    renderApp('settings')
 
     await userEvent.click(screen.getByRole('button', { name: 'Konto löschen' }))
-    expect(authMocks.deleteUser).not.toHaveBeenCalled()
-    expect(screen.getByText(/alle deine Rezepte dauerhaft/)).toBeVisible()
-
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Löschung bestätigen' }),
+    expect(fetchMock).not.toHaveBeenCalled()
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog).toBeVisible()
+    expect(dialog).toHaveTextContent('kann nicht rückgängig gemacht werden')
+    expect(dialog).toHaveTextContent('Gib bitte deine E-Mail-Adresse ein')
+    expect(
+      within(dialog).queryByText('alex@example.com'),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('textbox', { name: 'E-Mail-Adresse' }),
+    ).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: 'Konto endgültig löschen' }),
+    ).toBeDisabled()
+    await userEvent.type(
+      screen.getByLabelText('E-Mail-Adresse zur Bestätigung'),
+      'wrong@example.com',
+    )
+    expect(
+      screen.getByRole('button', { name: 'Konto endgültig löschen' }),
+    ).toBeDisabled()
+    await userEvent.clear(
+      screen.getByLabelText('E-Mail-Adresse zur Bestätigung'),
+    )
+    await userEvent.type(
+      screen.getByLabelText('E-Mail-Adresse zur Bestätigung'),
+      'alex@example.com',
     )
 
-    expect(authMocks.deleteUser).toHaveBeenCalledWith({ callbackURL: '/' })
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Konto endgültig löschen' }),
+    )
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/auth/delete-user', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Cookbook-Session': 'test-session',
+      },
+      body: JSON.stringify({ confirmationEmail: 'alex@example.com' }),
+    })
     expect(await screen.findByRole('status')).toHaveTextContent(
-      'Bestätigungslink wurde an alex@example.com gesendet',
+      'Konto und alle deine Rezepte wurden endgültig gelöscht',
+    )
+  })
+
+  it('shows deletion and email failure through session revalidation but not across accounts', async () => {
+    const user = {
+      name: 'Alex',
+      email: 'alex@example.com',
+      emailVerified: true,
+    }
+    const sessionState = {
+      data: { session: { id: 'session-a' }, user },
+      isPending: false,
+      isRefetching: false,
+      error: null,
+      refetch: vi.fn().mockResolvedValue(undefined),
+    }
+    let finishDeletion: (response: Response) => void = () => {}
+    vi.spyOn(globalThis, 'fetch').mockReturnValue(
+      new Promise((resolve) => {
+        finishDeletion = resolve
+      }),
+    )
+    authMocks.useSession.mockReturnValue(sessionState)
+    const app = renderApp('settings')
+    await userEvent.click(screen.getByRole('button', { name: 'Konto löschen' }))
+    await userEvent.type(
+      screen.getByLabelText('E-Mail-Adresse zur Bestätigung'),
+      'alex@example.com',
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Konto endgültig löschen' }),
+    )
+
+    authMocks.useSession.mockReturnValue({
+      ...sessionState,
+      isRefetching: true,
+    })
+    app.rerender(
+      <Provider>
+        <TestApp page="settings" />
+      </Provider>,
+    )
+    await act(() => {
+      finishDeletion(Response.json({ success: true, notificationSent: false }))
+      return Promise.resolve()
+    })
+    authMocks.useSession.mockReturnValue(sessionState)
+    app.rerender(
+      <Provider>
+        <TestApp page="settings" />
+      </Provider>,
+    )
+    expect(await screen.findByRole('status')).toHaveTextContent('gelöscht')
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Bestätigungsmail konnte nicht versendet werden',
+    )
+
+    authMocks.useSession.mockReturnValue({
+      ...sessionState,
+      data: { session: { id: 'session-b' }, user },
+    })
+    app.rerender(
+      <Provider>
+        <TestApp page="settings" />
+      </Provider>,
+    )
+    expect(
+      screen.queryByText(/Bestätigungsmail konnte nicht versendet werden/),
+    ).not.toBeInTheDocument()
+  })
+
+  it('does not expose settings to an unverified session', () => {
+    authMocks.useSession.mockReturnValue({
+      data: {
+        session: { id: 'test-session' },
+        user: { email: 'alex@example.com', emailVerified: false },
+      },
+      isPending: false,
+      isRefetching: false,
+      error: null,
+    })
+    renderApp('settings')
+    expect(screen.queryByText('Avatar settings')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Konto löschen' }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Anmelden' })).toBeVisible()
+  })
+
+  it('reports an account deletion request failure in settings', async () => {
+    authMocks.useSession.mockReturnValue({
+      data: {
+        session: { id: 'test-session' },
+        user: { email: 'alex@example.com', emailVerified: true },
+      },
+      isPending: false,
+      isRefetching: false,
+      error: null,
+    })
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      Response.json({ code: 'SESSION_EXPIRED' }, { status: 400 }),
+    )
+    renderApp('settings')
+    await userEvent.click(screen.getByRole('button', { name: 'Konto löschen' }))
+    await userEvent.type(
+      screen.getByLabelText('E-Mail-Adresse zur Bestätigung'),
+      'alex@example.com',
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Konto endgültig löschen' }),
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Bitte melde dich erneut an',
     )
   })
 

@@ -7,11 +7,24 @@ fallback when no custom avatar is available.
 
 ## ADDED Requirements
 
+### Requirement: Display account email
+
+The settings profile section SHALL display the signed-in user's email address
+in a disabled field above the avatar controls.
+
+#### Scenario: View account email
+
+- **WHEN** a signed-in user opens settings
+- **THEN** their email address appears in a disabled field above the avatar controls
+
 ### Requirement: Upload and crop a custom avatar
 
 The system SHALL let a signed-in user select a JPEG, PNG, or WebP image up to
-10 MB, choose its crop interactively, preview it, and save it as their avatar.
-The crop controls SHALL be usable with a keyboard and on touch devices.
+10 MB, choose its crop interactively with zoom and rotation, preview it, and
+save it as their avatar. The image selection SHALL support a file picker and
+drag-and-drop.
+The image selection and crop controls SHALL appear in a dialog opened from the
+avatar section and SHALL be usable with a keyboard and on touch devices.
 
 #### Scenario: Save a cropped avatar
 
@@ -36,8 +49,8 @@ The crop controls SHALL be usable with a keyboard and on touch devices.
 ### Requirement: Persist only the cropped avatar
 
 The system SHALL persist the selected crop in PostgreSQL and SHALL NOT retain
-the original upload. A user SHALL be able to replace or remove their custom
-avatar.
+the original upload. A user SHALL be able to replace their custom avatar from
+the editor dialog and remove it directly from the profile section.
 
 #### Scenario: Replace an avatar
 

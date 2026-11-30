@@ -9,13 +9,13 @@ email instead of providing a compact account menu.
 ## What Changes
 
 - Add a settings page for changing an existing Cookbook password, managing an
-  avatar, and requesting account deletion.
+  avatar, displaying the account email, and requesting account deletion.
 - Let users upload, crop, replace, and remove an avatar; fall back to their
   provider image and then their initials.
 - Replace the signed-in header with Cookbook branding, the existing appearance
   selector, and an avatar menu containing settings and sign-out.
-- Introduce a vector chef icon for the header and browser favicon.
-- Preserve the existing account deletion confirmation and recipe cleanup.
+- Introduce a cooking pot vector icon for the header and browser favicon.
+- Confirm account deletion in the settings dialog, clean up recipes, and send a notification email afterward.
 
 ## Capabilities
 

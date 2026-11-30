@@ -9,10 +9,12 @@ branding and access to account actions.
 
 ### Requirement: Signed-in header
 
-The signed-in application SHALL show a chef-themed vector icon and the title
+The signed-in application SHALL show a cooking pot vector icon and the title
 Cookbook on the left, with the existing appearance selector immediately to the
 left of an avatar menu on the right. It SHALL NOT display the user's email
 address as persistent header text.
+The header SHALL remain visible while signed-in routes load. Private content
+SHALL remain hidden until the current session is verified.
 
 #### Scenario: Signed-in header is displayed
 
@@ -47,7 +49,7 @@ Account deletion SHALL NOT be a persistent header action.
 
 ### Requirement: Cookbook favicon
 
-The application SHALL use the chef-themed vector icon as its browser favicon.
+The application SHALL use the cooking pot vector icon as its browser favicon.
 
 #### Scenario: Open the application
 

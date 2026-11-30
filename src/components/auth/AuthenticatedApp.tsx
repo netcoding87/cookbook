@@ -1,30 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { Box, Button, Container, Stack, Text } from '@chakra-ui/react'
+import { Button, Container, Heading, Stack, Text } from '@chakra-ui/react'
 import { getGlobalBroadcastChannel } from 'better-auth/client'
 import { AuthPage } from './AuthPage'
-import type { RecipeScope } from '@/db/collections'
-import { RecipesPage } from '@/components/recipes/RecipesPage'
-import { ThemeSelect } from '@/components/ThemeSelect'
+import { SignedInContent } from './SignedInContent'
+import { Loading } from './Loading'
 import { authClient } from '@/lib/auth-client'
-import { getAuthErrorMessage } from '@/lib/auth-errors'
-import { createRecipeScope } from '@/db/collections'
 
-function SessionRecipes({ sessionId }: { sessionId: string }) {
-  const [scope, setScope] = useState<RecipeScope | null>(null)
-
-  useEffect(() => {
-    const next = createRecipeScope(sessionId)
-    setScope(next)
-    return () => {
-      void next.dispose()
-    }
-  }, [sessionId])
-
-  if (!scope) return null
-  return <RecipesPage scope={scope} />
-}
-
-export function AuthenticatedApp() {
+export function AuthenticatedApp({ children }: { children: React.ReactNode }) {
   const {
     data: session,
     isPending,
@@ -33,16 +15,20 @@ export function AuthenticatedApp() {
     refetch,
   } = authClient.useSession()
   const lastSessionId = useRef<string | null>(null)
+  const lastVerifiedSession = useRef<typeof session>(null)
   const [needsSessionCheck, setNeedsSessionCheck] = useState(
     () => !navigator.onLine || document.visibilityState !== 'visible',
   )
   const [offline, setOffline] = useState(() => !navigator.onLine)
-  const [signOutError, setSignOutError] = useState('')
-  const [signingOut, setSigningOut] = useState(false)
-  const [confirmingDeletion, setConfirmingDeletion] = useState(false)
-  const [deletionPending, setDeletionPending] = useState(false)
-  const [deletionMessage, setDeletionMessage] = useState('')
-  const [deletionError, setDeletionError] = useState('')
+  const [passwordChangedSessionId, setPasswordChangedSessionId] = useState<
+    string | null
+  >(null)
+  const [deletionResult, setDeletionResult] = useState<{
+    sessionId: string
+    notificationSent: boolean
+  } | null>(null)
+  const latestSessionId = useRef<string | null>(null)
+  if (session?.session.id) latestSessionId.current = session.session.id
 
   useEffect(() => {
     let revision = 0
@@ -75,7 +61,15 @@ export function AuthenticatedApp() {
   }, [refetch])
 
   useEffect(() => {
-    if (isPending || isRefetching || sessionError) return
+    if (
+      offline ||
+      needsSessionCheck ||
+      isPending ||
+      isRefetching ||
+      sessionError
+    )
+      return
+    lastVerifiedSession.current = session?.user.emailVerified ? session : null
     const id = session?.session.id ?? null
     if (id && id !== lastSessionId.current) {
       getGlobalBroadcastChannel().post({
@@ -85,175 +79,102 @@ export function AuthenticatedApp() {
       })
     }
     lastSessionId.current = id
-  }, [session, isPending, isRefetching, sessionError])
+  }, [
+    session,
+    isPending,
+    isRefetching,
+    sessionError,
+    offline,
+    needsSessionCheck,
+  ])
 
-  async function signOut() {
-    setSignOutError('')
-    setSigningOut(true)
-    try {
-      const result = await authClient.signOut()
-      if (result.error) {
-        setSignOutError(
-          getAuthErrorMessage(
-            result.error,
-            'Die Abmeldung ist fehlgeschlagen.',
-          ),
-        )
-      }
-    } catch {
-      setSignOutError(
-        'Der Authentifizierungsdienst ist nicht erreichbar. Bitte versuche es erneut.',
-      )
-    } finally {
-      setSigningOut(false)
-    }
-  }
-
-  async function requestAccountDeletion() {
-    setDeletionError('')
-    setDeletionMessage('')
-    setDeletionPending(true)
-    try {
-      const result = await authClient.deleteUser({ callbackURL: '/' })
-      if (result.error) {
-        setDeletionError(
-          getAuthErrorMessage(
-            result.error,
-            'Die Löschbestätigung konnte nicht gesendet werden.',
-          ),
-        )
-        return
-      }
-
-      setConfirmingDeletion(false)
-      setDeletionMessage(
-        result.data.message === 'Verification email sent'
-          ? `Ein Bestätigungslink wurde an ${session?.user.email} gesendet. Dein Konto und deine Rezepte bleiben bis zur Bestätigung erhalten.`
-          : 'Dein Konto wurde gelöscht. Du kannst dich nicht mehr anmelden.',
-      )
-    } catch {
-      setDeletionError(
-        'Der Authentifizierungsdienst ist nicht erreichbar. Bitte versuche es erneut.',
-      )
-    } finally {
-      setDeletionPending(false)
-    }
-  }
-
-  if (offline) {
-    return (
+  const busy =
+    offline ||
+    isPending ||
+    isRefetching ||
+    needsSessionCheck ||
+    Boolean(sessionError)
+  const visibleSession = busy ? lastVerifiedSession.current : session
+  const statusContent =
+    offline || sessionError ? (
       <Container maxW="md" py={{ base: 8, md: 16 }}>
         <Text color="fg.error" role="alert">
-          Die Sitzung konnte nicht überprüft werden. Bitte überprüfe deine
-          Internetverbindung.
+          {offline
+            ? 'Die Sitzung konnte nicht überprüft werden. Bitte überprüfe deine Internetverbindung.'
+            : 'Die Sitzung konnte nicht geladen werden. Bitte lade die Seite erneut.'}
         </Text>
       </Container>
-    )
-  }
+    ) : undefined
 
-  if (isPending || isRefetching || needsSessionCheck) {
+  if (
+    deletionResult &&
+    latestSessionId.current === deletionResult.sessionId &&
+    (!session?.session.id || session.session.id === deletionResult.sessionId)
+  ) {
     return (
       <Container maxW="md" py={{ base: 8, md: 16 }}>
-        <Text role="status">Sitzung wird geladen …</Text>
+        <Stack gap={4}>
+          <Heading as="h1" size="lg">
+            Konto gelöscht
+          </Heading>
+          <Text role="status">
+            Dein Konto und alle deine Rezepte wurden endgültig gelöscht.
+          </Text>
+          {!deletionResult.notificationSent && (
+            <Text color="fg.error" role="alert">
+              Die Bestätigungsmail konnte nicht versendet werden. Dein Konto
+              wurde trotzdem gelöscht.
+            </Text>
+          )}
+          <Button alignSelf="end" onClick={() => setDeletionResult(null)}>
+            Zur Anmeldung
+          </Button>
+        </Stack>
       </Container>
     )
   }
 
-  if (sessionError) {
-    return (
-      <Container maxW="md" py={{ base: 8, md: 16 }}>
-        <Text color="fg.error" role="alert">
-          Die Sitzung konnte nicht geladen werden. Bitte lade die Seite erneut.
-        </Text>
-      </Container>
-    )
+  if (busy && !visibleSession) {
+    return statusContent ?? <Loading fullPage />
   }
-
-  if (!session?.user.emailVerified) {
+  if (!visibleSession?.user.emailVerified) {
     return <AuthPage />
   }
 
   return (
-    <Stack gap={0}>
-      <Container maxW="3xl" pt={{ base: 4, md: 6 }}>
-        <Stack
-          alignItems={{ base: 'start', md: 'center' }}
-          direction={{ base: 'column', md: 'row' }}
-          justifyContent="space-between"
-        >
-          <Text>{session.user.email}</Text>
-          <Stack direction={{ base: 'column', md: 'row' }} gap={2}>
-            <ThemeSelect />
-            <Button
-              colorPalette="red"
-              onClick={() => {
-                setDeletionError('')
-                setDeletionMessage('')
-                setConfirmingDeletion(true)
-              }}
-              variant="outline"
-            >
-              Konto löschen
-            </Button>
-            <Button disabled={signingOut} onClick={() => void signOut()}>
-              {signingOut ? 'Abmeldung …' : 'Abmelden'}
-            </Button>
-          </Stack>
-        </Stack>
-        {signOutError && (
-          <Text color="fg.error" mt={3} role="alert">
-            {signOutError}
-          </Text>
-        )}
-        {confirmingDeletion && (
-          <Box borderWidth="1px" mt={4} p={4} rounded="md">
-            <Stack gap={3}>
-              <Text>
-                Das Löschen entfernt dein Konto und alle deine Rezepte
-                dauerhaft. Zur Bestätigung senden wir einen Link an{' '}
-                {session.user.email}; öffne ihn in diesem Browser, um die
-                Löschung abzuschließen.
-              </Text>
-              {deletionError && (
-                <Text color="fg.error" role="alert">
-                  {deletionError}
-                </Text>
-              )}
-              <Stack direction={{ base: 'column', md: 'row' }} gap={2}>
-                <Button
-                  disabled={deletionPending}
-                  onClick={() => setConfirmingDeletion(false)}
-                  variant="outline"
-                >
-                  Abbrechen
-                </Button>
-                <Button
-                  colorPalette="red"
-                  disabled={deletionPending}
-                  onClick={() => void requestAccountDeletion()}
-                >
-                  {deletionPending
-                    ? 'Bestätigung wird gesendet …'
-                    : 'Löschung bestätigen'}
-                </Button>
-              </Stack>
-            </Stack>
-          </Box>
-        )}
-        {deletionMessage && (
-          <Text color="fg.success" mt={3} role="status">
-            {deletionMessage}
-          </Text>
-        )}
-      </Container>
-      {signingOut ? (
-        <Text role="status">Sitzung wird beendet …</Text>
-      ) : (
-        <SessionRecipes
-          key={session.session.id}
-          sessionId={session.session.id}
-        />
-      )}
-    </Stack>
+    <SignedInContent
+      busy={busy}
+      statusContent={statusContent}
+      email={visibleSession.user.email}
+      image={visibleSession.user.image}
+      key={visibleSession.session.id}
+      name={visibleSession.user.name}
+      onAccountDeleted={(notificationSent) => {
+        const deletedSessionId = visibleSession.session.id
+        if (latestSessionId.current === deletedSessionId) {
+          setDeletionResult({ sessionId: deletedSessionId, notificationSent })
+          setNeedsSessionCheck(true)
+          void refetch().then(
+            () => setNeedsSessionCheck(false),
+            (error: unknown) => {
+              console.error('Sitzung konnte nicht überprüft werden:', error)
+              setOffline(true)
+            },
+          )
+        }
+        getGlobalBroadcastChannel().post({
+          event: 'session',
+          data: { trigger: 'getSession' },
+          clientId: crypto.randomUUID(),
+        })
+      }}
+      onPasswordChange={(changed) =>
+        setPasswordChangedSessionId(changed ? visibleSession.session.id : null)
+      }
+      passwordChanged={passwordChangedSessionId === visibleSession.session.id}
+      sessionId={visibleSession.session.id}
+    >
+      {children}
+    </SignedInContent>
   )
 }

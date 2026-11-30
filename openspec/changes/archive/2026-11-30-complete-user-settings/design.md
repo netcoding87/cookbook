@@ -33,13 +33,20 @@ volume.
 Add a directly addressable settings route inside the verified signed-in
 application, retaining the shared header and session lifecycle. Use Chakra's
 menu and avatar components; the avatar menu contains settings and sign-out.
-Keep the existing appearance selector and the current deletion confirmation
-and email flow. Navigate back to the recipe page from settings without exposing
-recipe data to unauthenticated or stale sessions.
+Keep the existing appearance selector. Present account deletion in an alert
+dialog requiring the user's email address. Validate the email and session ID on
+the server, then use Better Auth's direct account deletion, including its
+session freshness check and cascading user foreign keys. Send a notification
+email after deletion; if delivery to the SMTP server fails, report that failure
+without misrepresenting the deletion as unsuccessful. Discontinue earlier
+email confirmation links rather than allowing them to delete accounts.
+Navigate between settings and recipes inside a shared signed-in layout; keep
+the header visible during loading without exposing private data from an
+unverified or stale session.
 
-Use an original chef-themed SVG consistently for the header and favicon. The
-legacy PNG informs the motif but is not a vector source. An inline settings
-panel was considered but a route better supports refresh and browser navigation.
+Use the Lucide cooking pot icon on a rounded rectangular background
+consistently for the header and favicon. An inline settings panel was
+considered but a route better supports refresh and browser navigation.
 
 ### Password changes
 
@@ -50,6 +57,8 @@ library's account listing; do not infer it from the provider used for the
 current session. Hide the section when no credential password exists, while
 also enforcing this on the server. Do not request revocation of other sessions.
 Preserve visible errors, including stale sessions and invalid passwords.
+Require a matching new-password confirmation and reuse the registration
+requirements display.
 
 ### Avatar storage and fallback
 
@@ -79,8 +88,9 @@ or client-side checks. Ensure metadata is stripped server-side, including for
 requests that bypass the editor; reject invalid or excessively large images
 without changing the existing avatar.
 
-Use accessible, labelled controls for position and zoom, including keyboard
-operation, and verify touch use and small screens. The editor's own
+Use accessible, labelled controls for zoom and rotation; position can be
+changed directly in the editor using a pointer, touch, or the keyboard. Provide
+a file picker and a drag-and-drop target, and verify touch use and small screens. The editor's own
 accessibility and supported image decoding must be tested rather than assumed.
 Another crop library was considered, but the selected library is tailored to
 avatars and supports the project's React version.

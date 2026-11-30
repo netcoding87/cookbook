@@ -84,7 +84,7 @@ describe('Better Auth configuration', () => {
     ).resolves.toBeNull()
   })
 
-  it('sends verification and account deletion emails to the user', async () => {
+  it('sends verification emails to the user and deletes accounts directly', async () => {
     const verificationUrl = 'https://cookbook.example.test/verify?token=verify'
     await auth.options.emailVerification.sendVerificationEmail({
       user: testUser,
@@ -98,18 +98,12 @@ describe('Better Auth configuration', () => {
       text: expect.stringContaining(verificationUrl),
     })
 
-    const deletionUrl = 'https://cookbook.example.test/delete?token=delete'
-    await auth.options.user.deleteUser.sendDeleteAccountVerification({
-      user: testUser,
-      url: deletionUrl,
-      token: 'delete',
+    expect(auth.options.user.deleteUser).toMatchObject({
+      enabled: true,
     })
-    expect(emailMocks.sendMail).toHaveBeenLastCalledWith({
-      from: 'Cookbook <no-reply@example.test>',
-      to: testUser.email,
-      subject: 'Confirm your Cookbook account deletion',
-      text: expect.stringContaining(deletionUrl),
-    })
+    expect(auth.options.user.deleteUser).not.toHaveProperty(
+      'sendDeleteAccountVerification',
+    )
   })
 
   it('propagates SMTP failures and rejected recipients', async () => {

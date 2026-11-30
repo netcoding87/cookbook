@@ -226,19 +226,36 @@ For local development, PostgreSQL must be reachable and `DATABASE_URL` must be
 set. The app container applies pending migrations at startup. Commit generated
 migrations and metadata.
 
+Custom avatar crops are stored in PostgreSQL alongside account data and are
+deleted with their user account. Include them in database backups. Apply the
+avatar migration before deploying the new application; rolling the application
+back leaves the additive avatar table unused. Dropping that table would
+permanently delete the saved custom avatars.
+
 ### API endpoints
 
-| Methods       | Path                    | Purpose                                                               |
-| ------------- | ----------------------- | --------------------------------------------------------------------- |
-| `GET`, `POST` | `/api/auth/*`           | Better Auth email/OAuth, verification, sessions, and account deletion |
-| `GET`         | `/api/electric/recipes` | Read the authenticated user's ElectricSQL recipe shape                |
-| `POST`        | `/api/recipes`          | Create a recipe for the authenticated user                            |
-| `DELETE`      | `/api/recipes`          | Delete an owned recipe by ID                                          |
+| Methods                | Path                    | Purpose                                                               |
+| ---------------------- | ----------------------- | --------------------------------------------------------------------- |
+| `GET`, `POST`          | `/api/auth/*`           | Better Auth email/OAuth, verification, sessions, and account deletion |
+| `GET`                  | `/api/electric/recipes` | Read the authenticated user's ElectricSQL recipe shape                |
+| `GET`, `PUT`, `DELETE` | `/api/avatar`           | Read, replace, or remove the authenticated user's custom avatar       |
+| `GET`                  | `/api/account/password` | Check whether the authenticated user has a password                   |
+| `POST`                 | `/api/recipes`          | Create a recipe for the authenticated user                            |
+| `DELETE`               | `/api/recipes`          | Delete an owned recipe by ID                                          |
 
 Recipe and synchronization endpoints require a verified session. The server
 sets recipe ownership from that session; client-supplied owner IDs and Electric
 shape filters are not trusted. Deleting another user's recipe returns `404`.
 Expose the app proxy to browsers, but do not expose ElectricSQL directly.
+
+Avatar requests also require a verified session; ownership is derived from the
+session and responses are not cacheable. The server validates and re-encodes
+the submitted crop before storing it.
+
+Account deletion requires a verified, fresh session and the matching account
+email in the settings confirmation dialog. Deletion takes effect immediately;
+the application sends a notification email afterward and reports a sending
+failure separately from the completed deletion.
 
 Recipe synchronization state is scoped to the current session. Authenticated
 shape responses are not stored by compliant browser or intermediary caches,

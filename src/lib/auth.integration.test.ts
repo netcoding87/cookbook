@@ -1,5 +1,6 @@
 import { generateKeyPairSync, sign as signBytes } from 'node:crypto'
 import { hashPassword } from 'better-auth/crypto'
+import sharp from 'sharp'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const emailMocks = vi.hoisted(() => {
@@ -48,6 +49,8 @@ const [
   { handleAuthRequest },
   { createRecipe, deleteRecipe },
   { proxyRecipes },
+  { getAvatar, putAvatar, deleteAvatar },
+  { getPasswordAvailability },
   { getAuthenticatedSession },
   schema,
   { eq },
@@ -56,6 +59,8 @@ const [
   import('../routes/api.auth.$'),
   import('../routes/api.recipes'),
   import('../routes/api.electric.recipes'),
+  import('../routes/api.avatar'),
+  import('../routes/api.account.password'),
   import('./auth'),
   import('@/db/schema'),
   import('drizzle-orm'),
@@ -157,6 +162,208 @@ describe.skipIf(!process.env.AUTH_TEST_DATABASE_URL)(
       await db.delete(schema.user)
     })
 
+    it('isolates, validates, and removes custom avatars with the user account', async () => {
+      const ownerCookie = await createVerifiedSession(
+        'avatar-owner@example.test',
+        'Owner',
+      )
+      const otherCookie = await createVerifiedSession(
+        'avatar-other@example.test',
+        'Other',
+      )
+      const owner = await request('get-session', {
+        headers: { cookie: ownerCookie },
+      })
+      const ownerId = (await owner.json()).user.id
+      const image = await sharp({
+        create: { width: 32, height: 32, channels: 3, background: '#ff0000' },
+      })
+        .jpeg()
+        .withMetadata()
+        .toBuffer()
+      const avatarRequest = (
+        method: string,
+        cookie?: string,
+        data?: Buffer,
+        type = 'image/jpeg',
+      ) =>
+        new Request(`${baseURL}/api/avatar`, {
+          method,
+          headers: {
+            ...(cookie ? { cookie } : {}),
+            ...(data ? { 'content-type': type } : {}),
+          },
+          body: data ? new Uint8Array(data) : undefined,
+        })
+
+      const unauthorized = await getAvatar({ request: avatarRequest('GET') })
+      expect(unauthorized.status).toBe(401)
+      expect(unauthorized.headers.get('cache-control')).toBe('no-store')
+      const saved = await putAvatar({
+        request: avatarRequest('PUT', ownerCookie, image),
+      })
+      expect(saved.status).toBe(204)
+      expect(saved.headers.get('cache-control')).toBe('no-store')
+      const response = await getAvatar({
+        request: avatarRequest('GET', ownerCookie),
+      })
+      expect(response.status).toBe(200)
+      expect(response.headers.get('content-type')).toBe('image/png')
+      expect(response.headers.get('cache-control')).toBe('no-store')
+      const metadata = await sharp(
+        Buffer.from(await response.arrayBuffer()),
+      ).metadata()
+      expect(metadata.width).toBe(32)
+      expect(metadata.exif).toBeUndefined()
+      expect(
+        (await getAvatar({ request: avatarRequest('GET', otherCookie) }))
+          .status,
+      ).toBe(404)
+      expect(
+        (await deleteAvatar({ request: avatarRequest('DELETE', otherCookie) }))
+          .status,
+      ).toBe(204)
+
+      const before = await db
+        .select()
+        .from(schema.userAvatar)
+        .where(eq(schema.userAvatar.userId, ownerId))
+      const large = await sharp({
+        create: { width: 513, height: 513, channels: 3, background: '#ffffff' },
+      })
+        .png()
+        .toBuffer()
+      const log = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      try {
+        for (const [body, type, status] of [
+          [image, 'image/gif', 415],
+          [Buffer.from('bad image'), 'image/png', 400],
+          [image, 'image/png', 400],
+          [large, 'image/png', 400],
+          [Buffer.alloc(2 * 1024 * 1024 + 1), 'image/png', 413],
+        ] as const) {
+          const invalid = await putAvatar({
+            request: avatarRequest('PUT', ownerCookie, body, type),
+          })
+          expect(invalid.status).toBe(status)
+          expect(invalid.headers.get('cache-control')).toBe('no-store')
+        }
+      } finally {
+        log.mockRestore()
+      }
+      expect(
+        await db
+          .select()
+          .from(schema.userAvatar)
+          .where(eq(schema.userAvatar.userId, ownerId)),
+      ).toEqual(before)
+      await expect(
+        db.insert(schema.userAvatar).values({
+          userId: ownerId,
+          data: image,
+          contentType: 'image/jpeg',
+        }),
+      ).rejects.toThrow()
+      await db.delete(schema.user).where(eq(schema.user.id, ownerId))
+      expect(
+        await db
+          .select()
+          .from(schema.userAvatar)
+          .where(eq(schema.userAvatar.userId, ownerId)),
+      ).toHaveLength(0)
+    })
+
+    it('reports avatar service failures without caching', async () => {
+      const cookie = await createVerifiedSession(testEmail, 'Auth Flow')
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const select = vi.spyOn(db, 'select').mockImplementationOnce(() => {
+        throw new Error('database unavailable')
+      })
+      try {
+        const response = await getAvatar({
+          request: new Request(`${baseURL}/api/avatar`, {
+            headers: { cookie },
+          }),
+        })
+        expect(response.status).toBe(500)
+        expect(response.headers.get('cache-control')).toBe('no-store')
+      } finally {
+        select.mockRestore()
+        log.mockRestore()
+      }
+    })
+
+    it('distinguishes social-only and linked accounts with passwords', async () => {
+      const socialCookie = await createVerifiedSession(
+        'social@example.test',
+        'Social',
+      )
+      const linkedCookie = await createVerifiedSession(
+        'linked@example.test',
+        'Linked',
+      )
+      const socialSession = await request('get-session', {
+        headers: { cookie: socialCookie },
+      })
+      const socialId = (await socialSession.json()).user.id
+      const linkedSession = await request('get-session', {
+        headers: { cookie: linkedCookie },
+      })
+      const linkedId = (await linkedSession.json()).user.id
+      await db.delete(schema.account).where(eq(schema.account.userId, socialId))
+      await db.insert(schema.account).values([
+        {
+          id: 'social-only',
+          accountId: 'social-only',
+          providerId: 'google',
+          userId: socialId,
+        },
+        {
+          id: 'social-linked',
+          accountId: 'social-linked',
+          providerId: 'google',
+          userId: linkedId,
+        },
+        {
+          id: 'empty-credential',
+          accountId: 'empty-credential',
+          providerId: 'credential',
+          userId: socialId,
+        },
+      ])
+      const availability = (cookie?: string) =>
+        getPasswordAvailability({
+          request: new Request(`${baseURL}/api/account/password`, {
+            headers: cookie ? { cookie } : undefined,
+          }),
+        })
+      const anonymous = await availability()
+      expect(anonymous.status).toBe(401)
+      expect(anonymous.headers.get('cache-control')).toBe('no-store')
+      const social = await availability(socialCookie)
+      expect(await social.json()).toEqual({ hasPassword: false })
+      const linked = await availability(linkedCookie)
+      expect(await linked.json()).toEqual({ hasPassword: true })
+      expect(linked.headers.get('cache-control')).toBe('no-store')
+      const change = await request('change-password', {
+        method: 'POST',
+        headers: { cookie: socialCookie, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          currentPassword: testPassword,
+          newPassword: 'Another-password2',
+        }),
+      })
+      expect(change.status).toBe(400)
+      expect(
+        (
+          await db
+            .select()
+            .from(schema.account)
+            .where(eq(schema.account.id, 'empty-credential'))
+        )[0]?.password,
+      ).toBeNull()
+    })
+
     it('enforces password requirements when registering or changing a password', async () => {
       for (const password of [
         'shortA1',
@@ -216,6 +423,71 @@ describe.skipIf(!process.env.AUTH_TEST_DATABASE_URL)(
         body: JSON.stringify({ email: testEmail, password: oldPassword }),
       })
       expect(signin.status).toBe(200)
+    })
+
+    it('changes an existing password while preserving both sessions', async () => {
+      const firstCookie = await createVerifiedSession(testEmail, 'Auth Flow')
+      const secondSignin = await request('sign-in/email', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: testEmail, password: testPassword }),
+      })
+      const secondCookie = cookieHeader(secondSignin)
+      const newPassword = 'Another-secure-password2'
+
+      const stale = await request('change-password', {
+        method: 'POST',
+        headers: {
+          cookie: firstCookie,
+          'content-type': 'application/json',
+          'X-Cookbook-Session': 'previous-session',
+        },
+        body: JSON.stringify({
+          currentPassword: testPassword,
+          newPassword,
+          revokeOtherSessions: false,
+        }),
+      })
+      expect(stale.status).toBe(401)
+
+      const wrong = await request('change-password', {
+        method: 'POST',
+        headers: { cookie: firstCookie, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          currentPassword: 'Wrong-password1',
+          newPassword,
+          revokeOtherSessions: false,
+        }),
+      })
+      expect(wrong.status).toBe(400)
+      expect(await wrong.json()).toMatchObject({ code: 'INVALID_PASSWORD' })
+
+      const change = await request('change-password', {
+        method: 'POST',
+        headers: { cookie: firstCookie, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          currentPassword: testPassword,
+          newPassword,
+          revokeOtherSessions: false,
+        }),
+      })
+      expect(change.status).toBe(200)
+      for (const cookie of [firstCookie, secondCookie]) {
+        const response = await request('get-session', { headers: { cookie } })
+        expect((await response.json()).user.email).toBe(testEmail)
+      }
+      const oldSignin = await request('sign-in/email', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: testEmail, password: testPassword }),
+      })
+      expect(oldSignin.status).toBe(401)
+      const newSignin = await request('sign-in/email', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: testEmail, password: newPassword }),
+      })
+      expect(newSignin.status).toBe(200)
     })
 
     it('requires email verification before sign-in and supports sign-out', async () => {
@@ -332,8 +604,20 @@ describe.skipIf(!process.env.AUTH_TEST_DATABASE_URL)(
       const otherSessionResponse = await request('get-session', {
         headers: { cookie: otherCookie },
       })
-      const ownerId = (await ownerSessionResponse.json()).user.id
+      const ownerSession = await ownerSessionResponse.json()
+      const ownerId = ownerSession.user.id
       const otherId = (await otherSessionResponse.json()).user.id
+
+      const secondSignIn = await request('sign-in/email', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          email: 'delete-owner@example.test',
+          password: testPassword,
+        }),
+      })
+      expect(secondSignIn.status).toBe(200)
+      const secondOwnerCookie = cookieHeader(secondSignIn)
 
       await db.insert(schema.recipes).values([
         {
@@ -352,34 +636,106 @@ describe.skipIf(!process.env.AUTH_TEST_DATABASE_URL)(
           userId: otherId,
         },
       ])
+      await db.insert(schema.userAvatar).values({
+        userId: ownerId,
+        data: Buffer.from('avatar'),
+        contentType: 'image/png',
+      })
 
+      const staleDeletionRequest = await request('delete-user', {
+        method: 'POST',
+        headers: {
+          cookie: ownerCookie,
+          'content-type': 'application/json',
+          'X-Cookbook-Session': 'previous-session',
+        },
+        body: JSON.stringify({
+          confirmationEmail: 'delete-owner@example.test',
+        }),
+      })
+      expect(staleDeletionRequest.status).toBe(401)
+
+      const wrongEmail = await request('delete-user', {
+        method: 'POST',
+        headers: {
+          cookie: ownerCookie,
+          'content-type': 'application/json',
+          'X-Cookbook-Session': ownerSession.session.id,
+        },
+        body: JSON.stringify({
+          confirmationEmail: 'delete-survivor@example.test',
+        }),
+      })
+      expect(wrongEmail.status).toBe(400)
+      const tokenBypass = await request('delete-user', {
+        method: 'POST',
+        headers: {
+          cookie: ownerCookie,
+          'content-type': 'application/json',
+          'X-Cookbook-Session': ownerSession.session.id,
+        },
+        body: JSON.stringify({
+          confirmationEmail: 'delete-owner@example.test',
+          token: 'a'.repeat(32),
+        }),
+      })
+      expect(tokenBypass.status).toBe(400)
+      expect(
+        await db.select().from(schema.user).where(eq(schema.user.id, ownerId)),
+      ).toHaveLength(1)
+
+      const legacyCallback = await request(
+        `delete-user/callback?token=${'a'.repeat(32)}&callbackURL=/`,
+        { headers: { cookie: ownerCookie }, redirect: 'manual' },
+      )
+      expect(legacyCallback.status).toBe(410)
+
+      emailMocks.messages.length = 0
+      emailMocks.sendMail.mockImplementationOnce(async (message) => {
+        expect(
+          await db
+            .select()
+            .from(schema.user)
+            .where(eq(schema.user.id, ownerId)),
+        ).toHaveLength(0)
+        emailMocks.messages.push(message)
+        return { accepted: [message.to], rejected: [] }
+      })
       const deletionRequest = await request('delete-user', {
         method: 'POST',
         headers: {
           cookie: ownerCookie,
           'content-type': 'application/json',
+          'X-Cookbook-Session': ownerSession.session.id,
         },
-        body: JSON.stringify({ callbackURL: '/' }),
-      })
-      expect(deletionRequest.status).toBe(200)
-      await expect(deletionRequest.json()).resolves.toMatchObject({
-        success: true,
-        message: 'Verification email sent',
-      })
-
-      const deletionLink = emailMocks.messages
-        .at(-1)
-        ?.text.match(/https?:\/\/[^\s]+/)?.[0]
-      if (!deletionLink) {
-        throw new Error('Deletion verification email did not contain a link')
-      }
-      const deletionCallback = await handleAuthRequest({
-        request: new Request(deletionLink, {
-          headers: { cookie: ownerCookie },
-          redirect: 'manual',
+        body: JSON.stringify({
+          confirmationEmail: 'delete-owner@example.test',
         }),
       })
-      expect([302, 303]).toContain(deletionCallback.status)
+      expect(deletionRequest.status).toBe(200)
+      expect(deletionRequest.headers.getSetCookie().length).toBeGreaterThan(0)
+      await expect(deletionRequest.json()).resolves.toMatchObject({
+        success: true,
+        notificationSent: true,
+      })
+      expect(emailMocks.messages).toHaveLength(1)
+      expect(emailMocks.messages[0]).toMatchObject({
+        to: 'delete-owner@example.test',
+        subject: 'Dein Cookbook-Konto wurde gelöscht',
+      })
+      expect(emailMocks.messages[0].text).toContain('endgültig gelöscht')
+      expect(emailMocks.messages[0].text).not.toContain('http')
+      const secondSession = await request('get-session', {
+        headers: { cookie: secondOwnerCookie },
+      })
+      expect(await secondSession.json()).toBeNull()
+
+      expect(
+        await db
+          .select()
+          .from(schema.userAvatar)
+          .where(eq(schema.userAvatar.userId, ownerId)),
+      ).toHaveLength(0)
 
       expect(
         await db.select().from(schema.user).where(eq(schema.user.id, ownerId)),
@@ -414,6 +770,76 @@ describe.skipIf(!process.env.AUTH_TEST_DATABASE_URL)(
           userId: otherId,
         },
       ])
+    })
+
+    it('reports notification failure after deleting the account', async () => {
+      const cookie = await createVerifiedSession(
+        'failed-notification@example.test',
+        'Notification Failure',
+      )
+      const sessionResponse = await request('get-session', {
+        headers: { cookie },
+      })
+      const session = await sessionResponse.json()
+      emailMocks.sendMail.mockRejectedValueOnce(new Error('SMTP unavailable'))
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const response = await request('delete-user', {
+        method: 'POST',
+        headers: {
+          cookie,
+          'content-type': 'application/json',
+          'X-Cookbook-Session': session.session.id,
+        },
+        body: JSON.stringify({ confirmationEmail: session.user.email }),
+      })
+      expect(response.status).toBe(200)
+      await expect(response.json()).resolves.toMatchObject({
+        success: true,
+        notificationSent: false,
+      })
+      expect(log).toHaveBeenCalled()
+      log.mockRestore()
+      expect(
+        await db
+          .select()
+          .from(schema.user)
+          .where(eq(schema.user.id, session.user.id)),
+      ).toHaveLength(0)
+    })
+
+    it('requires a fresh session before direct deletion', async () => {
+      const cookie = await createVerifiedSession(
+        'old-session@example.test',
+        'Old Session',
+      )
+      const sessionResponse = await request('get-session', {
+        headers: { cookie },
+      })
+      const session = await sessionResponse.json()
+      await db
+        .update(schema.session)
+        .set({ createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000) })
+        .where(eq(schema.session.id, session.session.id))
+      emailMocks.messages.length = 0
+
+      const response = await request('delete-user', {
+        method: 'POST',
+        headers: {
+          cookie,
+          'content-type': 'application/json',
+          'X-Cookbook-Session': session.session.id,
+        },
+        body: JSON.stringify({ confirmationEmail: session.user.email }),
+      })
+      expect(response.status).toBe(400)
+      expect(await response.json()).toMatchObject({ code: 'SESSION_EXPIRED' })
+      expect(emailMocks.messages).toHaveLength(0)
+      expect(
+        await db
+          .select()
+          .from(schema.user)
+          .where(eq(schema.user.id, session.user.id)),
+      ).toHaveLength(1)
     })
 
     it('does not link an unverified provider email to an existing account', async () => {

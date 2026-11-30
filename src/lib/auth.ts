@@ -119,12 +119,6 @@ export const auth = betterAuth({
   user: {
     deleteUser: {
       enabled: true,
-      sendDeleteAccountVerification: async ({ user, url }) =>
-        sendAuthEmail({
-          to: user.email,
-          subject: 'Confirm your Cookbook account deletion',
-          text: `To permanently delete your account and its recipes, visit this link:\n\n${url}`,
-        }),
     },
   },
   plugins: [tanstackStartCookies()],

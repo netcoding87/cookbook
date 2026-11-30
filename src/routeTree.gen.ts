@@ -9,19 +9,42 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
+import { Route as AppRouteImport } from './routes/_app'
+import { Route as AppIndexRouteImport } from './routes/_app.index'
+import { Route as AppSettingsRouteImport } from './routes/_app.settings'
+import { Route as ApiAvatarRouteImport } from './routes/api.avatar'
 import { Route as ApiRecipesRouteImport } from './routes/api.recipes'
+import { Route as ApiAccountPasswordRouteImport } from './routes/api.account.password'
 import { Route as ApiAuthSplatRouteImport } from './routes/api.auth.$'
 import { Route as ApiElectricRecipesRouteImport } from './routes/api.electric.recipes'
 
-const IndexRoute = IndexRouteImport.update({
+const AppRoute = AppRouteImport.update({
+  id: '/_app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppIndexRoute = AppIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsRoute = AppSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AppRoute,
+} as any)
+const ApiAvatarRoute = ApiAvatarRouteImport.update({
+  id: '/api/avatar',
+  path: '/api/avatar',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiRecipesRoute = ApiRecipesRouteImport.update({
   id: '/api/recipes',
   path: '/api/recipes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAccountPasswordRoute = ApiAccountPasswordRouteImport.update({
+  id: '/api/account/password',
+  path: '/api/account/password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
@@ -36,47 +59,102 @@ const ApiElectricRecipesRoute = ApiElectricRecipesRouteImport.update({
 } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
+  '/': typeof AppIndexRoute
+  '/settings': typeof AppSettingsRoute
+  '/api/avatar': typeof ApiAvatarRoute
   '/api/recipes': typeof ApiRecipesRoute
+  '/api/account/password': typeof ApiAccountPasswordRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/electric/recipes': typeof ApiElectricRecipesRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
+  '/settings': typeof AppSettingsRoute
+  '/api/avatar': typeof ApiAvatarRoute
   '/api/recipes': typeof ApiRecipesRoute
+  '/': typeof AppIndexRoute
+  '/api/account/password': typeof ApiAccountPasswordRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/electric/recipes': typeof ApiElectricRecipesRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
+  '/_app': typeof AppRouteWithChildren
+  '/_app/settings': typeof AppSettingsRoute
+  '/api/avatar': typeof ApiAvatarRoute
   '/api/recipes': typeof ApiRecipesRoute
+  '/_app/': typeof AppIndexRoute
+  '/api/account/password': typeof ApiAccountPasswordRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/electric/recipes': typeof ApiElectricRecipesRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/api/recipes' | '/api/auth/$' | '/api/electric/recipes'
+  fullPaths:
+    | '/'
+    | '/settings'
+    | '/api/avatar'
+    | '/api/recipes'
+    | '/api/account/password'
+    | '/api/auth/$'
+    | '/api/electric/recipes'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/api/recipes' | '/api/auth/$' | '/api/electric/recipes'
+  to:
+    | '/settings'
+    | '/api/avatar'
+    | '/api/recipes'
+    | '/'
+    | '/api/account/password'
+    | '/api/auth/$'
+    | '/api/electric/recipes'
   id:
-    '__root__' | '/' | '/api/recipes' | '/api/auth/$' | '/api/electric/recipes'
+    | '__root__'
+    | '/_app'
+    | '/_app/settings'
+    | '/api/avatar'
+    | '/api/recipes'
+    | '/_app/'
+    | '/api/account/password'
+    | '/api/auth/$'
+    | '/api/electric/recipes'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
+  AppRoute: typeof AppRouteWithChildren
+  ApiAvatarRoute: typeof ApiAvatarRoute
   ApiRecipesRoute: typeof ApiRecipesRoute
+  ApiAccountPasswordRoute: typeof ApiAccountPasswordRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiElectricRecipesRoute: typeof ApiElectricRecipesRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
+    '/_app': {
+      id: '/_app'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_app/': {
+      id: '/_app/'
       path: '/'
       fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+      preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings': {
+      id: '/_app/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AppSettingsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/api/avatar': {
+      id: '/api/avatar'
+      path: '/api/avatar'
+      fullPath: '/api/avatar'
+      preLoaderRoute: typeof ApiAvatarRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/recipes': {
@@ -84,6 +162,13 @@ declare module '@tanstack/react-router' {
       path: '/api/recipes'
       fullPath: '/api/recipes'
       preLoaderRoute: typeof ApiRecipesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/account/password': {
+      id: '/api/account/password'
+      path: '/api/account/password'
+      fullPath: '/api/account/password'
+      preLoaderRoute: typeof ApiAccountPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/auth/$': {
@@ -103,9 +188,23 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AppRouteChildren {
+  AppSettingsRoute: typeof AppSettingsRoute
+  AppIndexRoute: typeof AppIndexRoute
+}
+
+const AppRouteChildren: AppRouteChildren = {
+  AppSettingsRoute: AppSettingsRoute,
+  AppIndexRoute: AppIndexRoute,
+}
+
+const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
+  AppRoute: AppRouteWithChildren,
+  ApiAvatarRoute: ApiAvatarRoute,
   ApiRecipesRoute: ApiRecipesRoute,
+  ApiAccountPasswordRoute: ApiAccountPasswordRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiElectricRecipesRoute: ApiElectricRecipesRoute,
 }

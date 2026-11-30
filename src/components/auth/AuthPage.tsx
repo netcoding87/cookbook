@@ -9,7 +9,6 @@ import {
   Link,
   Stack,
   Text,
-  VisuallyHidden,
 } from '@chakra-ui/react'
 import { FaApple, FaGoogle, FaMicrosoft } from 'react-icons/fa'
 import type { FormEvent, ReactNode } from 'react'
@@ -19,11 +18,11 @@ import { getAuthErrorMessage } from '@/lib/auth-errors'
 import { PasswordInput } from '@/components/ui/password-input'
 import { ThemeSelect } from '@/components/ThemeSelect'
 import { VerificationIllustration } from '@/components/auth/VerificationIllustration'
+import { PasswordRequirements } from '@/components/auth/PasswordRequirements'
 import {
   getPasswordRequirements,
   isValidPassword,
   passwordMaxLength,
-  passwordMinLength,
 } from '@/lib/password-policy'
 
 type AuthMode = 'sign-in' | 'sign-up'
@@ -81,15 +80,6 @@ export function AuthPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [pending, setPending] = useState(false)
   const requirements = getPasswordRequirements(password)
-  const passwordRequirements = [
-    {
-      label: `Mindestens ${passwordMinLength} Zeichen`,
-      met: requirements.minLength,
-    },
-    { label: 'Mindestens ein Großbuchstabe', met: requirements.uppercase },
-    { label: 'Mindestens ein Kleinbuchstabe', met: requirements.lowercase },
-    { label: 'Mindestens eine Zahl', met: requirements.number },
-  ]
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -305,27 +295,10 @@ export function AuthPage() {
                 visible={showPassword}
               />
               {mode === 'sign-up' && (
-                <Stack
-                  as="ul"
-                  fontSize="sm"
-                  gap={1}
+                <PasswordRequirements
                   id="password-requirements"
-                  listStyleType="none"
-                >
-                  {passwordRequirements.map(({ label, met }) => (
-                    <Text
-                      as="li"
-                      color={met ? 'fg.success' : 'fg.muted'}
-                      key={label}
-                    >
-                      <span aria-hidden="true">{met ? '✓' : '○'} </span>
-                      <VisuallyHidden>
-                        {met ? 'Erfüllt: ' : 'Noch offen: '}
-                      </VisuallyHidden>
-                      {label}
-                    </Text>
-                  ))}
-                </Stack>
+                  password={password}
+                />
               )}
             </Field.Root>
             {error && (
