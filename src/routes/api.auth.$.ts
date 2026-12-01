@@ -87,6 +87,50 @@ async function deleteAccount(request: Request) {
 
 export async function handleAuthRequest({ request }: { request: Request }) {
   const url = new URL(request.url)
+  const isResetRequest =
+    request.method === 'POST' &&
+    url.pathname === '/api/auth/request-password-reset'
+  const isResetCallback =
+    request.method === 'GET' &&
+    url.pathname.startsWith('/api/auth/reset-password/')
+  const isResetSubmission =
+    request.method === 'POST' && url.pathname === '/api/auth/reset-password'
+  const recoveryHeaders = {
+    'Cache-Control': 'no-store',
+    'Referrer-Policy': 'no-referrer',
+  }
+  if (isResetRequest) {
+    let body: unknown
+    try {
+      body = await request.clone().json()
+    } catch {
+      return Response.json(
+        { error: 'Ungültige Anfrage.' },
+        { status: 400, headers: recoveryHeaders },
+      )
+    }
+    if (
+      typeof body !== 'object' ||
+      body === null ||
+      !('redirectTo' in body) ||
+      body.redirectTo !== '/reset-password'
+    ) {
+      return Response.json(
+        { error: 'Ungültiges Weiterleitungsziel.' },
+        { status: 400, headers: recoveryHeaders },
+      )
+    }
+  }
+  const callbackURLs = url.searchParams.getAll('callbackURL')
+  if (
+    isResetCallback &&
+    (callbackURLs.length !== 1 || callbackURLs[0] !== '/reset-password')
+  ) {
+    return Response.json(
+      { error: 'Ungültiges Weiterleitungsziel.' },
+      { status: 400, headers: recoveryHeaders },
+    )
+  }
   if (
     request.method === 'GET' &&
     url.pathname === '/api/auth/delete-user/callback'
@@ -109,7 +153,17 @@ export async function handleAuthRequest({ request }: { request: Request }) {
       { status: 401, headers: { 'Cache-Control': 'no-store' } },
     )
   }
-  return auth.handler(request)
+  const response = await auth.handler(request)
+  if (!isResetRequest && !isResetCallback && !isResetSubmission) return response
+  const headers = new Headers(response.headers)
+  for (const [name, value] of Object.entries(recoveryHeaders)) {
+    headers.set(name, value)
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  })
 }
 
 export const Route = createFileRoute('/api/auth/$')({

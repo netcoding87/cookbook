@@ -19,6 +19,7 @@ import {
   vi,
 } from 'vitest'
 import { AuthenticatedApp } from './AuthenticatedApp'
+import { ResetPasswordPage } from './ResetPasswordPage'
 import { SignedInRecipes } from './SignedInRecipes'
 import type { AnchorHTMLAttributes } from 'react'
 import { Provider } from '@/components/ui/provider'
@@ -39,6 +40,8 @@ const authMocks = vi.hoisted(() => ({
   signUpEmail: vi.fn(),
   signOut: vi.fn(),
   sendVerificationEmail: vi.fn(),
+  requestPasswordReset: vi.fn(),
+  resetPassword: vi.fn(),
   broadcast: vi.fn(),
   passwordSettingsProps: vi.fn(),
   createRecipeScope: vi.fn(() => ({
@@ -63,6 +66,8 @@ vi.mock('@/lib/auth-client', () => ({
     signUp: { email: authMocks.signUpEmail },
     signOut: authMocks.signOut,
     sendVerificationEmail: authMocks.sendVerificationEmail,
+    requestPasswordReset: authMocks.requestPasswordReset,
+    resetPassword: authMocks.resetPassword,
   },
 }))
 
@@ -360,6 +365,153 @@ describe('AuthenticatedApp', () => {
       password: 'password123',
       callbackURL: '/',
     })
+  })
+
+  it('requests a password reset with neutral feedback and handles request failures', async () => {
+    authMocks.useSession.mockReturnValue({
+      data: null,
+      isPending: false,
+      error: null,
+    })
+    authMocks.requestPasswordReset
+      .mockResolvedValueOnce({ error: { code: 'SERVER_ERROR' } })
+      .mockResolvedValueOnce({ data: {}, error: null })
+    renderApp()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Passwort vergessen?' }),
+    )
+    await userEvent.type(
+      screen.getByLabelText('E-Mail-Adresse'),
+      'alex@example.com',
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Link anfordern' }),
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Die Anfrage konnte nicht verarbeitet werden.',
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Link anfordern' }),
+    )
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Falls ein Konto für diese E-Mail-Adresse besteht',
+    )
+    expect(authMocks.requestPasswordReset).toHaveBeenLastCalledWith({
+      email: 'alex@example.com',
+      redirectTo: '/reset-password',
+    })
+    await userEvent.click(screen.getByRole('button', { name: 'Zur Anmeldung' }))
+    expect(screen.getByRole('heading', { name: 'Anmelden' })).toBeVisible()
+  })
+
+  it('validates and submits a new password from a reset link', async () => {
+    authMocks.resetPassword.mockResolvedValue({ data: {}, error: null })
+    render(
+      <Provider>
+        <ResetPasswordPage token="reset-token" />
+      </Provider>,
+    )
+    await userEvent.type(screen.getByLabelText('Neues Passwort'), 'Password123')
+    await userEvent.type(
+      screen.getByLabelText('Neues Passwort bestätigen'),
+      'Different123',
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Passwort zurücksetzen' }),
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Die Passwörter müssen übereinstimmen.',
+    )
+    expect(authMocks.resetPassword).not.toHaveBeenCalled()
+    await userEvent.clear(screen.getByLabelText('Neues Passwort bestätigen'))
+    await userEvent.type(
+      screen.getByLabelText('Neues Passwort bestätigen'),
+      'Password123',
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Passwort zurücksetzen' }),
+    )
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Dein Passwort wurde zurückgesetzt.',
+    )
+    expect(authMocks.resetPassword).toHaveBeenCalledWith({
+      token: 'reset-token',
+      newPassword: 'Password123',
+    })
+    expect(screen.getByRole('link', { name: 'Zur Anmeldung' })).toHaveAttribute(
+      'href',
+      '/',
+    )
+  })
+
+  it('offers a new link for missing or rejected reset tokens', async () => {
+    const app = render(
+      <Provider>
+        <ResetPasswordPage token={null} />
+      </Provider>,
+    )
+    expect(screen.getByRole('alert')).toHaveTextContent('ungültig, abgelaufen')
+    expect(
+      screen.getByRole('link', { name: 'Neuen Link anfordern' }),
+    ).toHaveAttribute('href', '/forgot-password')
+    app.unmount()
+    authMocks.resetPassword.mockResolvedValue({
+      error: { code: 'INVALID_TOKEN' },
+    })
+    render(
+      <Provider>
+        <ResetPasswordPage token="expired-token" />
+      </Provider>,
+    )
+    await userEvent.type(screen.getByLabelText('Neues Passwort'), 'Password123')
+    await userEvent.type(
+      screen.getByLabelText('Neues Passwort bestätigen'),
+      'Password123',
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Passwort zurücksetzen' }),
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'ungültig, abgelaufen',
+    )
+    expect(
+      screen.getByRole('link', { name: 'Neuen Link anfordern' }),
+    ).toBeVisible()
+  })
+
+  it('reports password policy and reset service failures', async () => {
+    authMocks.resetPassword.mockRejectedValue(new Error('offline'))
+    render(
+      <Provider>
+        <ResetPasswordPage token="reset-token" />
+      </Provider>,
+    )
+    await userEvent.type(screen.getByLabelText('Neues Passwort'), 'weak')
+    await userEvent.type(
+      screen.getByLabelText('Neues Passwort bestätigen'),
+      'weak',
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Passwort zurücksetzen' }),
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Das Passwort erfüllt nicht alle Anforderungen.',
+    )
+    expect(authMocks.resetPassword).not.toHaveBeenCalled()
+    await userEvent.clear(screen.getByLabelText('Neues Passwort'))
+    await userEvent.type(screen.getByLabelText('Neues Passwort'), 'Password123')
+    await userEvent.clear(screen.getByLabelText('Neues Passwort bestätigen'))
+    await userEvent.type(
+      screen.getByLabelText('Neues Passwort bestätigen'),
+      'Password123',
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Passwort zurücksetzen' }),
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Der Authentifizierungsdienst ist nicht erreichbar.',
+    )
   })
 
   it('does not offer social sign-in during sign-in or registration', async () => {

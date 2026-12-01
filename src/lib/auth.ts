@@ -31,6 +31,19 @@ export const auth = betterAuth({
     autoSignIn: false,
     minPasswordLength: passwordMinLength,
     maxPasswordLength: passwordMaxLength,
+    resetPasswordTokenExpiresIn: 60 * 60,
+    revokeSessionsOnPasswordReset: true,
+    sendResetPassword: async ({ user, url }) => {
+      try {
+        await sendAuthEmail({
+          to: user.email,
+          subject: 'Reset your Cookbook password',
+          text: `To reset your password, visit this link:\n\n${url}`,
+        })
+      } catch {
+        console.error('Password reset email delivery failed')
+      }
+    },
   },
   emailVerification: {
     sendOnSignUp: true,

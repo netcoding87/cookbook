@@ -25,7 +25,7 @@ import {
 
 type AuthMode = 'sign-in' | 'sign-up'
 
-function AuthLayout({ children }: { children: ReactNode }) {
+export function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <Flex minH="100dvh">
       <Flex
@@ -56,7 +56,11 @@ function AuthLayout({ children }: { children: ReactNode }) {
   )
 }
 
-export function AuthPage() {
+export function AuthPage({
+  initialRecovery = false,
+}: {
+  initialRecovery?: boolean
+}) {
   const [mode, setMode] = useState<AuthMode>('sign-in')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -66,6 +70,8 @@ export function AuthPage() {
   const [verificationMessage, setVerificationMessage] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [pending, setPending] = useState(false)
+  const [recovering, setRecovering] = useState(initialRecovery)
+  const [recoveryRequested, setRecoveryRequested] = useState(false)
   const requirements = getPasswordRequirements(password)
 
   async function submit(event: FormEvent) {
@@ -155,6 +161,91 @@ export function AuthPage() {
     } finally {
       setPending(false)
     }
+  }
+
+  async function requestPasswordReset(event: FormEvent) {
+    event.preventDefault()
+    setError('')
+    setPending(true)
+    try {
+      const result = await authClient.requestPasswordReset({
+        email: email.trim(),
+        redirectTo: '/reset-password',
+      })
+      if (result.error) {
+        setError(
+          'Die Anfrage konnte nicht verarbeitet werden. Bitte versuche es erneut.',
+        )
+        return
+      }
+      setRecoveryRequested(true)
+    } catch {
+      setError(
+        'Der Authentifizierungsdienst ist nicht erreichbar. Bitte versuche es erneut.',
+      )
+    } finally {
+      setPending(false)
+    }
+  }
+
+  if (recovering) {
+    return (
+      <AuthLayout>
+        <Stack gap={6}>
+          <Heading as="h1" size="xl">
+            Passwort vergessen
+          </Heading>
+          {recoveryRequested ? (
+            <Text role="status">
+              Falls ein Konto für diese E-Mail-Adresse besteht, erhältst du
+              einen Link zum Zurücksetzen. Bitte prüfe auch deinen Spam-Ordner.
+            </Text>
+          ) : (
+            <Box as="form" onSubmit={requestPasswordReset}>
+              <Stack gap={4}>
+                <Text>
+                  Gib deine E-Mail-Adresse ein, um einen Link zum Zurücksetzen
+                  deines Passworts anzufordern.
+                </Text>
+                <Field.Root required>
+                  <Field.Label>E-Mail-Adresse</Field.Label>
+                  <Input
+                    autoComplete="email"
+                    onChange={(event) => setEmail(event.target.value)}
+                    required
+                    type="email"
+                    value={email}
+                  />
+                </Field.Root>
+                {error && (
+                  <Text color="fg.error" role="alert">
+                    {error}
+                  </Text>
+                )}
+                <Button disabled={pending} type="submit">
+                  {pending ? 'Bitte warten …' : 'Link anfordern'}
+                </Button>
+              </Stack>
+            </Box>
+          )}
+          <Button
+            disabled={pending}
+            onClick={() => {
+              if (initialRecovery) {
+                window.location.assign('/')
+                return
+              }
+              setRecovering(false)
+              setRecoveryRequested(false)
+              setError('')
+            }}
+            variant="outline"
+          >
+            Zur Anmeldung
+          </Button>
+        </Stack>
+      </AuthLayout>
+    )
   }
 
   if (verificationSent) {
@@ -263,6 +354,24 @@ export function AuthPage() {
                 />
               )}
             </Field.Root>
+            {mode === 'sign-in' && (
+              <Link
+                asChild
+                alignSelf="end"
+                color="fg.info"
+                textDecoration="underline"
+              >
+                <button
+                  onClick={() => {
+                    setError('')
+                    setRecovering(true)
+                  }}
+                  type="button"
+                >
+                  Passwort vergessen?
+                </button>
+              </Link>
+            )}
             {error && (
               <Text color="fg.error" role="alert">
                 {error}

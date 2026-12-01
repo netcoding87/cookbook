@@ -172,7 +172,7 @@ SMTP_FROM=Cookbook <no-reply@example.test>
 ```
 
 Restart Vite after changing `.env`. Open the Mailpit inbox to use verification
-and account deletion links. Mailpit captures messages rather than delivering
+and password reset links. Mailpit captures messages rather than delivering
 them externally; its messages do not persist when the container is removed.
 For the optional app container, use `SMTP_HOST=mailpit` instead. Mailpit accepts
 any SMTP credentials without TLS, so these settings are for local testing only.
@@ -197,7 +197,7 @@ stop it with `docker compose stop app`.
 | `SMTP_SECURE`          | Whether SMTP uses implicit TLS (`true` for port `465`)           |
 | `SMTP_USER`            | SMTP authentication username                                     |
 | `SMTP_PASSWORD`        | SMTP authentication password                                     |
-| `SMTP_FROM`            | Sender address for verification and account deletion emails      |
+| `SMTP_FROM`            | Sender address for authentication and account emails             |
 
 In deployments, the app receives its internal `ELECTRIC_URL`; its
 `DATABASE_URL` is set from `COMPOSE_DATABASE_URL`. Keep all credentials and
@@ -264,10 +264,28 @@ verification screen. The resend reports SMTP delivery errors; operators should
 also check server logs and SMTP settings when delivery fails. SMTP acceptance
 is logged without recipient details and does not guarantee final delivery.
 
+Users can request a password reset from the sign-in screen. Reset links expire
+after one hour and can each be used once; other previously issued links remain
+usable until used or expired. A successful reset ends all existing sessions and
+requires signing in again. An unverified account still requires separate email
+verification. Requests receive the same response whether or not an account
+exists, including when reset email delivery fails. If a link does not arrive,
+check the spam folder or try again; operators can check the sanitized
+`Password reset email delivery failed` log and SMTP configuration.
+
+The password reset page and recovery API responses use `Cache-Control: no-store` and
+`Referrer-Policy: no-referrer`. Configure external proxies and access logs to
+avoid recording reset URLs, including the token-bearing callback path and query
+strings. Better Auth applies its default production rate limit of three reset
+requests per minute per resolved client IP, falling back to a shared per-path
+bucket when no trusted IP is available. The default in-memory limiter is local
+to each application instance; deployments with multiple instances need
+appropriate shared or upstream rate limiting.
+
 New passwords must have at least eight characters, an uppercase letter, a
 lowercase letter, and a digit. Better Auth also limits passwords to 128 UTF-16
 code units. These rules are checked on the server as well as in the
-registration form; existing passwords remain valid for sign-in.
+registration and recovery forms; existing passwords remain valid for sign-in.
 
 ## Tests and code quality
 
