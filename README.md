@@ -50,6 +50,7 @@ cookbook/
 │   ├── lib/                  # Shared validation
 │   ├── routes/               # Pages and server APIs
 │   ├── router.ts             # Router configuration
+│   ├── server.ts             # Server entry and request cancellation handling
 │   └── routeTree.gen.ts      # Generated route tree
 ├── drizzle/                  # Generated database migrations
 ├── openspec/                 # Specifications and changes

@@ -34,7 +34,13 @@ export async function proxyRecipes({ request }: { request: Request }) {
   try {
     response = await fetch(upstream, { signal: request.signal })
   } catch (error) {
-    if (request.signal.aborted) throw error
+    if (request.signal.aborted) {
+      return new Response(null, {
+        status: 499,
+        statusText: 'Client Closed Request',
+        headers: { 'Cache-Control': 'no-store' },
+      })
+    }
     console.error('Electric-Anfrage fehlgeschlagen:', error)
     return Response.json(
       { error: 'Rezept-Synchronisierung nicht verfügbar.' },

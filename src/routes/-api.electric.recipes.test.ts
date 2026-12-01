@@ -59,6 +59,29 @@ describe('recipe shape proxy caching', () => {
     expect(log).toHaveBeenCalledOnce()
   })
 
+  it('handles client cancellation without logging an upstream error', async () => {
+    vi.mocked(getRecipeSession).mockResolvedValue(testSession)
+    vi.stubEnv('ELECTRIC_URL', 'http://electric.example.test')
+    const controller = new AbortController()
+    const request = new Request('http://localhost/api/electric/recipes', {
+      signal: controller.signal,
+    })
+    const fetchMock = vi.fn((_url: URL, init: RequestInit) => {
+      controller.abort(new Error('aborted'))
+      return Promise.reject(init.signal?.reason)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    const response = await proxyRecipes({ request })
+
+    expect(fetchMock.mock.calls[0][1].signal).toBe(request.signal)
+    expect(response.status).toBe(499)
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    expect(await response.text()).toBe('')
+    expect(log).not.toHaveBeenCalled()
+  })
+
   it.each([200, 409, 500])(
     'prevents upstream %i responses from being cached without changing protocol headers',
     async (status) => {
