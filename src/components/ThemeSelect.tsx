@@ -17,7 +17,12 @@ export function ThemeSelect() {
     <ClientOnly fallback={<Skeleton boxSize="10" />}>
       <Menu.Root positioning={{ placement: 'bottom-end' }}>
         <Menu.Trigger asChild>
-          <IconButton aria-label="Darstellung" variant="ghost">
+          <IconButton
+            _hover={{ bg: 'whiteAlpha.100' }}
+            aria-label="Darstellung"
+            color="white"
+            variant="ghost"
+          >
             <ThemeIcon aria-hidden="true" />
           </IconButton>
         </Menu.Trigger>

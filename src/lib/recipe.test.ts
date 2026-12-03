@@ -17,4 +17,40 @@ describe('recipe validation', () => {
       }).success,
     ).toBe(true)
   })
+
+  it('accepts optional recipe details and ordered ingredients', () => {
+    const recipe = recipeSchema.parse({
+      id,
+      name: 'Suppe',
+      category: '11',
+      rating: 5,
+      difficulty: 'medium',
+      servings: '1 Blech',
+      preparationTime: 'über Nacht',
+      ingredients: [
+        { name: ' Salz ', amount: null, unit: null },
+        { name: 'Mehl', amount: '½', unit: '7' },
+      ],
+      tags: ['vegetarisch'],
+    })
+    expect(recipe.ingredients).toEqual([
+      { name: 'Salz', amount: null, unit: null },
+      { name: 'Mehl', amount: '½', unit: '7' },
+    ])
+    expect(recipe.preparationTime).toBe('über Nacht')
+  })
+
+  it.each([
+    { category: 'unknown' },
+    { rating: 0 },
+    { rating: 6 },
+    { rating: 2.5 },
+    { difficulty: 'unknown' },
+    { ingredients: [{ name: ' ', amount: null, unit: null }] },
+    { ingredients: [{ name: 'Salz', amount: null, unit: 'unknown' }] },
+  ])('rejects invalid recipe details: %o', (details) => {
+    expect(
+      recipeSchema.safeParse({ id, name: 'Suppe', ...details }).success,
+    ).toBe(false)
+  })
 })

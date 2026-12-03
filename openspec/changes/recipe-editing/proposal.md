@@ -33,6 +33,6 @@ None.
 
 - Recipe schema and generated PostgreSQL migrations, authenticated recipe
   APIs, session-scoped synchronization, and recipe forms.
-- Image processing and storage, rich-text editing, and associated input
+- Image storage, rich-text editing, and associated input
   validation may affect dependencies and deployment resource usage.
 - Existing name-only recipes must remain accessible and editable.

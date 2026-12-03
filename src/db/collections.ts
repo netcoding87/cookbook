@@ -1,6 +1,42 @@
+import { snakeCamelMapper } from '@electric-sql/client'
 import { electricCollectionOptions } from '@tanstack/electric-db-collection'
 import { createCollection } from '@tanstack/react-db'
+import type { Recipe } from '@/lib/recipe'
 import { recipeSchema } from '@/lib/recipe'
+
+export type RecipeImageChange =
+  { action: 'keep' } | { action: 'remove' } | { action: 'replace'; file: File }
+
+export class RecipeConflictError extends Error {}
+
+function saveMetadata(value: unknown): {
+  image: RecipeImageChange
+  expectedRevision?: number
+} {
+  if (value == null) return { image: { action: 'keep' } }
+  if (typeof value !== 'object' || !('image' in value))
+    throw new Error('Ungültige Rezeptänderung.')
+  const image = value.image
+  if (typeof image !== 'object' || image === null || !('action' in image))
+    throw new Error('Ungültige Bildänderung.')
+  let parsedImage: RecipeImageChange
+  if (image.action === 'keep' || image.action === 'remove') {
+    parsedImage = { action: image.action }
+  } else if (
+    image.action === 'replace' &&
+    'file' in image &&
+    image.file instanceof File
+  ) {
+    parsedImage = { action: 'replace', file: image.file }
+  } else {
+    throw new Error('Ungültige Bildänderung.')
+  }
+  const expectedRevision =
+    'expectedRevision' in value && typeof value.expectedRevision === 'number'
+      ? value.expectedRevision
+      : undefined
+  return { image: parsedImage, expectedRevision }
+}
 
 export function createRecipeScope(sessionId: string) {
   let syncError: string | null = null
@@ -21,21 +57,47 @@ export function createRecipeScope(sessionId: string) {
     listeners.forEach((listener) => listener())
   }
 
-  async function mutate(method: 'POST' | 'DELETE', body: unknown) {
+  async function mutate(
+    method: 'POST' | 'PUT' | 'DELETE',
+    recipe: Recipe | { id: string },
+    metadata?: unknown,
+  ) {
+    let body: BodyInit
+    const headers: Record<string, string> = { 'X-Cookbook-Session': sessionId }
+    if (method === 'DELETE') {
+      headers['Content-Type'] = 'application/json'
+      body = JSON.stringify(recipe)
+    } else {
+      const { image, expectedRevision } = saveMetadata(metadata)
+      const form = new FormData()
+      form.set('recipe', JSON.stringify(recipe))
+      form.set('imageAction', image.action)
+      if (expectedRevision !== undefined)
+        form.set('expectedRevision', String(expectedRevision))
+      if (image.action === 'replace') form.set('image', image.file)
+      body = form
+    }
     const response = await fetch('/api/recipes', {
       method,
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Cookbook-Session': sessionId,
-      },
-      body: JSON.stringify(body),
+      headers,
+      body,
       signal: abortController.signal,
       cache: 'no-store',
     })
     if (!response.ok) {
-      throw new Error(
-        `Rezept konnte nicht gespeichert werden (${response.status}).`,
-      )
+      if (response.status === 409)
+        throw new RecipeConflictError(
+          'Das Rezept wurde zwischenzeitlich geändert.',
+        )
+      const payload: unknown = await response.json().catch(() => null)
+      const message =
+        typeof payload === 'object' &&
+        payload !== null &&
+        'error' in payload &&
+        typeof payload.error === 'string'
+          ? payload.error
+          : `Rezept konnte nicht gespeichert werden (${response.status}).`
+      throw new Error(message)
     }
     const payload: unknown = await response.json()
     if (disposed) throw new Error('Die Sitzung wurde beendet.')
@@ -57,6 +119,7 @@ export function createRecipeScope(sessionId: string) {
       startSync: false,
       shapeOptions: {
         url: url.toString(),
+        columnMapper: snakeCamelMapper(),
         headers: { 'X-Cookbook-Session': sessionId },
         fetchClient: async (input, init) => {
           const response = await fetch(input, { ...init, cache: 'no-store' })
@@ -74,8 +137,14 @@ export function createRecipeScope(sessionId: string) {
           return {}
         },
       },
-      onInsert: ({ transaction }) =>
-        mutate('POST', transaction.mutations[0].modified),
+      onInsert: ({ transaction }) => {
+        const mutation = transaction.mutations[0]
+        return mutate('POST', mutation.modified, mutation.metadata)
+      },
+      onUpdate: ({ transaction }) => {
+        const mutation = transaction.mutations[0]
+        return mutate('PUT', mutation.modified, mutation.metadata)
+      },
       onDelete: ({ transaction }) =>
         mutate('DELETE', { id: transaction.mutations[0].original.id }),
     }),
@@ -83,6 +152,45 @@ export function createRecipeScope(sessionId: string) {
 
   return {
     collection,
+    loadRecipe: async (id: string) => {
+      const recipeUrl = new URL('/api/recipes', window.location.origin)
+      recipeUrl.searchParams.set('id', id)
+      const response = await fetch(recipeUrl, {
+        headers: { 'X-Cookbook-Session': sessionId },
+        signal: abortController.signal,
+        cache: 'no-store',
+      })
+      if (!response.ok || disposed)
+        throw new Error('Das Rezept konnte nicht erneut geladen werden.')
+      const data: unknown = await response.json()
+      if (abortController.signal.aborted)
+        throw new Error('Die Sitzung wurde beendet.')
+      return recipeSchema.parse(data)
+    },
+    createRecipe: (recipe: Recipe, image: RecipeImageChange) =>
+      collection.insert(
+        { ...recipe, revision: 1, hasImage: image.action === 'replace' },
+        { metadata: { image } },
+      ).isPersisted.promise,
+    updateRecipe: (
+      recipe: Recipe,
+      expectedRevision: number,
+      image: RecipeImageChange,
+    ) =>
+      collection.update(
+        recipe.id,
+        { metadata: { image, expectedRevision } },
+        (draft) => {
+          Object.assign(draft, recipe, {
+            revision: expectedRevision + 1,
+            ...(image.action === 'replace'
+              ? { hasImage: true }
+              : image.action === 'remove'
+                ? { hasImage: false }
+                : {}),
+          })
+        },
+      ).isPersisted.promise,
     getSyncError: () => syncError,
     subscribeToSync: (listener: () => void) => {
       listeners.add(listener)

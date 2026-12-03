@@ -1,31 +1,105 @@
 // @vitest-environment jsdom
 import { ChakraProvider, defaultSystem } from '@chakra-ui/react'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RecipesPage } from './RecipesPage'
-import { createRecipeScope } from '@/db/collections'
+import { RecipeDraftContext } from './RecipeDraftContext'
+import { RecipeEditorPage } from './RecipeEditorPage'
+import { RecipeFeedbackContext } from './RecipeFeedbackContext'
+import type { RecipeDraft } from './RecipeDraftContext'
+import type { Recipe } from '@/lib/recipe'
+import { RecipeConflictError, createRecipeScope } from '@/db/collections'
 
 const mocks = vi.hoisted(() => ({
-  insert: vi.fn(),
+  create: vi.fn(),
+  update: vi.fn(),
+  load: vi.fn(),
   delete: vi.fn(),
+  blocker: vi.fn(),
+  navigate: vi.fn(),
+  setFeedback: vi.fn(),
+  joditConfig: null as { buttons?: Array<string>; width?: string } | null,
   syncError: null as string | null,
+  recipes: [
+    {
+      id: 'c0ad6b0a-a003-40b5-b9a2-65a832f0be82',
+      name: 'Suppe',
+      revision: 1,
+      tags: ['vegan'],
+    },
+    { id: 'd0ad6b0a-a003-40b5-b9a2-65a832f0be82', name: 'Suppe', revision: 2 },
+  ] as Array<Recipe>,
 }))
 
+vi.mock('jodit-react', async () => {
+  const React = await import('react')
+  return {
+    default: ({
+      value,
+      onChange,
+      config,
+    }: {
+      value?: string
+      onChange?: (value: string) => void
+      config?: { buttons?: Array<string>; width?: string }
+    }) => {
+      mocks.joditConfig = config ?? null
+      return React.createElement('div', {
+        'aria-label': 'Zubereitung',
+        'aria-multiline': 'true',
+        className: 'jodit-wysiwyg',
+        contentEditable: true,
+        dangerouslySetInnerHTML: { __html: value ?? '' },
+        onInput: (event) => onChange?.(event.currentTarget.innerHTML),
+        role: 'textbox',
+      })
+    },
+  }
+})
+
+vi.mock('@tanstack/react-router', async () => {
+  const React = await import('react')
+  return {
+    Link: ({
+      children,
+      params,
+      to,
+      ...props
+    }: React.AnchorHTMLAttributes<HTMLAnchorElement> & {
+      params?: { id: string }
+      to: string
+    }) =>
+      React.createElement(
+        'a',
+        { href: params ? `/${params.id}/edit` : to, ...props },
+        children,
+      ),
+    useBlocker: mocks.blocker,
+    useNavigate: () => mocks.navigate,
+  }
+})
 vi.mock('@tanstack/react-db', () => ({
   useLiveQuery: () => ({
-    data: [
-      { id: 'first', name: 'Suppe' },
-      { id: 'second', name: 'Suppe' },
-    ],
+    data: mocks.recipes,
     isLoading: false,
     isError: false,
   }),
 }))
-
 vi.mock('@/db/collections', () => ({
+  RecipeConflictError: class extends Error {},
   createRecipeScope: () => ({
-    collection: { insert: mocks.insert, delete: mocks.delete },
+    collection: { delete: mocks.delete },
+    createRecipe: mocks.create,
+    updateRecipe: mocks.update,
+    loadRecipe: mocks.load,
     getSyncError: () => mocks.syncError,
     subscribeToSync: () => () => {},
   }),
@@ -33,53 +107,726 @@ vi.mock('@/db/collections', () => ({
 
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
   vi.clearAllMocks()
+  vi.unstubAllGlobals()
   mocks.syncError = null
 })
 
-function renderPage() {
+beforeEach(() => {
+  mocks.load.mockImplementation((id: string) => {
+    const recipe = mocks.recipes.find((item) => item.id === id)
+    return recipe
+      ? Promise.resolve(recipe)
+      : Promise.reject(new Error('Recipe not found'))
+  })
+})
+
+function renderListPage() {
   return render(
     <ChakraProvider value={defaultSystem}>
-      <RecipesPage scope={createRecipeScope('test-session')} />
+      <RecipeDraftContext.Provider value={{ current: null }}>
+        <RecipeFeedbackContext.Provider
+          value={{ message: '', setMessage: mocks.setFeedback }}
+        >
+          <RecipesPage scope={createRecipeScope('test-session')} />
+        </RecipeFeedbackContext.Provider>
+      </RecipeDraftContext.Provider>
     </ChakraProvider>,
   )
 }
 
+function renderEditorPage(recipeId?: string) {
+  return render(
+    <ChakraProvider value={defaultSystem}>
+      <RecipeDraftContext.Provider value={{ current: null }}>
+        <RecipeFeedbackContext.Provider
+          value={{ message: '', setMessage: mocks.setFeedback }}
+        >
+          <RecipeEditorPage
+            recipeId={recipeId}
+            scope={createRecipeScope('test-session')}
+          />
+        </RecipeFeedbackContext.Provider>
+      </RecipeDraftContext.Provider>
+    </ChakraProvider>,
+  )
+}
 describe('RecipesPage', () => {
   it('deletes only the selected recipe when names are identical', async () => {
     mocks.delete.mockReturnValue({
       isPersisted: { promise: Promise.resolve() },
     })
-    renderPage()
+    renderListPage()
+    expect(
+      screen.getByRole('link', { name: 'Rezept anlegen' }),
+    ).toHaveAttribute('href', '/new')
+    expect(
+      screen.getAllByRole('link', { name: 'Bearbeiten' })[1],
+    ).toHaveAttribute('href', `/${mocks.recipes[1].id}/edit`)
     await userEvent.click(
       screen.getAllByRole('button', { name: 'Suppe löschen' })[1],
     )
-    expect(mocks.delete).toHaveBeenCalledWith('second')
+    expect(mocks.delete).toHaveBeenCalledWith(mocks.recipes[1].id)
   })
 
-  it('shows an error when saving fails and keeps the entered name', async () => {
-    mocks.insert.mockImplementation(() => ({
-      isPersisted: { promise: Promise.reject(new Error('offline')) },
-    }))
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
-    renderPage()
-    const input = screen.getByRole('textbox', { name: /Rezeptname/ })
-    await userEvent.type(input, 'Suppe')
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Rezept anlegen' }),
+  it('creates a minimal recipe and returns to the list only after persistence', async () => {
+    mocks.create.mockResolvedValue(undefined)
+    renderEditorPage()
+    await userEvent.type(
+      screen.getByRole('textbox', { name: /Rezeptname/ }),
+      'Suppe',
     )
-    expect(await screen.findByRole('alert')).toHaveTextContent('nicht angelegt')
-    expect(input).toHaveValue('Suppe')
-    consoleError.mockRestore()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Rezept speichern' }),
+    )
+    expect(mocks.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Suppe',
+        rating: null,
+        difficulty: null,
+        ingredients: [],
+      }),
+      { action: 'keep' },
+    )
+    await waitFor(() =>
+      expect(mocks.navigate).toHaveBeenCalledWith({ to: '/' }),
+    )
+    expect(mocks.setFeedback).toHaveBeenCalledWith(
+      'Rezept erfolgreich gespeichert.',
+    )
   })
 
-  it('shows a synchronization failure instead of an empty-list success', async () => {
-    mocks.syncError = 'Synchronisierung fehlgeschlagen'
-    renderPage()
+  it('reopens the saved recipe at its current revision for a second edit', async () => {
+    const cache: { current: RecipeDraft | null } = { current: null }
+    let stored = { ...mocks.recipes[0] }
+    mocks.load.mockImplementation(() => Promise.resolve({ ...stored }))
+    mocks.update.mockImplementation(
+      (recipe: Recipe, expectedRevision: number) => {
+        if (expectedRevision !== stored.revision)
+          return Promise.reject(
+            new RecipeConflictError(
+              'Das Rezept wurde zwischenzeitlich geändert.',
+            ),
+          )
+        stored = { ...recipe, revision: expectedRevision + 1 }
+        return Promise.resolve()
+      },
+    )
+    const scope = createRecipeScope('test-session')
+    const editor = () => (
+      <ChakraProvider value={defaultSystem}>
+        <RecipeDraftContext.Provider value={cache}>
+          <RecipeFeedbackContext.Provider
+            value={{ message: '', setMessage: mocks.setFeedback }}
+          >
+            <RecipeEditorPage recipeId={stored.id} scope={scope} />
+          </RecipeFeedbackContext.Provider>
+        </RecipeDraftContext.Provider>
+      </ChakraProvider>
+    )
+    const app = render(editor())
+    const name = await screen.findByRole('textbox', { name: /Rezeptname/ })
+    await userEvent.clear(name)
+    await userEvent.type(name, 'Erste Änderung')
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Rezept speichern' }),
+    )
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledTimes(1))
+
+    app.rerender(<div>Rezeptliste</div>)
+    app.rerender(editor())
+    const reopenedName = await screen.findByRole('textbox', {
+      name: /Rezeptname/,
+    })
+    expect(reopenedName).toHaveValue('Erste Änderung')
+    await userEvent.clear(reopenedName)
+    await userEvent.type(reopenedName, 'Zweite Änderung')
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Rezept speichern' }),
+    )
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledTimes(2))
+    expect(mocks.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({ name: 'Zweite Änderung' }),
+      2,
+      { action: 'keep' },
+    )
+    expect(stored).toMatchObject({ name: 'Zweite Änderung', revision: 3 })
+  })
+
+  it('edits the selected recipe, clears the rating, reorders ingredients and reuses tags', async () => {
+    mocks.update.mockResolvedValue(undefined)
+    renderEditorPage(mocks.recipes[1].id)
+    expect(
+      await screen.findByRole('textbox', { name: /Rezeptname/ }),
+    ).toHaveValue('Suppe')
+    expect(document.querySelector('option[value="vegan"]')).toBeInTheDocument()
+    const ratingGroup = screen.getByRole('radiogroup', { name: 'Bewertung' })
+    const fourStarRating = within(ratingGroup).getByRole('radio', {
+      name: /4/,
+    })
+    await userEvent.click(fourStarRating)
+    expect(fourStarRating).toHaveAttribute('aria-checked', 'true')
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Bewertung entfernen' }),
+    )
+    const difficultyGroup = screen.getByRole('radiogroup', {
+      name: 'Schwierigkeit',
+    })
+    expect(screen.getByText('Schwierigkeit')).toBeVisible()
+    expect(
+      within(difficultyGroup).queryByRole('radio', { name: 'Keine' }),
+    ).not.toBeInTheDocument()
+    const mediumDifficulty = within(difficultyGroup).getByRole('radio', {
+      name: 'Mittel',
+    })
+    await userEvent.click(mediumDifficulty)
+    expect(mediumDifficulty).toBeChecked()
+    expect(
+      screen.queryByRole('button', { name: 'Schwierigkeit entfernen' }),
+    ).not.toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByLabelText('Kategorie'), '11')
+    await userEvent.type(
+      screen.getByLabelText('Anzahl der Portionen'),
+      '2–3 Personen',
+    )
+    await userEvent.type(screen.getByLabelText('Tags'), 'vegan')
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(screen.getByLabelText('Tags')).toHaveValue(''))
+    expect(screen.getByLabelText('Tags')).toHaveFocus()
+    await userEvent.type(screen.getByLabelText('Tags'), 'temporär')
+    expect(screen.getByLabelText('Tags')).toHaveValue('temporär')
+    await userEvent.keyboard('{Enter}')
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Tag temporär entfernen' }),
+    )
+    const table = screen.getByRole('table', { name: 'Zutaten' })
+    expect(table).toBeVisible()
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((heading) => heading.textContent),
+    ).toEqual(['Menge', 'Einheit', 'Zutat', ''])
+    expect(
+      screen.queryByRole('button', { name: 'Zutat hinzufügen' }),
+    ).not.toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Zutat 1'), 'Salz')
+    expect(screen.getByLabelText('Zutat 2')).toHaveValue('')
+    await userEvent.type(screen.getByLabelText('Zutat 2'), 'Mehl')
+    expect(screen.getByLabelText('Zutat 3')).toHaveValue('')
+    await userEvent.type(screen.getByLabelText('Menge 2'), 'eine Tasse')
+    await userEvent.selectOptions(screen.getByLabelText('Einheit 2'), '7')
+    const rows = within(table).getAllByRole('row').slice(1)
+    rows.forEach((row, index) => {
+      vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(0, index * 50, 500, 50),
+      )
+    })
+    const row = screen.getByRole('row', { name: 'Zutat 2 verschieben' })
+    row.focus()
+    await userEvent.keyboard(' {ArrowUp} ')
     await waitFor(() =>
-      expect(screen.getByRole('alert')).toHaveTextContent(
-        'Synchronisierung fehlgeschlagen',
+      expect(screen.getByLabelText('Zutat 1')).toHaveValue('Mehl'),
+    )
+    expect(
+      screen.getByRole('row', { name: 'Zutat 1 verschieben' }),
+    ).toHaveFocus()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Rezept speichern' }),
+    )
+    expect(mocks.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: mocks.recipes[1].id,
+        category: '11',
+        rating: null,
+        difficulty: 'medium',
+        servings: '2–3 Personen',
+        tags: ['vegan'],
+        ingredients: [
+          { name: 'Mehl', amount: 'eine Tasse', unit: '7' },
+          { name: 'Salz', amount: null, unit: null },
+        ],
+      }),
+      2,
+      { action: 'keep' },
+    )
+    await waitFor(() =>
+      expect(mocks.navigate).toHaveBeenCalledWith({ to: '/' }),
+    )
+  })
+
+  it('identifies an unnamed ingredient and allows removing it', async () => {
+    mocks.create.mockResolvedValue(undefined)
+    renderEditorPage()
+    await userEvent.type(screen.getByLabelText(/Rezeptname/), 'Suppe')
+    await userEvent.type(screen.getByLabelText('Menge 1'), '2')
+    expect(screen.getByLabelText('Zutat 2')).toHaveValue('')
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Rezept speichern' }),
+    )
+    expect(
+      await screen.findByText('Zutat 1: Bitte eine Zutat eingeben.'),
+    ).toBeInTheDocument()
+    expect(mocks.create).not.toHaveBeenCalled()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Zutat 1 entfernen' }),
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Rezept speichern' }),
+    )
+    expect(mocks.create).toHaveBeenCalledWith(
+      expect.objectContaining({ ingredients: [] }),
+      { action: 'keep' },
+    )
+  })
+
+  it('does not mark an untouched empty ingredient row as an unsaved change', () => {
+    const confirm = vi.spyOn(window, 'confirm')
+    renderEditorPage()
+    expect(screen.getByLabelText('Zutat 1')).toHaveValue('')
+    const options = mocks.blocker.mock.lastCall?.[0]
+    expect(options.shouldBlockFn()).toBe(false)
+    expect(confirm).not.toHaveBeenCalled()
+  })
+
+  it('extends the empty ingredient field across the action column', async () => {
+    renderEditorPage()
+    const emptyInput = screen.getByLabelText('Zutat 1')
+    const table = screen.getByRole('table', { name: 'Zutaten' })
+    const emptyRow = within(table).getAllByRole('row')[1]
+    expect(emptyInput.closest('td')).toHaveAttribute('colspan', '2')
+    expect(within(emptyRow).getAllByRole('cell')).toHaveLength(3)
+
+    await userEvent.type(emptyInput, 'Salz')
+    expect(emptyInput).toHaveFocus()
+    expect(emptyInput.closest('td')).toHaveAttribute('colspan', '1')
+    expect(within(emptyRow).getAllByRole('cell')).toHaveLength(4)
+    expect(
+      within(emptyRow).getByRole('button', { name: 'Zutat 1 entfernen' }),
+    ).toBeVisible()
+    const nextInput = screen.getByLabelText('Zutat 2')
+    const nextRow = within(table).getAllByRole('row')[2]
+    expect(nextInput.closest('td')).toHaveAttribute('colspan', '2')
+    expect(within(nextRow).getAllByRole('cell')).toHaveLength(3)
+  })
+
+  it('adds a row when selecting a unit after existing ingredients', async () => {
+    mocks.load.mockResolvedValueOnce({
+      ...mocks.recipes[0],
+      ingredients: [{ name: 'Salz', amount: null, unit: null }],
+    })
+    mocks.update.mockResolvedValue(undefined)
+    renderEditorPage(mocks.recipes[0].id)
+    expect(await screen.findByLabelText('Zutat 1')).toHaveValue('Salz')
+    await userEvent.selectOptions(screen.getByLabelText('Einheit 2'), '7')
+    expect(screen.getByLabelText('Zutat 3')).toHaveValue('')
+    await userEvent.type(screen.getByLabelText('Zutat 2'), 'Mehl')
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Rezept speichern' }),
+    )
+    expect(mocks.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ingredients: [
+          { name: 'Salz', amount: null, unit: null },
+          { name: 'Mehl', amount: null, unit: '7' },
+        ],
+      }),
+      1,
+      { action: 'keep' },
+    )
+  })
+
+  it('reorders ingredients by dragging a row with a touch pointer', async () => {
+    mocks.load.mockResolvedValueOnce({
+      ...mocks.recipes[0],
+      ingredients: [
+        { name: 'Salz', amount: '1', unit: null },
+        { name: 'Mehl', amount: '2', unit: null },
+        { name: 'Butter', amount: '3', unit: null },
+      ],
+    })
+    mocks.update.mockResolvedValue(undefined)
+    renderEditorPage(mocks.recipes[0].id)
+    await screen.findByLabelText('Zutat 1')
+    const table = screen.getByRole('table', { name: 'Zutaten' })
+    within(table)
+      .getAllByRole('row')
+      .slice(1)
+      .forEach((row, index) => {
+        vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(
+          new DOMRect(0, index * 50, 500, 50),
+        )
+      })
+    expect(
+      screen.queryByRole('row', { name: 'Zutat 4 verschieben' }),
+    ).not.toBeInTheDocument()
+    const row = screen.getByRole('row', { name: 'Zutat 1 verschieben' })
+    expect(
+      screen.queryByRole('button', { name: 'Zutat 1 verschieben' }),
+    ).not.toBeInTheDocument()
+    fireEvent.pointerDown(screen.getByLabelText('Zutat 1'), {
+      pointerId: 1,
+      isPrimary: true,
+      pointerType: 'touch',
+      button: 0,
+      clientX: 250,
+      clientY: 25,
+    })
+    fireEvent.pointerMove(document, {
+      pointerId: 1,
+      isPrimary: true,
+      pointerType: 'touch',
+      clientX: 250,
+      clientY: 40,
+    })
+    await waitFor(() => expect(row.style.transform).not.toBe(''))
+    fireEvent.pointerMove(document, {
+      pointerId: 1,
+      isPrimary: true,
+      pointerType: 'touch',
+      clientX: 250,
+      clientY: 125,
+    })
+    fireEvent.pointerUp(document, { pointerId: 1, pointerType: 'touch' })
+    await waitFor(() =>
+      expect(screen.getByLabelText('Zutat 3')).toHaveValue('Salz'),
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Rezept speichern' }),
+    )
+    expect(mocks.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ingredients: [
+          { name: 'Mehl', amount: '2', unit: null },
+          { name: 'Butter', amount: '3', unit: null },
+          { name: 'Salz', amount: '1', unit: null },
+        ],
+      }),
+      1,
+      { action: 'keep' },
+    )
+  })
+
+  it('keeps the original order when keyboard dragging is cancelled', async () => {
+    mocks.load.mockResolvedValueOnce({
+      ...mocks.recipes[0],
+      ingredients: [
+        { name: 'Salz', amount: null, unit: null },
+        { name: 'Mehl', amount: null, unit: null },
+      ],
+    })
+    renderEditorPage(mocks.recipes[0].id)
+    await screen.findByLabelText('Zutat 1')
+    const table = screen.getByRole('table', { name: 'Zutaten' })
+    within(table)
+      .getAllByRole('row')
+      .slice(1)
+      .forEach((row, index) => {
+        vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(
+          new DOMRect(0, index * 50, 500, 50),
+        )
+      })
+    screen.getByRole('row', { name: 'Zutat 2 verschieben' }).focus()
+    await userEvent.keyboard(' {ArrowUp}{Escape}')
+    expect(screen.getByLabelText('Zutat 1')).toHaveValue('Salz')
+    expect(screen.getByLabelText('Zutat 2')).toHaveValue('Mehl')
+  })
+
+  it('keeps the unit selector and remove button interactive without dragging', async () => {
+    mocks.load.mockResolvedValueOnce({
+      ...mocks.recipes[0],
+      ingredients: [{ name: 'Salz', amount: null, unit: null }],
+    })
+    renderEditorPage(mocks.recipes[0].id)
+    await screen.findByLabelText('Zutat 1')
+    const row = screen.getByRole('row', { name: 'Zutat 1 verschieben' })
+    const unit = screen.getByLabelText('Einheit 1')
+    for (const control of [
+      unit,
+      screen.getByRole('button', { name: 'Zutat 1 entfernen' }),
+    ]) {
+      fireEvent.pointerDown(control, {
+        pointerId: 1,
+        isPrimary: true,
+        pointerType: 'mouse',
+        button: 0,
+        clientY: 10,
+      })
+      fireEvent.pointerMove(document, {
+        pointerId: 1,
+        isPrimary: true,
+        pointerType: 'mouse',
+        clientY: 50,
+      })
+      expect(row.style.transform).toBe('')
+      fireEvent.pointerUp(document, { pointerId: 1, pointerType: 'mouse' })
+    }
+    await userEvent.selectOptions(unit, '7')
+    expect(unit).toHaveValue('7')
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Zutat 1 entfernen' }),
+    )
+    expect(screen.getByLabelText('Zutat 1')).toHaveValue('')
+  })
+
+  it('retains the complete draft on image errors and conflicts and confirms reload', async () => {
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, {
+        createObjectURL: vi.fn(() => 'blob:test'),
+        revokeObjectURL: vi.fn(),
+      }),
+    )
+    mocks.update
+      .mockRejectedValueOnce(new Error('Ungültiges Rezeptbild.'))
+      .mockRejectedValueOnce(
+        new RecipeConflictError('Das Rezept wurde zwischenzeitlich geändert.'),
+      )
+    mocks.load.mockResolvedValueOnce(mocks.recipes[0]).mockResolvedValue({
+      ...mocks.recipes[0],
+      name: 'Gespeichert',
+      revision: 3,
+    })
+    const confirm = vi
+      .spyOn(window, 'confirm')
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true)
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    renderEditorPage(mocks.recipes[0].id)
+    await screen.findByRole('textbox', { name: /Rezeptname/ })
+    await userEvent.clear(screen.getByRole('textbox', { name: /Rezeptname/ }))
+    await userEvent.type(
+      screen.getByRole('textbox', { name: /Rezeptname/ }),
+      'Entwurf',
+    )
+    const image = new File(['bad'], 'invalid.png', { type: 'image/png' })
+    await userEvent.upload(screen.getByLabelText('Rezeptbild'), image)
+    expect(
+      await screen.findByAltText('Vorschau des Rezeptbildes'),
+    ).toHaveAttribute('src', 'blob:test')
+    expect(
+      screen.queryByText('Bild hierher ziehen oder durchsuchen'),
+    ).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Bild ändern' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Bild entfernen' })).toBeVisible()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Rezept speichern' }),
+    )
+    expect(
+      await screen.findByText('Ungültiges Rezeptbild.'),
+    ).toBeInTheDocument()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Rezept speichern' }),
+    )
+    expect(await screen.findByText(/zwischenzeitlich/)).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: /Rezeptname/ })).toHaveValue(
+      'Entwurf',
+    )
+    expect(mocks.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({ name: 'Entwurf' }),
+      1,
+      { action: 'replace', file: image },
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Gespeicherte Version neu laden' }),
+    )
+    expect(mocks.load).toHaveBeenCalledOnce()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Gespeicherte Version neu laden' }),
+    )
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: /Rezeptname/ })).toHaveValue(
+        'Gespeichert',
       ),
     )
+    expect(
+      screen.queryByAltText('Vorschau des Rezeptbildes'),
+    ).not.toBeInTheDocument()
+    expect(confirm).toHaveBeenCalledTimes(2)
+    log.mockRestore()
+  })
+
+  it('blocks in-app navigation but not browser unload for an unsaved draft', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    renderEditorPage()
+    await userEvent.type(
+      screen.getByRole('textbox', { name: /Rezeptname/ }),
+      'Entwurf',
+    )
+    const options = mocks.blocker.mock.lastCall?.[0]
+    expect(options.enableBeforeUnload).toBe(false)
+    expect(options.shouldBlockFn()).toBe(true)
+    expect(screen.getByRole('textbox', { name: /Rezeptname/ })).toHaveValue(
+      'Entwurf',
+    )
+    expect(confirm).toHaveBeenCalledOnce()
+  })
+
+  it('restores a draft after session revalidation without carrying it to a new session', async () => {
+    const cache = { current: null }
+    const firstScope = createRecipeScope('session-a')
+    const app = render(
+      <ChakraProvider value={defaultSystem}>
+        <RecipeDraftContext.Provider value={cache}>
+          <RecipeFeedbackContext.Provider
+            value={{ message: '', setMessage: mocks.setFeedback }}
+          >
+            <RecipeEditorPage scope={firstScope} />
+          </RecipeFeedbackContext.Provider>
+        </RecipeDraftContext.Provider>
+      </ChakraProvider>,
+    )
+    await userEvent.type(screen.getByLabelText(/Rezeptname/), 'Entwurf')
+    app.rerender(
+      <ChakraProvider value={defaultSystem}>
+        <div>Session check</div>
+      </ChakraProvider>,
+    )
+    app.rerender(
+      <ChakraProvider value={defaultSystem}>
+        <RecipeDraftContext.Provider value={cache}>
+          <RecipeFeedbackContext.Provider
+            value={{ message: '', setMessage: mocks.setFeedback }}
+          >
+            <RecipeEditorPage scope={createRecipeScope('session-a')} />
+          </RecipeFeedbackContext.Provider>
+        </RecipeDraftContext.Provider>
+      </ChakraProvider>,
+    )
+    expect(screen.getByLabelText(/Rezeptname/)).toHaveValue('Entwurf')
+    app.rerender(
+      <ChakraProvider value={defaultSystem}>
+        <RecipeDraftContext.Provider value={{ current: null }}>
+          <RecipeFeedbackContext.Provider
+            value={{ message: '', setMessage: mocks.setFeedback }}
+          >
+            <RecipeEditorPage
+              key="session-b"
+              scope={createRecipeScope('session-b')}
+            />
+          </RecipeFeedbackContext.Provider>
+        </RecipeDraftContext.Provider>
+      </ChakraProvider>,
+    )
+    expect(screen.getByLabelText(/Rezeptname/)).toHaveValue('')
+  })
+
+  it('edits formatted preparation and removes an existing image', async () => {
+    const original = mocks.recipes[0]
+    mocks.recipes[0] = {
+      ...original,
+      preparations:
+        '<p>Vorheizen</p><ul><li><p>Rühren</p></li></ul><ol><li><p>Backen</p></li></ol>',
+      hasImage: true,
+    }
+    mocks.update.mockResolvedValue(undefined)
+    mocks.load.mockResolvedValue(mocks.recipes[0])
+    try {
+      renderEditorPage(original.id)
+      const editor = await screen.findByRole('textbox', { name: 'Zubereitung' })
+      expect(mocks.joditConfig).toMatchObject({
+        buttons: ['bold', 'italic', 'underline', 'ul', 'ol'],
+        width: '100%',
+      })
+      expect(editor).toHaveTextContent('Vorheizen')
+      expect(
+        within(editor).getByText('Rühren').closest('ul'),
+      ).toBeInTheDocument()
+      const unorderedList = within(editor).getByText('Rühren').closest('ul')
+      const orderedList = within(editor).getByText('Backen').closest('ol')
+      expect(unorderedList).not.toBeNull()
+      expect(orderedList).not.toBeNull()
+      if (!unorderedList || !orderedList)
+        throw new Error('Expected recipe lists')
+      expect(window.getComputedStyle(unorderedList).listStyleType).toBe('disc')
+      expect(window.getComputedStyle(orderedList).listStyleType).toBe('decimal')
+      fireEvent.input(editor, { target: { innerHTML: '<p>Fertig</p>' } })
+      expect(screen.getByAltText('Vorschau des Rezeptbildes')).toHaveAttribute(
+        'src',
+        expect.stringContaining(original.id),
+      )
+      expect(
+        screen.queryByText('Bild hierher ziehen oder durchsuchen'),
+      ).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Bild ändern' })).toBeVisible()
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Bild entfernen' }),
+      )
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Rezept speichern' }),
+      )
+      expect(mocks.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          preparations: '<p>Fertig</p>',
+        }),
+        1,
+        { action: 'remove' },
+      )
+      expect(mocks.update.mock.lastCall?.[0].preparations).toBe('<p>Fertig</p>')
+    } finally {
+      mocks.recipes[0] = original
+    }
+  })
+
+  it('shows the drag-and-drop upload area without a metadata notice', () => {
+    renderEditorPage()
+    expect(
+      screen.getByText('Bild hierher ziehen oder durchsuchen'),
+    ).toBeVisible()
+    expect(screen.getByText('PNG, JPG, GIF oder WebP bis 10 MiB')).toBeVisible()
+    expect(screen.getByLabelText('Rezeptbild')).toHaveAttribute('type', 'file')
+    expect(
+      screen.queryByText(/Standortdaten|Metadaten|metadata/i),
+    ).not.toBeInTheDocument()
+  })
+
+  it('changes and removes a selected recipe image', async () => {
+    const createObjectURL = vi
+      .fn()
+      .mockReturnValueOnce('blob:first')
+      .mockReturnValueOnce('blob:second')
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, {
+        createObjectURL,
+        revokeObjectURL: vi.fn(),
+      }),
+    )
+    renderEditorPage()
+    const fileInput = screen.getByLabelText('Rezeptbild')
+    await userEvent.upload(
+      fileInput,
+      new File(['first'], 'first.png', { type: 'image/png' }),
+    )
+    expect(
+      await screen.findByAltText('Vorschau des Rezeptbildes'),
+    ).toHaveAttribute('src', 'blob:first')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Bild ändern' }))
+    await userEvent.upload(
+      fileInput,
+      new File(['second'], 'second.png', { type: 'image/png' }),
+    )
+    expect(
+      await screen.findByAltText('Vorschau des Rezeptbildes'),
+    ).toHaveAttribute('src', 'blob:second')
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Bild entfernen' }),
+    )
+    expect(
+      screen.queryByAltText('Vorschau des Rezeptbildes'),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByText('Bild hierher ziehen oder durchsuchen'),
+    ).toBeVisible()
+  })
+
+  it('shows a synchronization failure instead of an empty-list success', () => {
+    mocks.syncError = 'Synchronisierung fehlgeschlagen'
+    renderListPage()
+    expect(
+      screen.getByText('Synchronisierung fehlgeschlagen'),
+    ).toBeInTheDocument()
   })
 })

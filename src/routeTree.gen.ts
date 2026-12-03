@@ -13,9 +13,12 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AppIndexRouteImport } from './routes/_app.index'
+import { Route as AppNewRouteImport } from './routes/_app.new'
 import { Route as AppSettingsRouteImport } from './routes/_app.settings'
 import { Route as ApiAvatarRouteImport } from './routes/api.avatar'
+import { Route as ApiRecipeImageRouteImport } from './routes/api.recipe-image'
 import { Route as ApiRecipesRouteImport } from './routes/api.recipes'
+import { Route as AppIdEditRouteImport } from './routes/_app.$id.edit'
 import { Route as ApiAccountPasswordRouteImport } from './routes/api.account.password'
 import { Route as ApiAuthSplatRouteImport } from './routes/api.auth.$'
 import { Route as ApiElectricRecipesRouteImport } from './routes/api.electric.recipes'
@@ -39,6 +42,11 @@ const AppIndexRoute = AppIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppNewRoute = AppNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsRoute = AppSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -49,10 +57,20 @@ const ApiAvatarRoute = ApiAvatarRouteImport.update({
   path: '/api/avatar',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiRecipeImageRoute = ApiRecipeImageRouteImport.update({
+  id: '/api/recipe-image',
+  path: '/api/recipe-image',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiRecipesRoute = ApiRecipesRouteImport.update({
   id: '/api/recipes',
   path: '/api/recipes',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AppIdEditRoute = AppIdEditRouteImport.update({
+  id: '/$id/edit',
+  path: '/$id/edit',
+  getParentRoute: () => AppRoute,
 } as any)
 const ApiAccountPasswordRoute = ApiAccountPasswordRouteImport.update({
   id: '/api/account/password',
@@ -74,9 +92,12 @@ export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/new': typeof AppNewRoute
   '/settings': typeof AppSettingsRoute
   '/api/avatar': typeof ApiAvatarRoute
+  '/api/recipe-image': typeof ApiRecipeImageRoute
   '/api/recipes': typeof ApiRecipesRoute
+  '/$id/edit': typeof AppIdEditRoute
   '/api/account/password': typeof ApiAccountPasswordRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/electric/recipes': typeof ApiElectricRecipesRoute
@@ -84,10 +105,13 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/forgot-password': typeof ForgotPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/new': typeof AppNewRoute
   '/settings': typeof AppSettingsRoute
   '/api/avatar': typeof ApiAvatarRoute
+  '/api/recipe-image': typeof ApiRecipeImageRoute
   '/api/recipes': typeof ApiRecipesRoute
   '/': typeof AppIndexRoute
+  '/$id/edit': typeof AppIdEditRoute
   '/api/account/password': typeof ApiAccountPasswordRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/electric/recipes': typeof ApiElectricRecipesRoute
@@ -97,10 +121,13 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/forgot-password': typeof ForgotPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/_app/new': typeof AppNewRoute
   '/_app/settings': typeof AppSettingsRoute
   '/api/avatar': typeof ApiAvatarRoute
+  '/api/recipe-image': typeof ApiRecipeImageRoute
   '/api/recipes': typeof ApiRecipesRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/$id/edit': typeof AppIdEditRoute
   '/api/account/password': typeof ApiAccountPasswordRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/electric/recipes': typeof ApiElectricRecipesRoute
@@ -111,9 +138,12 @@ export interface FileRouteTypes {
     | '/'
     | '/forgot-password'
     | '/reset-password'
+    | '/new'
     | '/settings'
     | '/api/avatar'
+    | '/api/recipe-image'
     | '/api/recipes'
+    | '/$id/edit'
     | '/api/account/password'
     | '/api/auth/$'
     | '/api/electric/recipes'
@@ -121,10 +151,13 @@ export interface FileRouteTypes {
   to:
     | '/forgot-password'
     | '/reset-password'
+    | '/new'
     | '/settings'
     | '/api/avatar'
+    | '/api/recipe-image'
     | '/api/recipes'
     | '/'
+    | '/$id/edit'
     | '/api/account/password'
     | '/api/auth/$'
     | '/api/electric/recipes'
@@ -133,10 +166,13 @@ export interface FileRouteTypes {
     | '/_app'
     | '/forgot-password'
     | '/reset-password'
+    | '/_app/new'
     | '/_app/settings'
     | '/api/avatar'
+    | '/api/recipe-image'
     | '/api/recipes'
     | '/_app/'
+    | '/_app/$id/edit'
     | '/api/account/password'
     | '/api/auth/$'
     | '/api/electric/recipes'
@@ -147,6 +183,7 @@ export interface RootRouteChildren {
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ApiAvatarRoute: typeof ApiAvatarRoute
+  ApiRecipeImageRoute: typeof ApiRecipeImageRoute
   ApiRecipesRoute: typeof ApiRecipesRoute
   ApiAccountPasswordRoute: typeof ApiAccountPasswordRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
@@ -183,6 +220,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/new': {
+      id: '/_app/new'
+      path: '/new'
+      fullPath: '/new'
+      preLoaderRoute: typeof AppNewRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings': {
       id: '/_app/settings'
       path: '/settings'
@@ -197,12 +241,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAvatarRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/recipe-image': {
+      id: '/api/recipe-image'
+      path: '/api/recipe-image'
+      fullPath: '/api/recipe-image'
+      preLoaderRoute: typeof ApiRecipeImageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/recipes': {
       id: '/api/recipes'
       path: '/api/recipes'
       fullPath: '/api/recipes'
       preLoaderRoute: typeof ApiRecipesRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_app/$id/edit': {
+      id: '/_app/$id/edit'
+      path: '/$id/edit'
+      fullPath: '/$id/edit'
+      preLoaderRoute: typeof AppIdEditRouteImport
+      parentRoute: typeof AppRoute
     }
     '/api/account/password': {
       id: '/api/account/password'
@@ -229,13 +287,17 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppRouteChildren {
+  AppNewRoute: typeof AppNewRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppIdEditRoute: typeof AppIdEditRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppNewRoute: AppNewRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppIndexRoute: AppIndexRoute,
+  AppIdEditRoute: AppIdEditRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
@@ -245,6 +307,7 @@ const rootRouteChildren: RootRouteChildren = {
   ForgotPasswordRoute: ForgotPasswordRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ApiAvatarRoute: ApiAvatarRoute,
+  ApiRecipeImageRoute: ApiRecipeImageRoute,
   ApiRecipesRoute: ApiRecipesRoute,
   ApiAccountPasswordRoute: ApiAccountPasswordRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,

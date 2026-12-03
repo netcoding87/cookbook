@@ -3,9 +3,8 @@
 > A recipe management app built with TanStack Start, TanStack DB, ElectricSQL,
 > and PostgreSQL.
 
-Cookbook lets users view, create, and delete named recipes. Each recipe has a
-unique ID, so multiple recipes may share the same name. Editing and additional
-recipe fields may be added later.
+Cookbook lets users create, edit, and delete recipes. Each recipe has a unique
+ID, so multiple recipes may share the same name.
 
 > **Security:** Recipe API and synchronization requests require a verified
 > session and are scoped to the signed-in user. Keep ElectricSQL on a private
@@ -33,10 +32,14 @@ TanStack Start API             ElectricSQL
   the collection can wait for synchronization.
 - **Type safety:** Strict TypeScript and server-side validation provide
   consistent handling of recipe data.
+- **Typography:** Fontsource bundles Gloria Hallelujah locally for the
+  Cookbook wordmark.
 - **Schema and migrations:** Drizzle manages the database schema and
   migrations.
-- **Routing:** TanStack Start uses file-based routes. The recipe page currently
-  renders on the client.
+- **Routing:** TanStack Start uses file-based routes. Recipes are listed at
+  `/`, created at `/new`, and edited at `/:id/edit`.
+- **Ingredient sorting:** dnd-kit provides pointer, touch, and keyboard
+  drag-and-drop for recipe ingredients.
 
 ## Project structure
 
@@ -63,6 +66,33 @@ cookbook/
 
 The legacy app and its data are not migrated. The new app uses a separate
 dataset.
+
+### Creating and editing recipes
+
+Choose **Rezept anlegen** from the recipe list to open `/new`, or **Bearbeiten**
+next to an existing recipe to open `/:id/edit`. Only the recipe name is
+required. Add optional details, tags, ordered ingredients, and formatted
+preparation as needed; ingredient rows require a name. The ingredient table
+automatically provides a new row when you enter a value. Drag an ingredient's
+row to reorder it, or focus the row and use Space, the arrow keys, and Space
+again to move it with the keyboard. The remove action deletes a row. Preparation supports bold,
+italic, underline, and ordered or unordered lists. Tag suggestions come from
+your own saved recipes.
+
+An optional image can be a JPEG, PNG, GIF, or WebP of up to 10 MiB. Drag an
+image into the upload area or browse to select it. The preview then provides
+**Bild ändern** and **Bild entfernen** actions. Select **Rezept speichern** to
+save and return to the list.
+
+Unsaved changes require confirmation before leaving the form within the app.
+Reloading the page or closing the tab does not show a browser warning and can
+discard unsaved changes. If another session has saved a newer version, your
+draft remains in the form. You can choose **Gespeicherte Version neu laden**
+and confirm to discard the draft and load the latest saved version.
+
+When a browser tab becomes visible again, the app verifies the current session.
+The recipe screen is temporarily hidden during this check but remains mounted,
+so returning to the same session does not reset the current route or draft.
 
 ### Authentication image
 
@@ -224,6 +254,12 @@ avatar migration before deploying the new application; rolling the application
 back leaves the additive avatar table unused. Dropping that table would
 permanently delete the saved custom avatars.
 
+Recipe details and original recipe images are also stored in PostgreSQL and
+must be included in backups. Apply the additive recipe migrations before
+deploying code that uses the expanded schema. Rolling back application code
+can leave the added columns and image table in place; dropping them would lose
+the corresponding data.
+
 ### API endpoints
 
 | Methods                | Path                    | Purpose                                                                  |
@@ -232,13 +268,24 @@ permanently delete the saved custom avatars.
 | `GET`                  | `/api/electric/recipes` | Read the authenticated user's ElectricSQL recipe shape                   |
 | `GET`, `PUT`, `DELETE` | `/api/avatar`           | Read, replace, or remove the authenticated user's custom avatar          |
 | `GET`                  | `/api/account/password` | Check whether the authenticated user has a password                      |
+| `GET`                  | `/api/recipes`          | Read a current owned recipe by ID without caching                        |
 | `POST`                 | `/api/recipes`          | Create a recipe for the authenticated user                               |
+| `PUT`                  | `/api/recipes`          | Update an owned recipe using its expected revision                       |
 | `DELETE`               | `/api/recipes`          | Delete an owned recipe by ID                                             |
+| `GET`                  | `/api/recipe-image`     | Read an owned recipe image by recipe ID                                  |
 
 Recipe and synchronization endpoints require a verified session. The server
 sets recipe ownership from that session; client-supplied owner IDs and Electric
 shape filters are not trusted. Deleting another user's recipe returns `404`.
 Expose the app proxy to browsers, but do not expose ElectricSQL directly.
+
+Recipe creation and updates return a PostgreSQL transaction ID for Electric
+synchronization. Updates compare the submitted revision atomically and return
+`409` for a stale owned recipe; unauthorized or missing recipes return `404`.
+Recipe and image changes are committed together. Images are stored separately
+from the synchronized recipe shape, served with `Cache-Control: no-store`, and
+deleted with the recipe or its owner. JPEG, PNG, GIF, and WebP files up to
+10 MiB are stored unchanged.
 
 Avatar requests also require a verified session; ownership is derived from the
 session and responses are not cacheable. The server validates and re-encodes

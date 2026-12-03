@@ -35,11 +35,15 @@ dependencies, commands, or conventions change.
   server and report persistence and synchronization errors to the user.
 - Scope recipe synchronization to the verified session and prevent authenticated
   shape responses from being stored in browser or intermediary caches.
+- Save recipe and image changes atomically and reject stale edits using the
+  recipe revision. Keep original recipe images out of synchronized shapes.
 - Use strict TypeScript and `@/*` aliases for application imports. Follow the
   existing Prettier configuration: single quotes, no semicolons and trailing
   commas.
 - Sort JSX props alphabetically, with spread props last. Do not reorder or
   reformat upstream Chakra snippets in `src/components/ui/`.
+- Use dnd-kit sortable rows as handles for pointer, touch, and keyboard
+  ingredient reordering.
 - Co-locate focused Vitest tests with the code they exercise. Before completing
   a change, run `npm run test`, `npm run typecheck`, `npm run lint`,
   `npm run format`, and `npm run build` as applicable.

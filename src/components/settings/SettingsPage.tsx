@@ -88,9 +88,8 @@ export function SettingsPage() {
   }
 
   return (
-    <Container maxW="3xl" py={8}>
+    <Container maxW="full" px={0}>
       <Stack gap={8}>
-        <Heading as="h1">Einstellungen</Heading>
         <Stack as="section" gap={4}>
           <Heading as="h2" size="lg">
             Profil

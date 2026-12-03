@@ -1,15 +1,8 @@
-import { useState, useSyncExternalStore } from 'react'
-import {
-  Box,
-  Button,
-  Container,
-  Field,
-  Heading,
-  Input,
-  Stack,
-  Text,
-} from '@chakra-ui/react'
+import { useContext, useState, useSyncExternalStore } from 'react'
+import { Box, Button, Container, Heading, Stack, Text } from '@chakra-ui/react'
 import { useLiveQuery } from '@tanstack/react-db'
+import { Link as RouterLink } from '@tanstack/react-router'
+import { RecipeFeedbackContext } from './RecipeFeedbackContext'
 import type { RecipeScope } from '@/db/collections'
 
 export function RecipesPage({ scope }: { scope: RecipeScope }) {
@@ -20,30 +13,9 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
     scope.getSyncError,
     () => null,
   )
-  const [name, setName] = useState('')
+  const feedback = useContext(RecipeFeedbackContext)
+  if (!feedback) throw new Error('Recipe feedback context is unavailable')
   const [error, setError] = useState('')
-  const [pending, setPending] = useState(false)
-
-  async function addRecipe(event: React.FormEvent) {
-    event.preventDefault()
-    const trimmed = name.trim()
-    if (!trimmed) {
-      setError('Bitte einen Rezeptnamen eingeben.')
-      return
-    }
-    setError('')
-    setPending(true)
-    try {
-      await recipesCollection.insert({ id: crypto.randomUUID(), name: trimmed })
-        .isPersisted.promise
-      setName('')
-    } catch (cause) {
-      console.error('Rezept konnte nicht angelegt werden:', cause)
-      setError('Das Rezept konnte nicht angelegt werden.')
-    } finally {
-      setPending(false)
-    }
-  }
 
   async function deleteRecipe(id: string) {
     setError('')
@@ -56,37 +28,25 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
   }
 
   return (
-    <Container maxW="3xl" py={{ base: 6, md: 12 }}>
+    <Container maxW="full" px={0}>
       <Stack gap={8}>
-        <Box>
-          <Heading as="h1" size="2xl">
-            Cookbook
-          </Heading>
-          <Text color="fg.muted" mt={2}>
-            Deine Rezepte an einem Ort.
-          </Text>
-        </Box>
-        <Box as="form" onSubmit={addRecipe}>
-          <Stack
-            alignItems="end"
-            direction={{ base: 'column', md: 'row' }}
-            gap={3}
+        <Text color="fg.muted">Deine Rezepte an einem Ort.</Text>
+        <Button
+          alignSelf="start"
+          asChild
+          disabled={isLoading || isError || Boolean(syncError)}
+        >
+          <RouterLink
+            onClick={() => {
+              feedback.setMessage('')
+              setError('')
+            }}
+            to="/new"
           >
-            <Field.Root invalid={Boolean(error)} required>
-              <Field.Label>Rezeptname</Field.Label>
-              <Input
-                onChange={(event) => setName(event.target.value)}
-                value={name}
-              />
-            </Field.Root>
-            <Button
-              disabled={pending || isError || Boolean(syncError)}
-              type="submit"
-            >
-              Rezept anlegen
-            </Button>
-          </Stack>
-        </Box>
+            Rezept anlegen
+          </RouterLink>
+        </Button>
+        {feedback.message && <Text role="status">{feedback.message}</Text>}
         {error && (
           <Text color="fg.error" role="alert">
             {error}
@@ -122,14 +82,28 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
                     justifyContent="space-between"
                   >
                     <Text overflowWrap="anywhere">{recipe.name}</Text>
-                    <Button
-                      aria-label={`${recipe.name} löschen`}
-                      onClick={() => void deleteRecipe(recipe.id)}
-                      size="sm"
-                      variant="outline"
-                    >
-                      Löschen
-                    </Button>
+                    <Stack direction="row">
+                      <Button asChild size="sm" variant="outline">
+                        <RouterLink
+                          onClick={() => {
+                            feedback.setMessage('')
+                            setError('')
+                          }}
+                          params={{ id: recipe.id }}
+                          to="/$id/edit"
+                        >
+                          Bearbeiten
+                        </RouterLink>
+                      </Button>
+                      <Button
+                        aria-label={`${recipe.name} löschen`}
+                        onClick={() => void deleteRecipe(recipe.id)}
+                        size="sm"
+                        variant="outline"
+                      >
+                        Löschen
+                      </Button>
+                    </Stack>
                   </Stack>
                 </Box>
               ))}

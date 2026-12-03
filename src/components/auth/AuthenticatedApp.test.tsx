@@ -25,6 +25,8 @@ import type { AnchorHTMLAttributes } from 'react'
 import { Provider } from '@/components/ui/provider'
 import { SettingsPage } from '@/components/settings/SettingsPage'
 
+const routerMocks = vi.hoisted(() => ({ pathname: '/' }))
+
 vi.mock('@tanstack/react-router', () => ({
   Link: ({
     to,
@@ -32,6 +34,7 @@ vi.mock('@tanstack/react-router', () => ({
   }: AnchorHTMLAttributes<HTMLAnchorElement> & { to: string }) => (
     <a href={to} {...props} />
   ),
+  useLocation: () => ({ pathname: routerMocks.pathname }),
 }))
 
 const authMocks = vi.hoisted(() => ({
@@ -71,9 +74,21 @@ vi.mock('@/lib/auth-client', () => ({
   },
 }))
 
-vi.mock('@/components/recipes/RecipesPage', () => ({
-  RecipesPage: () => <div>Private recipes</div>,
-}))
+vi.mock('@/components/recipes/RecipesPage', async () => {
+  const { useContext } = await import('react')
+  const { UnsavedChangesContext } = await import('./UnsavedChangesContext')
+  return {
+    RecipesPage: () => {
+      const setUnsaved = useContext(UnsavedChangesContext)
+      return (
+        <>
+          <div>Private recipes</div>
+          <button onClick={() => setUnsaved(true)}>Mark draft changed</button>
+        </>
+      )
+    },
+  }
+})
 
 vi.mock('@/components/settings/useAvatar', () => ({
   useAvatar: () => ({
@@ -153,7 +168,17 @@ afterAll(() => {
   vi.unstubAllGlobals()
 })
 
-function TestApp({ page = 'recipes' }: { page?: 'recipes' | 'settings' }) {
+type TestPage = 'edit' | 'new' | 'recipes' | 'settings'
+
+function TestApp({ page = 'recipes' }: { page?: TestPage }) {
+  routerMocks.pathname =
+    page === 'settings'
+      ? '/settings'
+      : page === 'new'
+        ? '/new'
+        : page === 'edit'
+          ? '/recipe-id/edit'
+          : '/'
   return (
     <AuthenticatedApp>
       {page === 'settings' ? <SettingsPage /> : <SignedInRecipes />}
@@ -161,7 +186,7 @@ function TestApp({ page = 'recipes' }: { page?: 'recipes' | 'settings' }) {
   )
 }
 
-function renderApp(page: 'recipes' | 'settings' = 'recipes') {
+function renderApp(page: TestPage = 'recipes') {
   return render(
     <Provider>
       <TestApp page={page} />
@@ -774,6 +799,14 @@ describe('AuthenticatedApp', () => {
 
     expect(await screen.findByText('Private recipes')).toBeVisible()
     expect(screen.queryByText('alex@example.com')).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Rezepte' }),
+    ).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Cookbook' })).toHaveAttribute(
+      'href',
+      '/',
+    )
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Benutzermenü' }))
     expect(
       await screen.findByRole('menuitem', { name: 'Einstellungen' }),
@@ -781,6 +814,61 @@ describe('AuthenticatedApp', () => {
     await userEvent.click(screen.getByRole('menuitem', { name: 'Abmelden' }))
 
     expect(authMocks.signOut).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ['new', 'Rezept anlegen'],
+    ['edit', 'Rezept bearbeiten'],
+    ['settings', 'Einstellungen'],
+  ] as const)(
+    'shows the %s route title in the signed-in shell',
+    async (page, title) => {
+      authMocks.useSession.mockReturnValue({
+        data: {
+          session: { id: 'test-session' },
+          user: { email: 'alex@example.com', emailVerified: true },
+        },
+        isPending: false,
+        error: null,
+      })
+      renderApp(page)
+
+      expect(
+        await screen.findByRole('heading', { level: 1, name: title }),
+      ).toBeVisible()
+    },
+  )
+
+  it('confirms before signing out with an unsaved recipe draft', async () => {
+    authMocks.useSession.mockReturnValue({
+      data: {
+        session: { id: 'test-session' },
+        user: { email: 'alex@example.com', emailVerified: true },
+      },
+      isPending: false,
+      error: null,
+    })
+    authMocks.signOut.mockResolvedValue({ data: {}, error: null })
+    const confirm = vi
+      .spyOn(window, 'confirm')
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true)
+    renderApp()
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Mark draft changed' }),
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Benutzermenü' }))
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Abmelden' }),
+    )
+    expect(authMocks.signOut).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Benutzermenü' }))
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Abmelden' }),
+    )
+    expect(authMocks.signOut).toHaveBeenCalledOnce()
+    expect(confirm).toHaveBeenCalledTimes(2)
+    confirm.mockRestore()
   })
 
   it('opens and dismisses the avatar menu with the keyboard', async () => {
@@ -844,6 +932,9 @@ describe('AuthenticatedApp', () => {
     authMocks.useSession.mockReturnValue(sessionState)
     const app = renderApp('settings')
     await screen.findByText('Password settings')
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Einstellungen' }),
+    ).toBeVisible()
     const { onPasswordChange } =
       authMocks.passwordSettingsProps.mock.lastCall![0]
 
@@ -856,7 +947,7 @@ describe('AuthenticatedApp', () => {
         <TestApp page="settings" />
       </Provider>,
     )
-    expect(screen.queryByText('Password settings')).not.toBeInTheDocument()
+    expect(screen.getByText('Password settings')).not.toBeVisible()
     act(() => onPasswordChange(true))
 
     authMocks.useSession.mockReturnValue(sessionState)
@@ -880,7 +971,7 @@ describe('AuthenticatedApp', () => {
     expect(screen.queryByText('Password changed')).not.toBeInTheDocument()
   })
 
-  it('disposes recipe state while revalidating and creates it for the new session', async () => {
+  it('preserves recipe state while revalidating and replaces it for a new session', async () => {
     const user = { email: 'alex@example.com', emailVerified: true }
     authMocks.useSession.mockReturnValue({
       data: { session: { id: 'session-a' }, user },
@@ -904,11 +995,11 @@ describe('AuthenticatedApp', () => {
         <TestApp />
       </Provider>,
     )
-    expect(screen.queryByText('Private recipes')).not.toBeInTheDocument()
+    expect(screen.getByText('Private recipes')).not.toBeVisible()
     expect(screen.getByRole('banner')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Benutzermenü' })).toBeDisabled()
     expect(screen.getByRole('status')).toHaveTextContent('Wird geladen')
-    expect(firstScope.dispose).toHaveBeenCalledOnce()
+    expect(firstScope.dispose).not.toHaveBeenCalled()
 
     authMocks.useSession.mockReturnValue({
       data: { session: { id: 'session-b' }, user },
@@ -923,6 +1014,7 @@ describe('AuthenticatedApp', () => {
     )
     await screen.findByText('Private recipes')
     expect(authMocks.createRecipeScope).toHaveBeenLastCalledWith('session-b')
+    expect(firstScope.dispose).toHaveBeenCalledOnce()
     expect(authMocks.broadcast).toHaveBeenCalledTimes(2)
     expect(authMocks.broadcast).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -972,15 +1064,15 @@ describe('AuthenticatedApp', () => {
 
     online = false
     act(() => window.dispatchEvent(new Event('offline')))
-    expect(screen.queryByText('Private recipes')).not.toBeInTheDocument()
+    expect(screen.getByText('Private recipes')).not.toBeVisible()
     expect(screen.getByRole('alert')).toHaveTextContent('Internetverbindung')
 
     online = true
     act(() => window.dispatchEvent(new Event('online')))
     expect(refetch).toHaveBeenCalledOnce()
-    expect(screen.queryByText('Private recipes')).not.toBeInTheDocument()
+    expect(screen.getByText('Private recipes')).not.toBeVisible()
     await act(() => finishRefetch())
-    await screen.findByText('Private recipes')
+    expect(screen.getByText('Private recipes')).toBeVisible()
   })
 
   it('hides recipes while a tab is hidden and until focus revalidation finishes', async () => {
@@ -1006,19 +1098,22 @@ describe('AuthenticatedApp', () => {
       refetch,
     })
     renderApp()
-    await screen.findByText('Private recipes')
+    const recipes = await screen.findByText('Private recipes')
+    const initialScope = authMocks.createRecipeScope.mock.results[0].value
 
     visibility = 'hidden'
     act(() => document.dispatchEvent(new Event('visibilitychange')))
-    expect(screen.queryByText('Private recipes')).not.toBeInTheDocument()
+    expect(recipes).not.toBeVisible()
     expect(refetch).not.toHaveBeenCalled()
 
     visibility = 'visible'
     act(() => document.dispatchEvent(new Event('visibilitychange')))
     expect(refetch).toHaveBeenCalledOnce()
-    expect(screen.queryByText('Private recipes')).not.toBeInTheDocument()
+    expect(recipes).not.toBeVisible()
     await act(() => finishRefetch())
-    await screen.findByText('Private recipes')
+    expect(recipes).toBeVisible()
+    expect(authMocks.createRecipeScope).toHaveBeenCalledOnce()
+    expect(initialScope.dispose).not.toHaveBeenCalled()
   })
   it('requires explicit confirmation before requesting account deletion', async () => {
     const fetchMock = vi

@@ -8,6 +8,77 @@ afterEach(() => {
 })
 
 describe('session recipe scopes', () => {
+  it('maps structured recipe fields from an authenticated shape', async () => {
+    const id = '98bfbf4a-5d4a-4771-8dce-e68f949c688f'
+    const ingredients = [
+      { name: 'Mehl', amount: '½', unit: '7' },
+      { name: 'Salz', amount: null, unit: null },
+    ]
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify([
+            {
+              key: `"recipes"/"${id}"`,
+              value: {
+                id,
+                name: 'Suppe',
+                tags: JSON.stringify([]),
+                ingredients: JSON.stringify(ingredients),
+                preparation_time: 'über Nacht',
+                revision: '1',
+                has_image: 'false',
+              },
+              headers: { operation: 'insert' },
+            },
+            { headers: { control: 'up-to-date' } },
+          ]),
+          {
+            headers: {
+              'content-type': 'application/json',
+              'electric-handle': 'test-handle',
+              'electric-offset': '0_0',
+              'electric-schema': JSON.stringify({
+                id: { type: 'uuid' },
+                name: { type: 'text' },
+                tags: { type: 'jsonb' },
+                ingredients: { type: 'jsonb' },
+                preparation_time: { type: 'text' },
+                revision: { type: 'int4' },
+                has_image: { type: 'bool' },
+              }),
+              'electric-up-to-date': 'true',
+            },
+          },
+        ),
+      )
+      .mockImplementation(
+        () =>
+          new Promise<Response>(() => {
+            // The live request remains open until the test disposes the scope.
+          }),
+      )
+    vi.stubGlobal('fetch', fetchMock)
+    const scope = createRecipeScope('test-session')
+    await scope.collection.preload()
+
+    expect(
+      new Headers(fetchMock.mock.calls[0][1]?.headers).get(
+        'x-cookbook-session',
+      ),
+    ).toBe('test-session')
+    expect(scope.collection.get(id)).toMatchObject({
+      name: 'Suppe',
+      tags: [],
+      ingredients,
+      preparationTime: 'über Nacht',
+      revision: 1,
+      hasImage: false,
+    })
+    await scope.dispose()
+  })
+
   it('uses separate uncached shapes and aborts a disposed stream', async () => {
     const calls: Array<{ url: string; init?: RequestInit }> = []
     vi.stubGlobal(
