@@ -10,9 +10,9 @@ ensure the required access protection for the unauthenticated version.
 ### Requirement: Local operation
 
 The system SHALL provide PostgreSQL locally through a Compose override and
-preserve recipe data across container restarts. The default local Compose
-configuration SHALL start only PostgreSQL and ElectricSQL; the app SHALL run
-locally on the host through the Vite development server.
+preserve recipe data across container restarts. Compose SHALL NOT define an
+application service; the app SHALL run locally on the host through the Vite
+development server.
 
 #### Scenario: Start the local database
 
@@ -21,7 +21,7 @@ locally on the host through the Vite development server.
 
 #### Scenario: Start local development
 
-- **WHEN** the local Compose configuration is started without an additional profile
+- **WHEN** the local Compose configuration is started
 - **THEN** PostgreSQL and ElectricSQL are running, but no app container is running
 - **AND** the app is started with the local Vite development server
 
@@ -32,7 +32,7 @@ instance and use a configured external server.
 
 #### Scenario: Configure deployment
 
-- **WHEN** only the production Compose file is used
+- **WHEN** the production Compose services and the separate application are configured
 - **THEN** the application and ElectricSQL connect to the external PostgreSQL server
 
 ### Requirement: Provide protected application access
@@ -53,5 +53,39 @@ authenticated application and protect ElectricSQL from direct public access.
 
 #### Scenario: Deploy without social provider credentials
 
-- **WHEN** the production Compose configuration is deployed without Google, Microsoft, or Apple credentials
+- **WHEN** the production application is deployed without Google, Microsoft, or Apple credentials
 - **THEN** the application does not require those credentials to start or provide email/password authentication
+
+### Requirement: Publish the application image
+
+The system SHALL build and publish a Linux amd64 application image to Docker
+Hub when changes are pushed to `master`. Registry credentials MUST be provided
+as GitHub Actions secrets.
+
+#### Scenario: Publish a successful build
+
+- **WHEN** a push to `master` is processed and the build succeeds
+- **THEN** the application image is published with the `latest` tag
+
+#### Scenario: Build or registry authentication fails
+
+- **WHEN** the build or registry authentication fails
+- **THEN** the workflow reports failure and does not publish a new image
+
+### Requirement: Deploy the published image
+
+Dokploy SHALL run the published application image separately from Compose.
+The Docker Hub webhook and Dokploy deployment configuration SHALL be managed
+outside the repository.
+
+#### Scenario: Redeploy after publication
+
+- **WHEN** the operator has configured a Docker Hub webhook and Dokploy to pull and redeploy the published image
+- **AND** Docker Hub delivers the webhook after a successful publication
+- **THEN** Dokploy can pull and run the new application image
+
+#### Scenario: Connect the separately deployed application
+
+- **WHEN** the application is deployed separately from ElectricSQL
+- **THEN** the application can reach ElectricSQL over a private network
+- **AND** ElectricSQL is not exposed publicly
