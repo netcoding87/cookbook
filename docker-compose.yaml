@@ -3,5 +3,5 @@ services:
     image: docker.io/electricsql/electric:latest
     restart: unless-stopped
     environment:
-      DATABASE_URL: ${COMPOSE_DATABASE_URL:?Set COMPOSE_DATABASE_URL}
+      DATABASE_URL: postgresql://${APP_DB_URL_USER:-${APP_DB_USER:?Set APP_DB_USER}}:${APP_DB_URL_PASSWORD:-${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}}@${APP_DB_URL_HOST:?Set APP_DB_URL_HOST}:${APP_DB_URL_PORT:?Set APP_DB_URL_PORT}/${APP_DB_NAME:?Set APP_DB_NAME}?sslmode=disable
       ELECTRIC_INSECURE: 'true'

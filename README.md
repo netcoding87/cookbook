@@ -209,25 +209,42 @@ local testing only.
 
 ### Environment variables
 
-| Variable               | Purpose                                                          |
-| ---------------------- | ---------------------------------------------------------------- |
-| `APP_DB_NAME`          | Database name used when initializing local PostgreSQL            |
-| `APP_DB_USER`          | Database user used when initializing local PostgreSQL            |
-| `APP_DB_PASSWORD`      | Database password used when initializing local PostgreSQL        |
-| `DATABASE_URL`         | PostgreSQL connection for migrations and the app                 |
-| `COMPOSE_DATABASE_URL` | PostgreSQL connection for ElectricSQL in Compose                 |
-| `ELECTRIC_URL`         | Private ElectricSQL URL used by the app                          |
-| `BETTER_AUTH_URL`      | Canonical public URL of the app, including its scheme            |
-| `BETTER_AUTH_SECRET`   | Random secret used by Better Auth; use a unique value per deploy |
-| `SMTP_HOST`            | SMTP server hostname                                             |
-| `SMTP_PORT`            | SMTP server port, commonly `587` or `465`                        |
-| `SMTP_SECURE`          | Whether SMTP uses implicit TLS (`true` for port `465`)           |
-| `SMTP_USER`            | SMTP authentication username                                     |
-| `SMTP_PASSWORD`        | SMTP authentication password                                     |
-| `SMTP_FROM`            | Sender address for authentication and account emails             |
+#### Backend
 
-In deployments, configure `DATABASE_URL` and `ELECTRIC_URL` separately for the
-app and `COMPOSE_DATABASE_URL` for ElectricSQL. Keep all credentials and
+| Variable              | Purpose                                                            |
+| --------------------- | ------------------------------------------------------------------ |
+| `APP_DB_NAME`         | Database name used when initializing local PostgreSQL              |
+| `APP_DB_USER`         | Database user used when initializing local PostgreSQL              |
+| `APP_DB_PASSWORD`     | Database password used when initializing local PostgreSQL          |
+| `APP_DB_URL_USER`     | Optional URL-encoded database user for ElectricSQL                 |
+| `APP_DB_URL_PASSWORD` | Optional URL-encoded database password for ElectricSQL             |
+| `APP_DB_URL_HOST`     | PostgreSQL hostname reachable by ElectricSQL in Compose            |
+| `APP_DB_URL_PORT`     | PostgreSQL port reachable by ElectricSQL in Compose                |
+
+Compose builds ElectricSQL's `DATABASE_URL` from these settings. Locally,
+ElectricSQL connects to `postgres:5432`; set the host, port, and TLS mode to
+values reachable from the Compose service when deploying. Set the optional
+URL-encoded credential variables only when the corresponding database
+credentials contain URL-reserved characters.
+
+#### Frontend
+
+| Variable             | Purpose                                                          |
+| -------------------- | ---------------------------------------------------------------- |
+| `DATABASE_URL`       | PostgreSQL connection for migrations and the app                 |
+| `ELECTRIC_URL`       | Private ElectricSQL URL used by the app                          |
+| `BETTER_AUTH_URL`    | Canonical public URL of the app, including its scheme            |
+| `BETTER_AUTH_SECRET` | Random secret used by Better Auth; use a unique value per deploy |
+| `SMTP_HOST`          | SMTP server hostname                                             |
+| `SMTP_PORT`          | SMTP server port, commonly `587` or `465`                        |
+| `SMTP_SECURE`        | Whether SMTP uses implicit TLS (`true` for port `465`)           |
+| `SMTP_USER`          | SMTP authentication username                                     |
+| `SMTP_PASSWORD`      | SMTP authentication password                                     |
+| `SMTP_FROM`          | Sender address for authentication and account emails             |
+
+Configure `DATABASE_URL` and `ELECTRIC_URL` for the app separately from the
+backend's `APP_DB_URL_HOST` and `APP_DB_URL_PORT`. URL-encode special characters
+in database credentials used in connection URLs. Keep all credentials and
 secrets in the deployment environment, never in the repository. Generate a
 production `BETTER_AUTH_SECRET` with a cryptographically secure random source,
 for example `openssl rand -base64 32`.
@@ -380,7 +397,9 @@ The workflow publishes the image only; it does not call Dokploy.
    the current image digest for rollback.
 3. Configure ElectricSQL as a Compose project in Dokploy using only
    `docker-compose.yaml`; do not include the local override. Set
-   `COMPOSE_DATABASE_URL` to the external PostgreSQL connection string.
+   `APP_DB_NAME`, `APP_DB_USER`, and `APP_DB_PASSWORD`, plus
+   `APP_DB_URL_HOST`, and `APP_DB_URL_PORT` for the
+   external PostgreSQL instance.
 4. Create a separate Dokploy application using the Docker image
    `netcoding87/cookbook:latest`. Configure registry pull credentials in
    Dokploy if the image is private. Set the application's `DATABASE_URL` to
