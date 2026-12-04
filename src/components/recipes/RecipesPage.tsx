@@ -1,9 +1,112 @@
-import { useContext, useState, useSyncExternalStore } from 'react'
-import { Box, Button, Container, Heading, Stack, Text } from '@chakra-ui/react'
+import {
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
+import {
+  Box,
+  Button,
+  Container,
+  Dialog,
+  Heading,
+  Portal,
+  Stack,
+  Text,
+} from '@chakra-ui/react'
 import { useLiveQuery } from '@tanstack/react-db'
 import { Link as RouterLink } from '@tanstack/react-router'
 import { RecipeFeedbackContext } from './RecipeFeedbackContext'
 import type { RecipeScope } from '@/db/collections'
+
+function DeleteRecipeAction({
+  onDelete,
+  recipeName,
+}: {
+  onDelete: () => Promise<void>
+  recipeName: string
+}) {
+  const [open, setOpen] = useState(false)
+  const [pending, setPending] = useState(false)
+  const cancelRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const frame = requestAnimationFrame(() => cancelRef.current?.focus())
+    return () => cancelAnimationFrame(frame)
+  }, [open])
+
+  async function confirmDelete() {
+    setPending(true)
+    try {
+      await onDelete()
+    } finally {
+      setPending(false)
+      setOpen(false)
+    }
+  }
+
+  return (
+    <Dialog.Root
+      closeOnEscape={!pending}
+      closeOnInteractOutside={!pending}
+      initialFocusEl={() => cancelRef.current}
+      onOpenChange={({ open: nextOpen }) => {
+        if (!pending) setOpen(nextOpen)
+      }}
+      open={open}
+      role="alertdialog"
+    >
+      <Dialog.Trigger asChild>
+        <Button
+          aria-label={`${recipeName} löschen`}
+          size="sm"
+          variant="outline"
+        >
+          Löschen
+        </Button>
+      </Dialog.Trigger>
+      <Portal>
+        <Dialog.Backdrop />
+        <Dialog.Positioner>
+          <Dialog.Content mx={4}>
+            <Dialog.Header>
+              <Dialog.Title>Rezept löschen?</Dialog.Title>
+            </Dialog.Header>
+            <Dialog.Body>
+              <Dialog.Description>
+                Möchtest du „{recipeName}“ wirklich löschen? Diese Aktion kann
+                nicht rückgängig gemacht werden.
+              </Dialog.Description>
+            </Dialog.Body>
+            <Dialog.Footer gap={2}>
+              <Dialog.ActionTrigger asChild>
+                <Button
+                  data-autofocus
+                  disabled={pending}
+                  ref={cancelRef}
+                  variant="outline"
+                >
+                  Abbrechen
+                </Button>
+              </Dialog.ActionTrigger>
+              <Button
+                colorPalette="red"
+                disabled={pending}
+                onClick={() => void confirmDelete()}
+              >
+                {pending
+                  ? 'Rezept wird gelöscht …'
+                  : 'Rezept endgültig löschen'}
+              </Button>
+            </Dialog.Footer>
+          </Dialog.Content>
+        </Dialog.Positioner>
+      </Portal>
+    </Dialog.Root>
+  )
+}
 
 export function RecipesPage({ scope }: { scope: RecipeScope }) {
   const recipesCollection = scope.collection
@@ -95,14 +198,10 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
                           Bearbeiten
                         </RouterLink>
                       </Button>
-                      <Button
-                        aria-label={`${recipe.name} löschen`}
-                        onClick={() => void deleteRecipe(recipe.id)}
-                        size="sm"
-                        variant="outline"
-                      >
-                        Löschen
-                      </Button>
+                      <DeleteRecipeAction
+                        onDelete={() => deleteRecipe(recipe.id)}
+                        recipeName={recipe.name}
+                      />
                     </Stack>
                   </Stack>
                 </Box>

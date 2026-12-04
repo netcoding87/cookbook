@@ -153,7 +153,7 @@ function renderEditorPage(recipeId?: string) {
   )
 }
 describe('RecipesPage', () => {
-  it('deletes only the selected recipe when names are identical', async () => {
+  it('confirms deletion of only the selected recipe when names are identical', async () => {
     mocks.delete.mockReturnValue({
       isPersisted: { promise: Promise.resolve() },
     })
@@ -167,7 +167,56 @@ describe('RecipesPage', () => {
     await userEvent.click(
       screen.getAllByRole('button', { name: 'Suppe löschen' })[1],
     )
-    expect(mocks.delete).toHaveBeenCalledWith(mocks.recipes[1].id)
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent('Suppe')
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole('button', { name: 'Abbrechen' }),
+      ).toHaveFocus(),
+    )
+    expect(mocks.delete).not.toHaveBeenCalled()
+    await userEvent.click(
+      within(dialog).getByRole('button', {
+        name: 'Rezept endgültig löschen',
+      }),
+    )
+    await waitFor(() =>
+      expect(mocks.delete).toHaveBeenCalledWith(mocks.recipes[1].id),
+    )
+  })
+
+  it('does not delete a recipe when its confirmation is cancelled', async () => {
+    renderListPage()
+    await userEvent.click(
+      screen.getAllByRole('button', { name: 'Suppe löschen' })[0],
+    )
+    const dialog = await screen.findByRole('alertdialog')
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Abbrechen' }),
+    )
+    await waitFor(() => expect(dialog).toHaveAttribute('data-state', 'closed'))
+    expect(mocks.delete).not.toHaveBeenCalled()
+  })
+
+  it('shows an error when a confirmed recipe deletion fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    mocks.delete.mockImplementation(() => ({
+      isPersisted: { promise: Promise.reject(new Error('Deletion failed')) },
+    }))
+    renderListPage()
+    await userEvent.click(
+      screen.getAllByRole('button', { name: 'Suppe löschen' })[0],
+    )
+    const dialog = await screen.findByRole('alertdialog')
+    await userEvent.click(
+      within(dialog).getByRole('button', {
+        name: 'Rezept endgültig löschen',
+      }),
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Das Rezept konnte nicht gelöscht werden.',
+    )
+    expect(mocks.delete).toHaveBeenCalledWith(mocks.recipes[0].id)
   })
 
   it('creates a minimal recipe and returns to the list only after persistence', async () => {
