@@ -67,13 +67,25 @@ signed-in user as owner. Duplicate names MUST be allowed.
 
 ### Requirement: Delete recipes
 
-The system SHALL delete a recipe by ID when it belongs to the signed-in user,
-without affecting other recipes with the same name.
+The system SHALL display a confirmation dialog that identifies a selected
+recipe by name before permanently deleting it by ID, and SHALL NOT delete it
+unless the signed-in user confirms.
 
 #### Scenario: Delete one recipe
 
-- **WHEN** a user deletes one of their recipes
+- **WHEN** a user confirms deletion of one of their recipes
 - **THEN** only the selected recipe is permanently removed from their list
+- **AND** other recipes with the same name remain unchanged
+
+#### Scenario: Cancel recipe deletion
+
+- **WHEN** a user cancels the confirmation dialog
+- **THEN** the recipe remains unchanged and no deletion occurs
+
+#### Scenario: Focus the safe action initially
+
+- **WHEN** the deletion confirmation dialog opens
+- **THEN** the cancel action is focused initially
 
 #### Scenario: Delete another user's recipe
 
