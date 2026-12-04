@@ -59,7 +59,7 @@ cookbook/
 ├── openspec/                 # Specifications and changes
 ├── legacy/                   # Previous Electron app for reference
 ├── Dockerfile                # App image and migration startup
-├── docker-compose.yaml       # Production configuration without PostgreSQL
+├── docker-compose.yaml       # Production ElectricSQL service
 ├── docker-compose.override.yaml # Local PostgreSQL and local ports
 └── AGENTS.md                 # AI agent guidance
 ```
@@ -204,11 +204,8 @@ SMTP_FROM=Cookbook <no-reply@example.test>
 Restart Vite after changing `.env`. Open the Mailpit inbox to use verification
 and password reset links. Mailpit captures messages rather than delivering
 them externally; its messages do not persist when the container is removed.
-For the optional app container, use `SMTP_HOST=mailpit` instead. Mailpit accepts
-any SMTP credentials without TLS, so these settings are for local testing only.
-
-If an app container from an older local configuration causes a port conflict,
-stop it with `docker compose stop app`.
+Mailpit accepts any SMTP credentials without TLS, so these settings are for
+local testing only.
 
 ### Environment variables
 
@@ -217,9 +214,9 @@ stop it with `docker compose stop app`.
 | `APP_DB_NAME`          | Database name used when initializing local PostgreSQL            |
 | `APP_DB_USER`          | Database user used when initializing local PostgreSQL            |
 | `APP_DB_PASSWORD`      | Database password used when initializing local PostgreSQL        |
-| `DATABASE_URL`         | PostgreSQL connection for host-side migrations and app           |
-| `COMPOSE_DATABASE_URL` | PostgreSQL connection for the app and ElectricSQL in Compose     |
-| `ELECTRIC_URL`         | ElectricSQL URL used by the app running on the host              |
+| `DATABASE_URL`         | PostgreSQL connection for migrations and the app                 |
+| `COMPOSE_DATABASE_URL` | PostgreSQL connection for ElectricSQL in Compose                 |
+| `ELECTRIC_URL`         | Private ElectricSQL URL used by the app                          |
 | `BETTER_AUTH_URL`      | Canonical public URL of the app, including its scheme            |
 | `BETTER_AUTH_SECRET`   | Random secret used by Better Auth; use a unique value per deploy |
 | `SMTP_HOST`            | SMTP server hostname                                             |
@@ -229,8 +226,8 @@ stop it with `docker compose stop app`.
 | `SMTP_PASSWORD`        | SMTP authentication password                                     |
 | `SMTP_FROM`            | Sender address for authentication and account emails             |
 
-In deployments, the app receives its internal `ELECTRIC_URL`; its
-`DATABASE_URL` is set from `COMPOSE_DATABASE_URL`. Keep all credentials and
+In deployments, configure `DATABASE_URL` and `ELECTRIC_URL` separately for the
+app and `COMPOSE_DATABASE_URL` for ElectricSQL. Keep all credentials and
 secrets in the deployment environment, never in the repository. Generate a
 production `BETTER_AUTH_SECRET` with a cryptographically secure random source,
 for example `openssl rand -base64 32`.
@@ -362,29 +359,62 @@ these checks, so run them manually before committing.
 - Keep Chakra UI snippets in `src/components/ui/` as generated upstream and do
   not reorder their props to match this convention.
 
+## Image publication
+
+GitHub Actions builds the Dockerfile for `linux/amd64` and publishes
+`netcoding87/cookbook:latest` to Docker Hub on pushes to `master`. Create the
+`netcoding87/cookbook` Docker Hub repository and configure these GitHub Actions
+repository secrets before the first publication:
+
+- `DOCKERHUB_USERNAME`: Docker Hub username with access to the repository.
+- `DOCKERHUB_TOKEN`: Docker Hub access token authorized to push the image.
+
+The workflow publishes the image only; it does not call Dokploy.
+
 ## Dokploy deployment
 
 1. Provision and back up a dedicated PostgreSQL instance. ElectricSQL requires
    logical replication (`wal_level=logical`) and a database user with the
    required replication and schema privileges.
-2. Configure the repository as a Compose project in Dokploy and select only
-   `docker-compose.yaml`. Do not include the local override file.
-3. Set `COMPOSE_DATABASE_URL` to the external PostgreSQL connection string.
-   URL-encode special characters in credentials and use appropriate TLS
-   settings.
-4. Set `BETTER_AUTH_URL` to the app's canonical public HTTPS URL and generate a
-   unique `BETTER_AUTH_SECRET`. Configure the secret and SMTP settings as
-   deployment secrets or protected environment variables.
-5. Ensure the app and ElectricSQL can reach PostgreSQL over the Docker network.
-   Keep ElectricSQL private and route public traffic only to the app on
-   container port `3000`; browsers must use the authenticated app proxy.
-6. Before applying the ownership migration, create and verify a restorable
+2. Publish the first image as described above before deploying the app. Record
+   the current image digest for rollback.
+3. Configure ElectricSQL as a Compose project in Dokploy using only
+   `docker-compose.yaml`; do not include the local override. Set
+   `COMPOSE_DATABASE_URL` to the external PostgreSQL connection string.
+4. Create a separate Dokploy application using the Docker image
+   `netcoding87/cookbook:latest`. Configure registry pull credentials in
+   Dokploy if the image is private. Set the application's `DATABASE_URL` to
+   the external PostgreSQL connection string, `ELECTRIC_URL` to the private
+   ElectricSQL address, and `PORT` to `3000`. URL-encode special characters in
+   database credentials and use appropriate TLS settings.
+5. Connect the app and ElectricSQL to a shared private network appropriate for
+   the Dokploy deployment, with DNS or an alias that resolves to ElectricSQL
+   from the app. The Compose default network is project-scoped and is not
+   automatically shared with the separate application. Configure
+   `ELECTRIC_URL` using the reachable network name and port `3000`; verify
+   connectivity from the app. Keep ElectricSQL off public routes and ports.
+6. Set the application's `BETTER_AUTH_URL` to its canonical public HTTPS URL
+   and generate a unique `BETTER_AUTH_SECRET`. Configure the secret and
+   `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, and
+   `SMTP_FROM` as protected application environment variables. Route public
+   traffic only to the app on container port `3000`; browsers must use the
+   authenticated app proxy.
+7. Before applying the ownership migration, create and verify a restorable
    database backup. The migration deletes recipes without an owner. The app
    applies migrations at startup, so do not roll it out until the backup and
    all runtime configuration are ready.
+8. Configure a webhook in the Docker Hub repository to trigger the Dokploy
+   deployment, and configure Dokploy to pull the updated image and recreate
+   the app. Verify that Dokploy accepts Docker Hub's webhook request and check
+   both Docker Hub delivery history and Dokploy deployment logs. A successful
+   image publication alone does not confirm deployment. If delivery or
+   redeployment fails, pull and redeploy manually.
 
-The Compose setup has been checked locally. A deployment to the existing
-Dokploy server has not been performed.
+For rollback, deploy a previously recorded image digest that remains available
+in the registry. Rolling back the image does not reverse database migrations;
+restore data from a verified backup only when the migration recovery requires it.
+
+An end-to-end Docker Hub webhook and Dokploy deployment has not been verified.
 
 ## Git and OpenSpec
 

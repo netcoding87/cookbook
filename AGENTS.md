@@ -24,8 +24,8 @@ dependencies, commands, or conventions change.
   the neighboring checkpad project where appropriate.
 - The production Compose configuration must use a standalone PostgreSQL
   instance; local PostgreSQL belongs in the Compose override.
-- Local development runs the app on the host with Vite. The default local
-  Compose stack starts PostgreSQL and ElectricSQL, not the app container.
+- Local development runs the app on the host with Vite. Compose runs supporting
+  services only; the app is deployed separately as a Docker image.
 - The initial application has no authentication and must not be exposed
   publicly without appropriate access controls.
 
@@ -51,4 +51,7 @@ dependencies, commands, or conventions change.
   hand. Generate and commit schema migrations.
 - Keep production `docker-compose.yaml` independent of the local PostgreSQL
   service; `docker-compose.override.yaml` is local only.
+- GitHub Actions publishes the app image to Docker Hub on pushes to `master`.
+  Dokploy runs that image separately from Compose. Docker Hub webhook and
+  Dokploy settings are managed externally.
 - Do not include credentials in commits, logs, or OpenSpec artifacts.

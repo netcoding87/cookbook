@@ -2,18 +2,16 @@
 
 ## Context
 
-The production Compose file builds the app from the repository. The local
-override disables the app by default via a profile, while PostgreSQL and
-ElectricSQL support host-side development. The app image runs database
-migrations before starting the server.
+Compose runs ElectricSQL in production and adds PostgreSQL and Mailpit locally.
+The application runs with Vite locally and as a separate Docker image in
+Dokploy. The app image runs database migrations before starting the server.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- Publish an image that production Compose can pull and run.
-- Preserve the local source-build path and existing production service
-  boundaries.
+- Publish an image that Dokploy can pull and run as a separate application.
+- Keep Compose limited to supporting services and local development on Vite.
 - Make the external webhook and image-pull prerequisites explicit.
 
 **Non-Goals:**
@@ -29,20 +27,22 @@ migrations before starting the server.
    Docker Hub using `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` secrets. Use
    maintained official actions and minimal workflow permissions. A separate
    registry or CI system would diverge from the requested publication flow.
-2. Production Compose references that same image instead of building it. The
-   local override adds the build context and a build pull policy for the
-   optional app profile, so local source changes are built rather than silently
-   replaced by a registry pull. Host-side Vite remains the default. Keeping a
-   production build context would allow a deployment to rebuild instead of
-   using the published artifact.
+2. Dokploy runs the published image as a separate application. Neither the
+   production Compose file nor the local override defines an app service.
+   Local development uses Vite on the host. This keeps the application lifecycle
+   independent from the supporting services.
 3. Configure Docker Hub to notify Dokploy externally after an image push.
    Document the need to verify webhook compatibility, delivery, registry
    access, and that Dokploy actually pulls the new image before recreating the
    app. A successful image push alone is not proof of deployment. GitHub
    Actions does not hold or call a Dokploy webhook URL.
-4. Keep ElectricSQL private, the standalone PostgreSQL connection, existing
-   authentication and SMTP settings, and app routing on port 3000 unchanged.
-   Provide registry pull credentials in Dokploy if the image is private.
+4. Configure the app's `DATABASE_URL`, `ELECTRIC_URL`, authentication and SMTP
+   environment separately from Compose's `COMPOSE_DATABASE_URL`. The app and
+   ElectricSQL need a shared private network with a resolvable ElectricSQL
+   address; a Compose project network is not automatically shared with the
+   separate app. Keep ElectricSQL private and route the public domain only to
+   the app on port 3000. Provide registry pull credentials if the image is
+   private.
 
 ## Risks / Trade-offs
 
@@ -53,13 +53,13 @@ migrations before starting the server.
   manually.
 - Container startup applies migrations: back up PostgreSQL before rollout;
   rolling back an image does not automatically reverse database migrations.
-- A local Compose invocation that excludes the override uses the production
-  image: document the distinct production and local commands.
+- Separate app and Compose networks can prevent synchronization: document the
+  shared private network prerequisite and verify connectivity during deployment.
 
 ## Migration Plan
 
 1. Create the Docker Hub repository, configure GitHub Actions secrets, and publish
-   the first image before deploying the Compose change.
+   the first image before deploying the separate application.
 2. Configure Dokploy registry access if needed, the image-pull/redeploy behavior,
    and the Docker Hub webhook. Verify delivery and a complete deployment in the
    target environment.

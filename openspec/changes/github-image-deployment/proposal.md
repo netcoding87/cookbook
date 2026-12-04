@@ -2,19 +2,18 @@
 
 ## Why
 
-Production deployments currently build the application from the repository.
 Publishing a consistent container image through GitHub Actions allows Dokploy
-to deploy the same image whenever a new version is published.
+to deploy the application separately from its supporting Compose services.
 
 ## What Changes
 
 - Build and publish the application image to Docker Hub on pushes to `master`.
-- Configure production Compose to use the published image while preserving the
-  optional locally built app container.
+- Remove the application service from Compose; run the app with Vite locally
+  and deploy the published image as a separate Dokploy application.
 - Document registry credentials, image access, and the externally configured
   Docker Hub webhook that triggers Dokploy to pull and redeploy the image.
-- Keep runtime configuration, PostgreSQL, ElectricSQL, and public routing
-  responsibilities unchanged.
+- Document separate runtime configuration and private connectivity between the
+  application, PostgreSQL, and ElectricSQL.
 
 ## Capabilities
 
@@ -24,8 +23,8 @@ None.
 
 ### Modified Capabilities
 
-- `application-deployment`: Publish a production image and consume it in the
-  Compose deployment while preserving local development behavior.
+- `application-deployment`: Publish a production image, deploy it separately
+  from Compose, and run the local application with Vite.
 
 ## Impact
 

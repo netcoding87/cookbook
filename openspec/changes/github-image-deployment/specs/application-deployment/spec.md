@@ -20,9 +20,9 @@ as GitHub Actions secrets.
 
 ### Requirement: Deploy the published image
 
-Production Compose SHALL use the published application image and support
-pulling the updated image for a Dokploy redeployment. The Docker Hub webhook
-and Dokploy deployment configuration SHALL be managed outside the repository.
+Dokploy SHALL run the published application image separately from Compose.
+The Docker Hub webhook and Dokploy deployment configuration SHALL be managed
+outside the repository.
 
 #### Scenario: Redeploy after publication
 
@@ -30,7 +30,59 @@ and Dokploy deployment configuration SHALL be managed outside the repository.
 - **AND** Docker Hub delivers the webhook after a successful publication
 - **THEN** Dokploy can pull and run the new application image
 
-#### Scenario: Run the optional local application container
+#### Scenario: Connect the separately deployed application
 
-- **WHEN** a developer starts the local app container using the local Compose override and container profile
-- **THEN** the app can be built from the local source instead of requiring a published image
+- **WHEN** the application is deployed separately from ElectricSQL
+- **THEN** the application can reach ElectricSQL over a private network
+- **AND** ElectricSQL is not exposed publicly
+
+## MODIFIED Requirements
+
+### Requirement: Local operation
+
+The system SHALL provide PostgreSQL locally through a Compose override and
+preserve recipe data across container restarts. Compose SHALL NOT define an
+application service; the app SHALL run locally on the host through the Vite
+development server.
+
+#### Scenario: Start the local database
+
+- **WHEN** the local Compose configuration is started
+- **THEN** PostgreSQL is available with logical replication enabled
+
+#### Scenario: Start local development
+
+- **WHEN** the local Compose configuration is started
+- **THEN** PostgreSQL and ElectricSQL are running, but no app container is running
+- **AND** the app is started with the local Vite development server
+
+### Requirement: External PostgreSQL server
+
+The production Compose configuration MUST run without a local PostgreSQL
+instance and use a configured external server.
+
+#### Scenario: Configure deployment
+
+- **WHEN** the production Compose services and the separate application are configured
+- **THEN** the application and ElectricSQL connect to the external PostgreSQL server
+
+### Requirement: Provide protected application access
+
+The production deployment SHALL expose recipe functionality only through the
+authenticated application and protect ElectricSQL from direct public access.
+
+#### Scenario: Unauthenticated access
+
+- **WHEN** an unauthenticated user calls a recipe API or recipe synchronization
+- **THEN** they receive no recipe data and cannot change recipes
+
+#### Scenario: Configure authentication
+
+- **WHEN** an operator configures the application for production
+- **THEN** they provide the required authentication secret and email delivery as secure runtime configuration
+- **AND** they do not store secrets in the repository
+
+#### Scenario: Deploy without social provider credentials
+
+- **WHEN** the production application is deployed without Google, Microsoft, or Apple credentials
+- **THEN** the application does not require those credentials to start or provide email/password authentication
