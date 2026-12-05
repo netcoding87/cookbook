@@ -1132,6 +1132,9 @@ describe('AuthenticatedApp', () => {
     })
     renderApp('settings')
 
+    expect(
+      screen.getByRole('textbox', { name: 'E-Mail-Adresse' }),
+    ).toBeDisabled()
     await userEvent.click(screen.getByRole('button', { name: 'Konto löschen' }))
     expect(fetchMock).not.toHaveBeenCalled()
     const dialog = screen.getByRole('alertdialog')
@@ -1141,9 +1144,6 @@ describe('AuthenticatedApp', () => {
     expect(
       within(dialog).queryByText('alex@example.com'),
     ).not.toBeInTheDocument()
-    expect(
-      screen.getByRole('textbox', { name: 'E-Mail-Adresse' }),
-    ).toBeDisabled()
     expect(
       screen.getByRole('button', { name: 'Konto endgültig löschen' }),
     ).toBeDisabled()

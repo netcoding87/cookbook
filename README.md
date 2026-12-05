@@ -211,15 +211,15 @@ local testing only.
 
 #### Backend
 
-| Variable              | Purpose                                                            |
-| --------------------- | ------------------------------------------------------------------ |
-| `APP_DB_NAME`         | Database name used when initializing local PostgreSQL              |
-| `APP_DB_USER`         | Database user used when initializing local PostgreSQL              |
-| `APP_DB_PASSWORD`     | Database password used when initializing local PostgreSQL          |
-| `APP_DB_URL_USER`     | Optional URL-encoded database user for ElectricSQL                 |
-| `APP_DB_URL_PASSWORD` | Optional URL-encoded database password for ElectricSQL             |
-| `APP_DB_URL_HOST`     | PostgreSQL hostname reachable by ElectricSQL in Compose            |
-| `APP_DB_URL_PORT`     | PostgreSQL port reachable by ElectricSQL in Compose                |
+| Variable              | Purpose                                                   |
+| --------------------- | --------------------------------------------------------- |
+| `APP_DB_NAME`         | Database name used when initializing local PostgreSQL     |
+| `APP_DB_USER`         | Database user used when initializing local PostgreSQL     |
+| `APP_DB_PASSWORD`     | Database password used when initializing local PostgreSQL |
+| `APP_DB_URL_USER`     | Optional URL-encoded database user for ElectricSQL        |
+| `APP_DB_URL_PASSWORD` | Optional URL-encoded database password for ElectricSQL    |
+| `APP_DB_URL_HOST`     | PostgreSQL hostname reachable by ElectricSQL in Compose   |
+| `APP_DB_URL_PORT`     | PostgreSQL port reachable by ElectricSQL in Compose       |
 
 Compose builds ElectricSQL's `DATABASE_URL` from these settings. Locally,
 ElectricSQL connects to `postgres:5432`; set the host, port, and TLS mode to

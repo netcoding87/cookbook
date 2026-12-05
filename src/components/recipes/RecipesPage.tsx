@@ -11,17 +11,25 @@ import {
   Checkbox,
   Container,
   Dialog,
-  Field,
   Heading,
+  IconButton,
   Image,
-  NativeSelect,
+  Menu,
   Portal,
+  RadioGroup,
   SimpleGrid,
   Stack,
   Text,
 } from '@chakra-ui/react'
 import { useLiveQuery } from '@tanstack/react-db'
 import { Link as RouterLink } from '@tanstack/react-router'
+import {
+  LuChevronDown,
+  LuFilter,
+  LuGrid2X2,
+  LuImage,
+  LuList,
+} from 'react-icons/lu'
 import { RecipeFeedbackContext } from './RecipeFeedbackContext'
 import type { RecipeScope } from '@/db/collections'
 import { recipeCategories } from '@/lib/recipe-options'
@@ -52,6 +60,38 @@ const difficultyLabels = {
   medium: 'Mittel',
   hard: 'Schwer',
 } as const
+
+const sortOptions = [
+  { value: 'title-asc', label: 'Titel (A-Z)' },
+  { value: 'title-desc', label: 'Titel (Z-A)' },
+  { value: 'rating-desc', label: 'Bewertung (höchste zuerst)' },
+  { value: 'rating-asc', label: 'Bewertung (niedrigste zuerst)' },
+] as const
+
+type SortOrder = (typeof sortOptions)[number]['value']
+
+function compareRecipes(
+  first: { id: string; name: string; rating?: number | null },
+  second: { id: string; name: string; rating?: number | null },
+  sortOrder: SortOrder,
+) {
+  if (sortOrder === 'rating-asc' || sortOrder === 'rating-desc') {
+    if (first.rating == null && second.rating != null) return 1
+    if (first.rating != null && second.rating == null) return -1
+    const ratingDifference =
+      ((first.rating ?? 0) - (second.rating ?? 0)) *
+      (sortOrder === 'rating-asc' ? 1 : -1)
+    if (ratingDifference !== 0) return ratingDifference
+  }
+
+  const titleDifference = first.name.localeCompare(second.name, undefined, {
+    sensitivity: 'base',
+  })
+  return (
+    titleDifference * (sortOrder === 'title-desc' ? -1 : 1) ||
+    first.id.localeCompare(second.id)
+  )
+}
 
 function DeleteRecipeAction({
   onDelete,
@@ -153,25 +193,36 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
   if (!feedback) throw new Error('Recipe feedback context is unavailable')
   const [error, setError] = useState('')
   const [view, setView] = useState<'tiles' | 'list'>('tiles')
-  const [categoryFilter, setCategoryFilter] = useState('')
-  const [difficultyFilter, setDifficultyFilter] = useState('')
+  const [sortOrder, setSortOrder] = useState<SortOrder>('title-asc')
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const [categoryFilter, setCategoryFilter] = useState<Array<string>>([])
+  const [difficultyFilter, setDifficultyFilter] = useState<Array<string>>([])
   const [minimumRatingFilter, setMinimumRatingFilter] = useState('')
   const [selectedTags, setSelectedTags] = useState<Array<string>>([])
+  const activeFilterCount =
+    categoryFilter.length +
+    difficultyFilter.length +
+    Number(minimumRatingFilter !== '') +
+    selectedTags.length
   const availableTags = [
     ...new Set(recipes.flatMap((recipe) => recipe.tags ?? [])),
   ].sort((first, second) => first.localeCompare(second))
-  const matchingCategoryIds = categoryFilter
-    ? getCategoryAndDescendantIds(categoryFilter)
-    : null
+  const matchingCategoryIds = new Set(
+    categoryFilter.flatMap((id) => [...getCategoryAndDescendantIds(id)]),
+  )
   const visibleRecipes = recipes.filter(
     (recipe) =>
-      (!matchingCategoryIds ||
+      (categoryFilter.length === 0 ||
         matchingCategoryIds.has(recipe.category ?? '')) &&
-      (!difficultyFilter || recipe.difficulty === difficultyFilter) &&
+      (difficultyFilter.length === 0 ||
+        difficultyFilter.includes(recipe.difficulty ?? '')) &&
       (!minimumRatingFilter ||
         (recipe.rating != null &&
           recipe.rating >= Number(minimumRatingFilter))) &&
       selectedTags.every((tag) => recipe.tags?.includes(tag)),
+  )
+  const sortedRecipes = [...visibleRecipes].sort((first, second) =>
+    compareRecipes(first, second, sortOrder),
   )
 
   async function deleteRecipe(id: string) {
@@ -212,92 +263,241 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
           <Heading as="h2" mb={4} size="lg">
             Rezepte
           </Heading>
-          <SimpleGrid columns={{ base: 1, md: 2, xl: 4 }} gap={4} mb={4}>
-            <Field.Root>
-              <Field.Label>Kategorie</Field.Label>
-              <NativeSelect.Root>
-                <NativeSelect.Field
-                  onChange={(event) => setCategoryFilter(event.target.value)}
-                  value={categoryFilter}
+          <Stack borderBottomWidth="1px" gap={0} mb={4}>
+            <Stack
+              alignItems={{ base: 'stretch', md: 'center' }}
+              direction={{ base: 'column', md: 'row' }}
+              justifyContent="space-between"
+              py={3}
+            >
+              <Stack direction="row" flexWrap="wrap">
+                <Button
+                  aria-controls="recipe-filters"
+                  aria-expanded={filtersOpen}
+                  onClick={() => setFiltersOpen((open) => !open)}
+                  variant="plain"
                 >
-                  <option value="">Alle Kategorien</option>
-                  {recipeCategories.map((category) => (
-                    <option key={category.id} value={category.id}>
-                      {category.name}
-                    </option>
-                  ))}
-                </NativeSelect.Field>
-                <NativeSelect.Indicator />
-              </NativeSelect.Root>
-            </Field.Root>
-            <Field.Root>
-              <Field.Label>Schwierigkeit</Field.Label>
-              <NativeSelect.Root>
-                <NativeSelect.Field
-                  onChange={(event) => setDifficultyFilter(event.target.value)}
-                  value={difficultyFilter}
-                >
-                  <option value="">Alle Schwierigkeitsgrade</option>
-                  {Object.entries(difficultyLabels).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </NativeSelect.Field>
-                <NativeSelect.Indicator />
-              </NativeSelect.Root>
-            </Field.Root>
-            <Field.Root>
-              <Field.Label>Mindestbewertung</Field.Label>
-              <NativeSelect.Root>
-                <NativeSelect.Field
-                  onChange={(event) =>
-                    setMinimumRatingFilter(event.target.value)
-                  }
-                  value={minimumRatingFilter}
-                >
-                  <option value="">Alle Bewertungen</option>
-                  {[1, 2, 3, 4, 5].map((rating) => (
-                    <option key={rating} value={rating}>
-                      {rating} Sterne oder höher
-                    </option>
-                  ))}
-                </NativeSelect.Field>
-                <NativeSelect.Indicator />
-              </NativeSelect.Root>
-            </Field.Root>
-            <Box as="fieldset" minW={0}>
-              <Text as="legend" fontWeight="medium" mb={2}>
-                Tags
-              </Text>
-              {availableTags.length > 0 ? (
-                <Stack direction="row" flexWrap="wrap" gap={3}>
-                  {availableTags.map((tag) => (
-                    <Checkbox.Root
-                      checked={selectedTags.includes(tag)}
-                      key={tag}
-                      onCheckedChange={({ checked }) =>
-                        setSelectedTags((currentTags) =>
-                          checked === true
-                            ? [...currentTags, tag]
-                            : currentTags.filter(
-                                (selectedTag) => selectedTag !== tag,
-                              ),
-                        )
-                      }
-                      value={tag}
-                    >
-                      <Checkbox.HiddenInput />
-                      <Checkbox.Control />
-                      <Checkbox.Label>{tag}</Checkbox.Label>
-                    </Checkbox.Root>
-                  ))}
+                  <LuFilter aria-hidden="true" />
+                  Filter{activeFilterCount > 0 && ` (${activeFilterCount})`}
+                </Button>
+                {activeFilterCount > 0 && (
+                  <Button
+                    onClick={() => {
+                      setCategoryFilter([])
+                      setDifficultyFilter([])
+                      setMinimumRatingFilter('')
+                      setSelectedTags([])
+                    }}
+                    variant="plain"
+                  >
+                    Filter zurücksetzen
+                  </Button>
+                )}
+              </Stack>
+              <Stack alignItems="center" direction="row" flexWrap="wrap">
+                <Menu.Root positioning={{ placement: 'bottom-end' }}>
+                  <Menu.Trigger asChild>
+                    <Button variant="plain">
+                      Sortieren
+                      <LuChevronDown aria-hidden="true" />
+                    </Button>
+                  </Menu.Trigger>
+                  <Portal>
+                    <Menu.Positioner>
+                      <Menu.Content>
+                        <Menu.RadioItemGroup
+                          onValueChange={({ value }) => {
+                            const selected = sortOptions.find(
+                              (option) => option.value === value,
+                            )
+                            if (selected) setSortOrder(selected.value)
+                          }}
+                          value={sortOrder}
+                        >
+                          {sortOptions.map(({ value, label }) => (
+                            <Menu.RadioItem key={value} value={value}>
+                              {label}
+                              <Menu.ItemIndicator />
+                            </Menu.RadioItem>
+                          ))}
+                        </Menu.RadioItemGroup>
+                      </Menu.Content>
+                    </Menu.Positioner>
+                  </Portal>
+                </Menu.Root>
+                <Stack aria-label="Rezeptansicht" direction="row" role="group">
+                  <IconButton
+                    aria-label="Kachelansicht"
+                    aria-pressed={view === 'tiles'}
+                    onClick={() => setView('tiles')}
+                    variant={view === 'tiles' ? 'solid' : 'outline'}
+                  >
+                    <LuGrid2X2 aria-hidden="true" />
+                  </IconButton>
+                  <IconButton
+                    aria-label="Listenansicht"
+                    aria-pressed={view === 'list'}
+                    onClick={() => setView('list')}
+                    variant={view === 'list' ? 'solid' : 'outline'}
+                  >
+                    <LuList aria-hidden="true" />
+                  </IconButton>
                 </Stack>
-              ) : (
-                <Text color="fg.muted">Keine Tags vorhanden.</Text>
-              )}
+              </Stack>
+            </Stack>
+            <Box
+              aria-label="Rezeptfilter"
+              as="section"
+              borderTopWidth="1px"
+              hidden={!filtersOpen}
+              id="recipe-filters"
+              p={4}
+              pt={6}
+            >
+              <SimpleGrid columns={{ base: 1, md: 2, xl: 4 }} gap={4}>
+                <Box as="fieldset" minW={0}>
+                  <Text as="legend" fontWeight="medium" mb={2}>
+                    Kategorie
+                  </Text>
+                  <Stack gap={3} pt={2}>
+                    {recipeCategories.map((category) => (
+                      <Checkbox.Root
+                        checked={categoryFilter.includes(category.id)}
+                        key={category.id}
+                        onCheckedChange={({ checked }) =>
+                          setCategoryFilter((current) =>
+                            checked === true
+                              ? [...current, category.id]
+                              : current.filter((id) => id !== category.id),
+                          )
+                        }
+                        size="sm"
+                        value={category.id}
+                        variant="outline"
+                      >
+                        <Checkbox.HiddenInput />
+                        <Checkbox.Control />
+                        <Checkbox.Label
+                          color="fg.muted"
+                          fontWeight="normal"
+                          lineHeight="1.5"
+                        >
+                          {category.name}
+                        </Checkbox.Label>
+                      </Checkbox.Root>
+                    ))}
+                  </Stack>
+                </Box>
+                <Box as="fieldset" minW={0}>
+                  <Text as="legend" fontWeight="medium" mb={2}>
+                    Schwierigkeit
+                  </Text>
+                  <Stack gap={3} pt={2}>
+                    {Object.entries(difficultyLabels).map(([value, label]) => (
+                      <Checkbox.Root
+                        checked={difficultyFilter.includes(value)}
+                        key={value}
+                        onCheckedChange={({ checked }) =>
+                          setDifficultyFilter((current) =>
+                            checked === true
+                              ? [...current, value]
+                              : current.filter((item) => item !== value),
+                          )
+                        }
+                        size="sm"
+                        value={value}
+                        variant="outline"
+                      >
+                        <Checkbox.HiddenInput />
+                        <Checkbox.Control />
+                        <Checkbox.Label
+                          color="fg.muted"
+                          fontWeight="normal"
+                          lineHeight="1.5"
+                        >
+                          {label}
+                        </Checkbox.Label>
+                      </Checkbox.Root>
+                    ))}
+                  </Stack>
+                </Box>
+                <RadioGroup.Root
+                  onValueChange={({ value }) => {
+                    if (value !== null) setMinimumRatingFilter(value)
+                  }}
+                  size="sm"
+                  value={minimumRatingFilter || null}
+                  variant="outline"
+                >
+                  <RadioGroup.Label
+                    display="block"
+                    fontWeight="medium"
+                    mb={2}
+                    textStyle="md"
+                  >
+                    Bewertung
+                  </RadioGroup.Label>
+                  <Stack gap={3} pt={2}>
+                    {[1, 2, 3, 4, 5].map((rating) => (
+                      <RadioGroup.Item key={rating} value={String(rating)}>
+                        <RadioGroup.ItemHiddenInput />
+                        <RadioGroup.ItemControl />
+                        <RadioGroup.ItemText
+                          color="fg.muted"
+                          fontWeight="normal"
+                          lineHeight="1.5"
+                        >
+                          {rating} {rating === 1 ? 'Stern' : 'Sterne'} oder
+                          höher
+                        </RadioGroup.ItemText>
+                      </RadioGroup.Item>
+                    ))}
+                  </Stack>
+                </RadioGroup.Root>
+                <Box as="fieldset" minW={0}>
+                  <Text as="legend" fontWeight="medium" mb={2}>
+                    Tags
+                  </Text>
+                  {availableTags.length > 0 ? (
+                    <Stack gap={3}>
+                      {availableTags.map((tag) => (
+                        <Checkbox.Root
+                          checked={selectedTags.includes(tag)}
+                          key={tag}
+                          onCheckedChange={({ checked }) =>
+                            setSelectedTags((currentTags) =>
+                              checked === true
+                                ? [...currentTags, tag]
+                                : currentTags.filter(
+                                    (selectedTag) => selectedTag !== tag,
+                                  ),
+                            )
+                          }
+                          size="sm"
+                          value={tag}
+                          variant="outline"
+                        >
+                          <Checkbox.HiddenInput />
+                          <Checkbox.Control />
+                          <Checkbox.Label
+                            color="fg.muted"
+                            fontWeight="normal"
+                            lineHeight="1.5"
+                          >
+                            {tag}
+                          </Checkbox.Label>
+                        </Checkbox.Root>
+                      ))}
+                    </Stack>
+                  ) : (
+                    <Text color="fg.muted" fontSize="sm">
+                      Keine Tags vorhanden.
+                    </Text>
+                  )}
+                </Box>
+              </SimpleGrid>
             </Box>
-          </SimpleGrid>
+          </Stack>
           {isLoading && !syncError && <Text>Rezepte werden geladen …</Text>}
           {(isError || syncError) && (
             <Text color="fg.error" role="alert">
@@ -314,22 +514,6 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
             visibleRecipes.length === 0 && (
               <Text>Keine Rezepte entsprechen den Filtern.</Text>
             )}
-          <Stack aria-label="Rezeptansicht" direction="row" mb={4} role="group">
-            <Button
-              aria-pressed={view === 'tiles'}
-              onClick={() => setView('tiles')}
-              variant={view === 'tiles' ? 'solid' : 'outline'}
-            >
-              Kacheln
-            </Button>
-            <Button
-              aria-pressed={view === 'list'}
-              onClick={() => setView('list')}
-              variant={view === 'list' ? 'solid' : 'outline'}
-            >
-              Liste
-            </Button>
-          </Stack>
           <SimpleGrid
             as="ul"
             columns={{
@@ -342,7 +526,7 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
           >
             {!isError &&
               !syncError &&
-              visibleRecipes.map((recipe) => (
+              sortedRecipes.map((recipe) => (
                 <Box
                   as="li"
                   borderWidth="1px"
@@ -380,6 +564,7 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
                         alignItems="center"
                         aria-label={`${recipe.name}: kein Bild`}
                         bg="bg.subtle"
+                        color="fg.muted"
                         display="flex"
                         h={view === 'tiles' ? '40' : { base: '40', md: '20' }}
                         justifyContent="center"
@@ -389,7 +574,7 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
                           view === 'tiles' ? 'full' : { base: 'full', md: '28' }
                         }
                       >
-                        <Text color="fg.muted">Kein Bild</Text>
+                        <LuImage aria-hidden="true" size={40} />
                       </Box>
                     )}
                     <Box flex="1" minW={0}>

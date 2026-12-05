@@ -196,19 +196,21 @@ describe('RecipesPage', () => {
 
     renderListPage()
 
-    expect(screen.getByRole('button', { name: 'Kacheln' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
-    expect(screen.getByRole('button', { name: 'Liste' })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    )
+    expect(
+      screen.getByRole('button', { name: 'Kachelansicht' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      screen.getByRole('button', { name: 'Listenansicht' }),
+    ).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByRole('img', { name: 'Suppe' })).toHaveAttribute(
       'loading',
       'lazy',
     )
     expect(screen.getByRole('img', { name: 'Suppe: kein Bild' })).toBeVisible()
+    expect(screen.getByRole('img', { name: 'Suppe: kein Bild' })).toContainHTML(
+      '<svg',
+    )
+    expect(screen.queryByText('Kein Bild')).not.toBeInTheDocument()
     expect(screen.getByText('Kategorie: Sonstiges')).toBeVisible()
     expect(screen.getByText('Bewertung: 4 / 5')).toBeVisible()
     expect(screen.getByText('Schwierigkeit: Mittel')).toBeVisible()
@@ -216,27 +218,37 @@ describe('RecipesPage', () => {
     expect(screen.getByText('Bewertung: Keine Bewertung')).toBeVisible()
     expect(screen.getByText('Schwierigkeit: Einfach')).toBeVisible()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Liste' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Listenansicht' }))
 
-    expect(screen.getByRole('button', { name: 'Liste' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
-    expect(screen.getByRole('button', { name: 'Kacheln' })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    )
+    expect(
+      screen.getByRole('button', { name: 'Listenansicht' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      screen.getByRole('button', { name: 'Kachelansicht' }),
+    ).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByRole('img', { name: 'Suppe' })).toHaveAttribute(
       'loading',
       'lazy',
     )
     expect(screen.getByRole('img', { name: 'Suppe: kein Bild' })).toBeVisible()
+    expect(screen.getByRole('img', { name: 'Suppe: kein Bild' })).toContainHTML(
+      '<svg',
+    )
     expect(screen.getByText('Kategorie: Sonstiges')).toBeVisible()
     expect(screen.getByText('Bewertung: 4 / 5')).toBeVisible()
     expect(screen.getByText('Schwierigkeit: Mittel')).toBeVisible()
     expect(screen.getByText('Kategorie: Dips')).toBeVisible()
     expect(screen.getByText('Bewertung: Keine Bewertung')).toBeVisible()
     expect(screen.getByText('Schwierigkeit: Einfach')).toBeVisible()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Kachelansicht' }))
+
+    expect(
+      screen.getByRole('button', { name: 'Kachelansicht' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      screen.getByRole('button', { name: 'Listenansicht' }),
+    ).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('combines filters, includes descendant categories, excludes unrated recipes, and requires every selected tag', async () => {
@@ -303,17 +315,20 @@ describe('RecipesPage', () => {
 
     renderListPage()
 
-    await userEvent.selectOptions(
-      screen.getByRole('combobox', { name: 'Kategorie' }),
-      '10',
-    )
-    await userEvent.selectOptions(
-      screen.getByRole('combobox', { name: 'Schwierigkeit' }),
-      'medium',
-    )
-    await userEvent.selectOptions(
-      screen.getByRole('combobox', { name: 'Mindestbewertung' }),
-      '4',
+    await userEvent.click(screen.getByRole('button', { name: 'Filter' }))
+    const ratingGroup = screen.getByRole('radiogroup', { name: 'Bewertung' })
+    expect(ratingGroup).toBeVisible()
+    expect(within(ratingGroup).getAllByRole('radio')).toHaveLength(5)
+    expect(
+      within(ratingGroup).queryByRole('radio', { name: 'Alle Bewertungen' }),
+    ).not.toBeInTheDocument()
+    for (const radio of within(ratingGroup).getAllByRole('radio')) {
+      expect(radio).not.toBeChecked()
+    }
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Sonstiges' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Mittel' }))
+    await userEvent.click(
+      screen.getByRole('radio', { name: '4 Sterne oder höher' }),
     )
     await userEvent.click(screen.getByRole('checkbox', { name: 'vegan' }))
     await userEvent.click(screen.getByRole('checkbox', { name: 'quick' }))
@@ -325,6 +340,171 @@ describe('RecipesPage', () => {
     expect(screen.queryByText('Unrated')).not.toBeInTheDocument()
     expect(screen.queryByText('Wrong difficulty')).not.toBeInTheDocument()
     expect(screen.queryByText('Wrong category')).not.toBeInTheDocument()
+
+    await userEvent.click(
+      screen.getByRole('checkbox', { name: 'Hauptgerichte' }),
+    )
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Einfach' }))
+    expect(screen.getByRole('button', { name: 'Filter (7)' })).toBeVisible()
+    expect(screen.getByText('Wrong category')).toBeVisible()
+    expect(screen.getByText('Wrong difficulty')).toBeVisible()
+    expect(screen.queryByText('Missing tag')).not.toBeInTheDocument()
+    expect(screen.queryByText('Unrated')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Filter (7)' }))
+    expect(screen.getByRole('button', { name: 'Filter (7)' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Filter (7)' }))
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Filter zurücksetzen' }),
+    )
+    for (const radio of within(ratingGroup).getAllByRole('radio')) {
+      expect(radio).not.toBeChecked()
+    }
+    expect(screen.getByRole('checkbox', { name: 'Mittel' })).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Einfach' })).not.toBeChecked()
+    expect(
+      screen.getByRole('checkbox', { name: 'Hauptgerichte' }),
+    ).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'quick' })).not.toBeChecked()
+    expect(screen.getByText('Missing tag')).toBeVisible()
+    expect(screen.getByText('Below rating')).toBeVisible()
+    expect(screen.getByText('Unrated')).toBeVisible()
+  })
+
+  it('expands the filter panel and clears all active filters', async () => {
+    mocks.recipes = [
+      recipeWithDetails('a0000000-0000-4000-8000-000000000001', 'Filtered', {
+        category: '10',
+        tags: ['vegan'],
+      }),
+      recipeWithDetails('a0000000-0000-4000-8000-000000000002', 'Other', {
+        category: '1',
+        tags: ['vegan'],
+      }),
+    ]
+
+    renderListPage()
+
+    expect(screen.getByRole('button', { name: 'Filter' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
+    expect(
+      screen.queryByRole('button', { name: 'Filter zurücksetzen' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('region', { name: 'Rezeptfilter' }),
+    ).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Filter' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Sonstiges' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'vegan' }))
+
+    expect(screen.getByRole('button', { name: 'Filter (2)' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
+    expect(screen.getByText('Filtered')).toBeVisible()
+    expect(screen.queryByText('Other')).not.toBeInTheDocument()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Filter zurücksetzen' }),
+    )
+
+    expect(screen.getByRole('button', { name: 'Filter' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
+    expect(
+      screen.queryByRole('button', { name: 'Filter zurücksetzen' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('checkbox', { name: 'Sonstiges' }),
+    ).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'vegan' })).not.toBeChecked()
+    expect(screen.getByText('Filtered')).toBeVisible()
+    expect(screen.getByText('Other')).toBeVisible()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Filter' }))
+
+    expect(screen.getByRole('button', { name: 'Filter' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
+    expect(
+      screen.queryByRole('region', { name: 'Rezeptfilter' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('sorts titles and ratings in both directions with unrated recipes last', async () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    )
+    mocks.recipes = [
+      recipeWithDetails('a0000000-0000-4000-8000-000000000001', 'Carrot', {
+        rating: 5,
+      }),
+      recipeWithDetails('a0000000-0000-4000-8000-000000000002', 'Apple', {
+        rating: null,
+      }),
+      recipeWithDetails('a0000000-0000-4000-8000-000000000003', 'Banana', {
+        rating: 2,
+      }),
+    ]
+
+    renderListPage()
+
+    const recipes = screen.getAllByRole('listitem')
+    expect(within(recipes[0]).getByText('Apple')).toBeVisible()
+    expect(within(recipes[1]).getByText('Banana')).toBeVisible()
+    expect(within(recipes[2]).getByText('Carrot')).toBeVisible()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Sortieren' }))
+    expect(
+      screen.getByRole('menuitemradio', { name: 'Titel (A-Z)' }),
+    ).toHaveAttribute('aria-checked', 'true')
+    await userEvent.click(
+      screen.getByRole('menuitemradio', { name: 'Titel (Z-A)' }),
+    )
+    let sortedRecipes = screen.getAllByRole('listitem')
+    expect(within(sortedRecipes[0]).getByText('Carrot')).toBeVisible()
+    expect(within(sortedRecipes[1]).getByText('Banana')).toBeVisible()
+    expect(within(sortedRecipes[2]).getByText('Apple')).toBeVisible()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Sortieren' }))
+    await userEvent.click(
+      screen.getByRole('menuitemradio', {
+        name: 'Bewertung (höchste zuerst)',
+      }),
+    )
+
+    const ratedRecipes = screen.getAllByRole('listitem')
+    expect(within(ratedRecipes[0]).getByText('Carrot')).toBeVisible()
+    expect(within(ratedRecipes[1]).getByText('Banana')).toBeVisible()
+    expect(within(ratedRecipes[2]).getByText('Apple')).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Sortieren' }))
+    expect(
+      screen.getByRole('menuitemradio', {
+        name: 'Bewertung (höchste zuerst)',
+      }),
+    ).toHaveAttribute('aria-checked', 'true')
+    await userEvent.click(
+      screen.getByRole('menuitemradio', {
+        name: 'Bewertung (niedrigste zuerst)',
+      }),
+    )
+    sortedRecipes = screen.getAllByRole('listitem')
+    expect(within(sortedRecipes[0]).getByText('Banana')).toBeVisible()
+    expect(within(sortedRecipes[1]).getByText('Carrot')).toBeVisible()
+    expect(within(sortedRecipes[2]).getByText('Apple')).toBeVisible()
   })
 
   it('confirms deletion of only the selected recipe when names are identical', async () => {
