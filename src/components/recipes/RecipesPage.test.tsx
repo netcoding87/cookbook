@@ -38,6 +38,7 @@ const mocks = vi.hoisted(() => ({
     { id: 'd0ad6b0a-a003-40b5-b9a2-65a832f0be82', name: 'Suppe', revision: 2 },
   ] as Array<Recipe>,
 }))
+const defaultRecipes = mocks.recipes.map((recipe) => ({ ...recipe }))
 
 vi.mock('jodit-react', async () => {
   const React = await import('react')
@@ -107,6 +108,7 @@ vi.mock('@/db/collections', () => ({
 
 afterEach(() => {
   cleanup()
+  mocks.recipes = defaultRecipes.map((recipe) => ({ ...recipe }))
   vi.restoreAllMocks()
   vi.clearAllMocks()
   vi.unstubAllGlobals()
@@ -152,7 +154,179 @@ function renderEditorPage(recipeId?: string) {
     </ChakraProvider>,
   )
 }
+
+function recipeWithDetails(
+  id: string,
+  name: string,
+  details: Partial<Recipe>,
+): Recipe {
+  return {
+    id,
+    name,
+    ...details,
+  }
+}
+
 describe('RecipesPage', () => {
+  it('does not show the introductory recipe-list text', () => {
+    renderListPage()
+
+    expect(
+      screen.queryByText('Deine Rezepte an einem Ort.'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('shows recipe details in the default tile view and switchable list view', async () => {
+    mocks.recipes = [
+      {
+        ...mocks.recipes[0],
+        category: '10',
+        difficulty: 'medium',
+        hasImage: true,
+        rating: 4,
+      },
+      {
+        ...mocks.recipes[1],
+        category: '11',
+        difficulty: 'easy',
+        hasImage: false,
+        rating: null,
+      },
+    ]
+
+    renderListPage()
+
+    expect(screen.getByRole('button', { name: 'Kacheln' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(screen.getByRole('button', { name: 'Liste' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
+    expect(screen.getByRole('img', { name: 'Suppe' })).toHaveAttribute(
+      'loading',
+      'lazy',
+    )
+    expect(screen.getByRole('img', { name: 'Suppe: kein Bild' })).toBeVisible()
+    expect(screen.getByText('Kategorie: Sonstiges')).toBeVisible()
+    expect(screen.getByText('Bewertung: 4 / 5')).toBeVisible()
+    expect(screen.getByText('Schwierigkeit: Mittel')).toBeVisible()
+    expect(screen.getByText('Kategorie: Dips')).toBeVisible()
+    expect(screen.getByText('Bewertung: Keine Bewertung')).toBeVisible()
+    expect(screen.getByText('Schwierigkeit: Einfach')).toBeVisible()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Liste' }))
+
+    expect(screen.getByRole('button', { name: 'Liste' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(screen.getByRole('button', { name: 'Kacheln' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
+    expect(screen.getByRole('img', { name: 'Suppe' })).toHaveAttribute(
+      'loading',
+      'lazy',
+    )
+    expect(screen.getByRole('img', { name: 'Suppe: kein Bild' })).toBeVisible()
+    expect(screen.getByText('Kategorie: Sonstiges')).toBeVisible()
+    expect(screen.getByText('Bewertung: 4 / 5')).toBeVisible()
+    expect(screen.getByText('Schwierigkeit: Mittel')).toBeVisible()
+    expect(screen.getByText('Kategorie: Dips')).toBeVisible()
+    expect(screen.getByText('Bewertung: Keine Bewertung')).toBeVisible()
+    expect(screen.getByText('Schwierigkeit: Einfach')).toBeVisible()
+  })
+
+  it('combines filters, includes descendant categories, excludes unrated recipes, and requires every selected tag', async () => {
+    mocks.recipes = [
+      recipeWithDetails(
+        'a0000000-0000-4000-8000-000000000001',
+        'Parent match',
+        {
+          category: '10',
+          difficulty: 'medium',
+          rating: 4,
+          tags: ['vegan', 'quick'],
+        },
+      ),
+      recipeWithDetails('a0000000-0000-4000-8000-000000000002', 'Child match', {
+        category: '11',
+        difficulty: 'medium',
+        rating: 5,
+        tags: ['vegan', 'quick', 'spicy'],
+      }),
+      recipeWithDetails('a0000000-0000-4000-8000-000000000003', 'Missing tag', {
+        category: '11',
+        difficulty: 'medium',
+        rating: 5,
+        tags: ['vegan'],
+      }),
+      recipeWithDetails(
+        'a0000000-0000-4000-8000-000000000004',
+        'Below rating',
+        {
+          category: '11',
+          difficulty: 'medium',
+          rating: 3,
+          tags: ['vegan', 'quick'],
+        },
+      ),
+      recipeWithDetails('a0000000-0000-4000-8000-000000000005', 'Unrated', {
+        category: '11',
+        difficulty: 'medium',
+        rating: null,
+        tags: ['vegan', 'quick'],
+      }),
+      recipeWithDetails(
+        'a0000000-0000-4000-8000-000000000006',
+        'Wrong difficulty',
+        {
+          category: '11',
+          difficulty: 'easy',
+          rating: 5,
+          tags: ['vegan', 'quick'],
+        },
+      ),
+      recipeWithDetails(
+        'a0000000-0000-4000-8000-000000000007',
+        'Wrong category',
+        {
+          category: '1',
+          difficulty: 'medium',
+          rating: 5,
+          tags: ['vegan', 'quick'],
+        },
+      ),
+    ]
+
+    renderListPage()
+
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: 'Kategorie' }),
+      '10',
+    )
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: 'Schwierigkeit' }),
+      'medium',
+    )
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: 'Mindestbewertung' }),
+      '4',
+    )
+    await userEvent.click(screen.getByRole('checkbox', { name: 'vegan' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'quick' }))
+
+    expect(screen.getByText('Parent match')).toBeVisible()
+    expect(screen.getByText('Child match')).toBeVisible()
+    expect(screen.queryByText('Missing tag')).not.toBeInTheDocument()
+    expect(screen.queryByText('Below rating')).not.toBeInTheDocument()
+    expect(screen.queryByText('Unrated')).not.toBeInTheDocument()
+    expect(screen.queryByText('Wrong difficulty')).not.toBeInTheDocument()
+    expect(screen.queryByText('Wrong category')).not.toBeInTheDocument()
+  })
+
   it('confirms deletion of only the selected recipe when names are identical', async () => {
     mocks.delete.mockReturnValue({
       isPersisted: { promise: Promise.resolve() },
