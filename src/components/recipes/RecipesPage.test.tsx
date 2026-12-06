@@ -176,7 +176,7 @@ describe('RecipesPage', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('shows tile-only metadata and actions while keeping list details unchanged', async () => {
+  it('shows view-specific metadata and preserves recipe actions', async () => {
     const longTitle =
       'A very long recipe title that should be truncated on a single line'
     mocks.recipes = [
@@ -191,7 +191,7 @@ describe('RecipesPage', () => {
       {
         ...mocks.recipes[1],
         name: 'Unrated placeholder',
-        category: '11',
+        category: null,
         difficulty: null,
         hasImage: false,
         rating: null,
@@ -256,7 +256,9 @@ describe('RecipesPage', () => {
     expect(screen.queryByText('Kategorie: Sonstiges')).not.toBeInTheDocument()
     expect(screen.queryByText('Schwierigkeit: Mittel')).not.toBeInTheDocument()
     expect(getRecipeCard(longTitle).getByText('Sonstiges')).toBeVisible()
-    expect(getRecipeCard('Unrated placeholder').getByText('Dips')).toBeVisible()
+    expect(
+      getRecipeCard('Unrated placeholder').getByText('Keine Kategorie'),
+    ).toBeVisible()
     expect(getRecipeCard(longTitle).getByText('Mittel')).toBeVisible()
     expect(
       getRecipeCard('Rated placeholder').getByText('Einfach'),
@@ -330,14 +332,94 @@ describe('RecipesPage', () => {
     expect(
       screen.getByRole('img', { name: 'Unrated placeholder: kein Bild' }),
     ).toBeVisible()
-    expect(screen.getAllByText('Kategorie: Sonstiges')).toHaveLength(2)
-    expect(screen.getByText('Bewertung: 4 / 5')).toBeVisible()
-    expect(screen.getByText('Schwierigkeit: Mittel')).toBeVisible()
-    expect(screen.getAllByText('Kategorie: Dips')).toHaveLength(2)
-    expect(screen.getByText('Bewertung: 2 / 5')).toBeVisible()
-    expect(screen.getByText('Schwierigkeit: Einfach')).toBeVisible()
-    expect(screen.getAllByText('Bewertung: Keine Bewertung')).toHaveLength(2)
-    expect(screen.getAllByText('Schwierigkeit: Keine Angabe')).toHaveLength(1)
+    const listRating = getRecipeCard(longTitle).getByRole('img', {
+      name: 'Bewertung: 4 von 5 Sternen',
+    })
+    const listRatingWithoutImage = getRecipeCard('Rated placeholder').getByRole(
+      'img',
+      { name: 'Bewertung: 2 von 5 Sternen' },
+    )
+    expect(listRating.querySelectorAll('svg')).toHaveLength(5)
+    expect(listRatingWithoutImage.querySelectorAll('svg')).toHaveLength(5)
+    const titleRow = getRecipeCard(longTitle)
+      .getByText(longTitle)
+      .closest('.chakra-stack')
+    if (!titleRow) throw new Error('Expected list title row')
+    expect(titleRow).toContainElement(listRating)
+    expect(listRating).toHaveStyle({ marginLeft: 'auto' })
+    expect(titleRow).toHaveStyle({ flexWrap: 'wrap' })
+    const categoryRow = getRecipeCard(longTitle)
+      .getByText('Sonstiges')
+      .closest('.chakra-stack')
+    if (!categoryRow) throw new Error('Expected list category row')
+    expect(categoryRow).toContainElement(
+      getRecipeCard(longTitle).getByText('Mittel'),
+    )
+    expect(categoryRow).toHaveStyle({ flexWrap: 'wrap' })
+    expect(getRecipeCard(longTitle).getByText('Mittel')).toHaveStyle({
+      marginLeft: 'auto',
+    })
+    for (const [recipeName, difficulty, palette] of [
+      [longTitle, 'Mittel', 'yellow'],
+      ['Rated placeholder', 'Einfach', 'green'],
+      ['Unrated image', 'Schwer', 'red'],
+    ]) {
+      expect(
+        getComputedStyle(
+          getRecipeCard(recipeName).getByText(difficulty),
+        ).getPropertyValue('--chakra-colors-color-palette-subtle'),
+      ).toBe(`var(--chakra-colors-${palette}-subtle)`)
+    }
+    expect(getRecipeCard(longTitle).getByText('Sonstiges')).toBeVisible()
+    expect(getRecipeCard('Rated placeholder').getByText('Dips')).toBeVisible()
+    expect(
+      getRecipeCard('Unrated placeholder').getByText('Keine Kategorie'),
+    ).toBeVisible()
+    expect(getRecipeCard(longTitle).getByText('Mittel')).toBeVisible()
+    expect(
+      getRecipeCard('Rated placeholder').getByText('Einfach'),
+    ).toBeVisible()
+    expect(getRecipeCard('Unrated image').getByText('Schwer')).toBeVisible()
+    expect(
+      getRecipeCard('Unrated placeholder').queryByRole('img', {
+        name: /Bewertung: \d von 5 Sternen/,
+      }),
+    ).not.toBeInTheDocument()
+    expect(
+      getRecipeCard('Unrated placeholder').queryByText('Einfach'),
+    ).not.toBeInTheDocument()
+    expect(
+      getRecipeCard('Unrated placeholder').queryByText('Keine Bewertung'),
+    ).not.toBeInTheDocument()
+    expect(
+      getRecipeCard('Unrated image').queryByRole('img', {
+        name: /Bewertung: \d von 5 Sternen/,
+      }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByText('Kategorie: Sonstiges')).not.toBeInTheDocument()
+    expect(screen.queryByText('Bewertung: 4 / 5')).not.toBeInTheDocument()
+    expect(screen.queryByText('Schwierigkeit: Mittel')).not.toBeInTheDocument()
+    const listEditAction = getRecipeCard(longTitle).getByRole('link', {
+      name: 'Bearbeiten',
+    })
+    const listDeleteAction = getRecipeCard(longTitle).getByRole('button', {
+      name: `${longTitle} löschen`,
+    })
+    expect(listEditAction).toBeVisible()
+    expect(listDeleteAction).toBeVisible()
+    const listActions = listEditAction.parentElement
+    if (!listActions) throw new Error('Expected list actions stack')
+    expect(listActions).toContainElement(listDeleteAction)
+    expect(listActions).toHaveStyle({ flexDirection: 'row' })
+    expect(categoryRow.nextElementSibling).toBe(listActions)
+    expect(listActions).toHaveStyle({
+      marginTop: 'var(--chakra-spacing-4)',
+    })
+    expect(screen.getByText(longTitle)).toHaveStyle({
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      whiteSpace: 'nowrap',
+    })
 
     await userEvent.click(screen.getByRole('button', { name: 'Kachelansicht' }))
 

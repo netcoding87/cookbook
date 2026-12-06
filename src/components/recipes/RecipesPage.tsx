@@ -566,6 +566,37 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
                   </Box>
                 )
 
+                const recipeActions = (
+                  <Stack
+                    direction="row"
+                    mt={4}
+                    w={view === 'tiles' ? 'full' : undefined}
+                  >
+                    <Button
+                      asChild
+                      flex={view === 'tiles' ? '1' : undefined}
+                      size="sm"
+                      variant="outline"
+                    >
+                      <RouterLink
+                        onClick={() => {
+                          feedback.setMessage('')
+                          setError('')
+                        }}
+                        params={{ id: recipe.id }}
+                        to="/$id/edit"
+                      >
+                        Bearbeiten
+                      </RouterLink>
+                    </Button>
+                    <DeleteRecipeAction
+                      flex={view === 'tiles' ? '1' : undefined}
+                      onDelete={() => deleteRecipe(recipe.id)}
+                      recipeName={recipe.name}
+                    />
+                  </Stack>
+                )
+
                 return (
                   <Box
                     as="li"
@@ -656,60 +687,76 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
                           </>
                         ) : (
                           <>
-                            <Text fontWeight="semibold" overflowWrap="anywhere">
-                              {recipe.name}
-                            </Text>
-                            <Stack gap={1} mt={2}>
-                              <Text color="fg.muted">
-                                Kategorie:{' '}
+                            <Stack
+                              align="center"
+                              direction="row"
+                              flexWrap="wrap"
+                              justifyContent="space-between"
+                            >
+                              <Text
+                                flex="1"
+                                fontWeight="semibold"
+                                minW={0}
+                                overflow="hidden"
+                                textOverflow="ellipsis"
+                                whiteSpace="nowrap"
+                              >
+                                {recipe.name}
+                              </Text>
+                              {rating != null && (
+                                <Stack
+                                  align="center"
+                                  aria-label={`Bewertung: ${rating} von 5 Sternen`}
+                                  color="yellow.300"
+                                  direction="row"
+                                  flexShrink={0}
+                                  gap={0}
+                                  ml="auto"
+                                  role="img"
+                                >
+                                  {Array.from({ length: 5 }, (_, index) => (
+                                    <LuStar
+                                      aria-hidden="true"
+                                      fill={
+                                        index < rating ? 'currentColor' : 'none'
+                                      }
+                                      key={index}
+                                      size={16}
+                                    />
+                                  ))}
+                                </Stack>
+                              )}
+                            </Stack>
+                            <Stack
+                              align="center"
+                              direction="row"
+                              flexWrap="wrap"
+                              gap={2}
+                              mt={1}
+                            >
+                              <Text color="fg.muted" fontSize="sm">
                                 {recipeCategories.find(
                                   ({ id }) => id === recipe.category,
                                 )?.name ?? 'Keine Kategorie'}
                               </Text>
-                              <Text color="fg.muted">
-                                Bewertung:{' '}
-                                {recipe.rating == null
-                                  ? 'Keine Bewertung'
-                                  : `${recipe.rating} / 5`}
-                              </Text>
-                              <Text color="fg.muted">
-                                Schwierigkeit:{' '}
-                                {recipe.difficulty
-                                  ? difficultyLabels[recipe.difficulty]
-                                  : 'Keine Angabe'}
-                              </Text>
+                              {recipe.difficulty && (
+                                <Badge
+                                  colorPalette={
+                                    difficultyColorPalettes[recipe.difficulty]
+                                  }
+                                  flexShrink={0}
+                                  ml="auto"
+                                  variant="subtle"
+                                >
+                                  {difficultyLabels[recipe.difficulty]}
+                                </Badge>
+                              )}
                             </Stack>
+                            {recipeActions}
                           </>
                         )}
                       </Box>
-                      <Stack
-                        direction="row"
-                        mt={view === 'tiles' ? 4 : undefined}
-                        w={view === 'tiles' ? 'full' : undefined}
-                      >
-                        <Button
-                          asChild
-                          flex={view === 'tiles' ? '1' : undefined}
-                          size="sm"
-                          variant="outline"
-                        >
-                          <RouterLink
-                            onClick={() => {
-                              feedback.setMessage('')
-                              setError('')
-                            }}
-                            params={{ id: recipe.id }}
-                            to="/$id/edit"
-                          >
-                            Bearbeiten
-                          </RouterLink>
-                        </Button>
-                        <DeleteRecipeAction
-                          flex={view === 'tiles' ? '1' : undefined}
-                          onDelete={() => deleteRecipe(recipe.id)}
-                          recipeName={recipe.name}
-                        />
-                      </Stack>
+                      {view === 'tiles' && recipeActions}
                     </Stack>
                   </Box>
                 )
