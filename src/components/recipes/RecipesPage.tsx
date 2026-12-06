@@ -13,7 +13,6 @@ import {
   Container,
   Dialog,
   Heading,
-  IconButton,
   Image,
   Menu,
   Portal,
@@ -24,14 +23,7 @@ import {
 } from '@chakra-ui/react'
 import { useLiveQuery } from '@tanstack/react-db'
 import { Link as RouterLink } from '@tanstack/react-router'
-import {
-  LuChevronDown,
-  LuFilter,
-  LuGrid2X2,
-  LuImage,
-  LuList,
-  LuStar,
-} from 'react-icons/lu'
+import { LuChevronDown, LuFilter, LuImage, LuStar } from 'react-icons/lu'
 import { RecipeFeedbackContext } from './RecipeFeedbackContext'
 import type { RecipeScope } from '@/db/collections'
 import { recipeCategories } from '@/lib/recipe-options'
@@ -200,10 +192,10 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
     scope.getSyncError,
     () => null,
   )
+  const createDisabled = isLoading || isError || Boolean(syncError)
   const feedback = useContext(RecipeFeedbackContext)
   if (!feedback) throw new Error('Recipe feedback context is unavailable')
   const [error, setError] = useState('')
-  const [view, setView] = useState<'tiles' | 'list'>('tiles')
   const [sortOrder, setSortOrder] = useState<SortOrder>('title-asc')
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [categoryFilter, setCategoryFilter] = useState<Array<string>>([])
@@ -249,21 +241,6 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
   return (
     <Container maxW="full" px={0}>
       <Stack gap={8}>
-        <Button
-          alignSelf="start"
-          asChild
-          disabled={isLoading || isError || Boolean(syncError)}
-        >
-          <RouterLink
-            onClick={() => {
-              feedback.setMessage('')
-              setError('')
-            }}
-            to="/new"
-          >
-            Rezept anlegen
-          </RouterLink>
-        </Button>
         {feedback.message && <Text role="status">{feedback.message}</Text>}
         {error && (
           <Text color="fg.error" role="alert">
@@ -281,30 +258,6 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
               justifyContent="space-between"
               py={3}
             >
-              <Stack direction="row" flexWrap="wrap">
-                <Button
-                  aria-controls="recipe-filters"
-                  aria-expanded={filtersOpen}
-                  onClick={() => setFiltersOpen((open) => !open)}
-                  variant="plain"
-                >
-                  <LuFilter aria-hidden="true" />
-                  Filter{activeFilterCount > 0 && ` (${activeFilterCount})`}
-                </Button>
-                {activeFilterCount > 0 && (
-                  <Button
-                    onClick={() => {
-                      setCategoryFilter([])
-                      setDifficultyFilter([])
-                      setMinimumRatingFilter('')
-                      setSelectedTags([])
-                    }}
-                    variant="plain"
-                  >
-                    Filter zurücksetzen
-                  </Button>
-                )}
-              </Stack>
               <Stack alignItems="center" direction="row" flexWrap="wrap">
                 <Menu.Root positioning={{ placement: 'bottom-end' }}>
                   <Menu.Trigger asChild>
@@ -336,24 +289,53 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
                     </Menu.Positioner>
                   </Portal>
                 </Menu.Root>
-                <Stack aria-label="Rezeptansicht" direction="row" role="group">
-                  <IconButton
-                    aria-label="Kachelansicht"
-                    aria-pressed={view === 'tiles'}
-                    onClick={() => setView('tiles')}
-                    variant={view === 'tiles' ? 'solid' : 'outline'}
+              </Stack>
+              <Stack
+                alignItems="center"
+                direction="row"
+                flexWrap="wrap"
+                justifyContent="flex-end"
+              >
+                <Button
+                  aria-controls="recipe-filters"
+                  aria-expanded={filtersOpen}
+                  onClick={() => setFiltersOpen((open) => !open)}
+                  variant="plain"
+                >
+                  <LuFilter aria-hidden="true" />
+                  Filter{activeFilterCount > 0 && ` (${activeFilterCount})`}
+                </Button>
+                {activeFilterCount > 0 && (
+                  <Button
+                    onClick={() => {
+                      setCategoryFilter([])
+                      setDifficultyFilter([])
+                      setMinimumRatingFilter('')
+                      setSelectedTags([])
+                    }}
+                    variant="plain"
                   >
-                    <LuGrid2X2 aria-hidden="true" />
-                  </IconButton>
-                  <IconButton
-                    aria-label="Listenansicht"
-                    aria-pressed={view === 'list'}
-                    onClick={() => setView('list')}
-                    variant={view === 'list' ? 'solid' : 'outline'}
+                    Filter zurücksetzen
+                  </Button>
+                )}
+                <Button asChild>
+                  <RouterLink
+                    aria-disabled={createDisabled}
+                    data-disabled={createDisabled ? '' : undefined}
+                    onClick={(event) => {
+                      if (createDisabled) {
+                        event.preventDefault()
+                        return
+                      }
+                      feedback.setMessage('')
+                      setError('')
+                    }}
+                    tabIndex={createDisabled ? -1 : undefined}
+                    to="/new"
                   >
-                    <LuList aria-hidden="true" />
-                  </IconButton>
-                </Stack>
+                    Rezept anlegen
+                  </RouterLink>
+                </Button>
               </Stack>
             </Stack>
             <Box
@@ -527,11 +509,7 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
             )}
           <SimpleGrid
             as="ul"
-            columns={{
-              base: 1,
-              md: view === 'tiles' ? 2 : 1,
-              xl: view === 'tiles' ? 3 : 1,
-            }}
+            columns={{ base: 1, md: 2, xl: 3 }}
             gap={3}
             listStyleType="none"
           >
@@ -542,12 +520,12 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
                 const recipeImage = recipe.hasImage ? (
                   <Image
                     alt={recipe.name}
-                    h={view === 'tiles' ? '40' : { base: '40', md: '20' }}
+                    h="40"
                     loading="lazy"
                     objectFit="cover"
                     rounded="md"
                     src={`/api/recipe-image?id=${encodeURIComponent(recipe.id)}&revision=${recipe.revision}`}
-                    w={view === 'tiles' ? 'full' : { base: 'full', md: '28' }}
+                    w="full"
                   />
                 ) : (
                   <Box
@@ -556,28 +534,19 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
                     bg="bg.subtle"
                     color="fg.muted"
                     display="flex"
-                    h={view === 'tiles' ? '40' : { base: '40', md: '20' }}
+                    h="40"
                     justifyContent="center"
                     rounded="md"
                     role="img"
-                    w={view === 'tiles' ? 'full' : { base: 'full', md: '28' }}
+                    w="full"
                   >
                     <LuImage aria-hidden="true" size={40} />
                   </Box>
                 )
 
                 const recipeActions = (
-                  <Stack
-                    direction="row"
-                    mt={4}
-                    w={view === 'tiles' ? 'full' : undefined}
-                  >
-                    <Button
-                      asChild
-                      flex={view === 'tiles' ? '1' : undefined}
-                      size="sm"
-                      variant="outline"
-                    >
+                  <Stack direction="row" mt={4} w="full">
+                    <Button asChild flex="1" size="sm" variant="outline">
                       <RouterLink
                         onClick={() => {
                           feedback.setMessage('')
@@ -590,7 +559,7 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
                       </RouterLink>
                     </Button>
                     <DeleteRecipeAction
-                      flex={view === 'tiles' ? '1' : undefined}
+                      flex="1"
                       onDelete={() => deleteRecipe(recipe.id)}
                       recipeName={recipe.name}
                     />
@@ -606,157 +575,70 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
                     rounded="md"
                   >
                     <Stack
-                      alignItems={
-                        view === 'tiles'
-                          ? 'stretch'
-                          : { base: 'start', md: 'center' }
-                      }
-                      direction={
-                        view === 'tiles'
-                          ? 'column'
-                          : { base: 'column', md: 'row' }
-                      }
+                      alignItems="stretch"
+                      direction="column"
                       justifyContent="space-between"
                     >
-                      {view === 'tiles' ? (
-                        <Box position="relative">
-                          {recipeImage}
-                          {rating != null && (
-                            <Stack
-                              align="center"
-                              aria-label={`Bewertung: ${rating} von 5 Sternen`}
-                              bg="blackAlpha.700"
-                              bottom={2}
-                              color="yellow.300"
-                              direction="row"
-                              gap={0}
-                              position="absolute"
-                              px={2}
-                              py={1}
-                              right={2}
-                              role="img"
-                              rounded="md"
-                            >
-                              {Array.from({ length: 5 }, (_, index) => (
-                                <LuStar
-                                  aria-hidden="true"
-                                  fill={
-                                    index < rating ? 'currentColor' : 'none'
-                                  }
-                                  key={index}
-                                  size={16}
-                                />
-                              ))}
-                            </Stack>
-                          )}
-                        </Box>
-                      ) : (
-                        recipeImage
-                      )}
-                      <Box flex="1" minW={0}>
-                        {view === 'tiles' ? (
-                          <>
-                            <Stack align="center" direction="row" gap={2}>
-                              <Text
-                                flex="1"
-                                fontWeight="semibold"
-                                minW={0}
-                                overflow="hidden"
-                                textOverflow="ellipsis"
-                                whiteSpace="nowrap"
-                              >
-                                {recipe.name}
-                              </Text>
-                              {recipe.difficulty && (
-                                <Badge
-                                  colorPalette={
-                                    difficultyColorPalettes[recipe.difficulty]
-                                  }
-                                  flexShrink={0}
-                                  variant="subtle"
-                                >
-                                  {difficultyLabels[recipe.difficulty]}
-                                </Badge>
-                              )}
-                            </Stack>
-                            <Text color="fg.muted" fontSize="sm" mt={1}>
-                              {recipeCategories.find(
-                                ({ id }) => id === recipe.category,
-                              )?.name ?? 'Keine Kategorie'}
-                            </Text>
-                          </>
-                        ) : (
-                          <>
-                            <Stack
-                              align="center"
-                              direction="row"
-                              flexWrap="wrap"
-                              justifyContent="space-between"
-                            >
-                              <Text
-                                flex="1"
-                                fontWeight="semibold"
-                                minW={0}
-                                overflow="hidden"
-                                textOverflow="ellipsis"
-                                whiteSpace="nowrap"
-                              >
-                                {recipe.name}
-                              </Text>
-                              {rating != null && (
-                                <Stack
-                                  align="center"
-                                  aria-label={`Bewertung: ${rating} von 5 Sternen`}
-                                  color="yellow.300"
-                                  direction="row"
-                                  flexShrink={0}
-                                  gap={0}
-                                  ml="auto"
-                                  role="img"
-                                >
-                                  {Array.from({ length: 5 }, (_, index) => (
-                                    <LuStar
-                                      aria-hidden="true"
-                                      fill={
-                                        index < rating ? 'currentColor' : 'none'
-                                      }
-                                      key={index}
-                                      size={16}
-                                    />
-                                  ))}
-                                </Stack>
-                              )}
-                            </Stack>
-                            <Stack
-                              align="center"
-                              direction="row"
-                              flexWrap="wrap"
-                              gap={2}
-                              mt={1}
-                            >
-                              <Text color="fg.muted" fontSize="sm">
-                                {recipeCategories.find(
-                                  ({ id }) => id === recipe.category,
-                                )?.name ?? 'Keine Kategorie'}
-                              </Text>
-                              {recipe.difficulty && (
-                                <Badge
-                                  colorPalette={
-                                    difficultyColorPalettes[recipe.difficulty]
-                                  }
-                                  flexShrink={0}
-                                  ml="auto"
-                                  variant="subtle"
-                                >
-                                  {difficultyLabels[recipe.difficulty]}
-                                </Badge>
-                              )}
-                            </Stack>
-                            {recipeActions}
-                          </>
+                      <Box position="relative">
+                        {recipeImage}
+                        {rating != null && (
+                          <Stack
+                            align="center"
+                            aria-label={`Bewertung: ${rating} von 5 Sternen`}
+                            bg="blackAlpha.700"
+                            bottom={2}
+                            color="yellow.300"
+                            direction="row"
+                            gap={0}
+                            position="absolute"
+                            px={2}
+                            py={1}
+                            right={2}
+                            role="img"
+                            rounded="md"
+                          >
+                            {Array.from({ length: 5 }, (_, index) => (
+                              <LuStar
+                                aria-hidden="true"
+                                fill={index < rating ? 'currentColor' : 'none'}
+                                key={index}
+                                size={16}
+                              />
+                            ))}
+                          </Stack>
                         )}
                       </Box>
-                      {view === 'tiles' && recipeActions}
+                      <Box flex="1" minW={0}>
+                        <Stack align="center" direction="row" gap={2}>
+                          <Text
+                            flex="1"
+                            fontWeight="semibold"
+                            minW={0}
+                            overflow="hidden"
+                            textOverflow="ellipsis"
+                            whiteSpace="nowrap"
+                          >
+                            {recipe.name}
+                          </Text>
+                          {recipe.difficulty && (
+                            <Badge
+                              colorPalette={
+                                difficultyColorPalettes[recipe.difficulty]
+                              }
+                              flexShrink={0}
+                              variant="subtle"
+                            >
+                              {difficultyLabels[recipe.difficulty]}
+                            </Badge>
+                          )}
+                        </Stack>
+                        <Text color="fg.muted" fontSize="sm" mt={1}>
+                          {recipeCategories.find(
+                            ({ id }) => id === recipe.category,
+                          )?.name ?? 'Keine Kategorie'}
+                        </Text>
+                      </Box>
+                      {recipeActions}
                     </Stack>
                   </Box>
                 )

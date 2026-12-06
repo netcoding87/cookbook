@@ -7,14 +7,14 @@ changes between users.
 
 ## Requirements
 
-### Requirement: View recipes
+### Requirement: View synchronized recipes in tiles
 
 The system SHALL display only a signed-in user's saved recipes with their
 names, categories, ratings, difficulty, and optional images, and synchronize
 changes from that user's other clients. Recipe synchronization SHALL follow
 the current authenticated session across account changes. Users SHALL be able
-to browse recipes in list or tile views and filter them by category,
-difficulty, minimum rating, and tags, and sort them by title or rating.
+to browse recipes in a tile view and filter them by category, difficulty,
+minimum rating, and tags, and sort them by title or rating.
 
 #### Scenario: Saved recipes
 
@@ -48,12 +48,12 @@ difficulty, minimum rating, and tags, and sort them by title or rating.
 - **WHEN** an authenticated recipe synchronization response is received
 - **THEN** caches MUST NOT store it for reuse by a later session
 
-#### Scenario: Default recipe view
+#### Scenario: Recipe view
 
 - **WHEN** a signed-in user opens the recipe list
 - **THEN** recipes are displayed in a tile view
-- **AND** the user can switch to a list view
-- **AND** the view selection and filters are not retained after leaving the list
+- **AND** no controls to switch layouts are displayed
+- **AND** filters are not retained after leaving the list
 
 #### Scenario: Sort recipes
 
@@ -62,6 +62,7 @@ difficulty, minimum rating, and tags, and sort them by title or rating.
 - **AND** the user can sort by title or rating in ascending or descending order
 - **AND** recipes without a rating appear after rated recipes in either rating order
 - **AND** sorting is selected using a radio menu with a dropdown indicator
+- **AND** the sort control appears before the filter controls
 
 #### Scenario: Expand recipe filters
 
@@ -74,20 +75,21 @@ difficulty, minimum rating, and tags, and sort them by title or rating.
 - **AND** filter headings have consistent styling and the minimum rating group is labeled "Bewertung"
 - **AND** filter checkboxes and radio controls use the outline variant
 
-#### Scenario: Switch recipe layout
+#### Scenario: Create a recipe from the overview
 
-- **WHEN** a signed-in user views the sort controls
-- **THEN** accessible icon buttons beside the sort control switch between tile and list views
+- **WHEN** a signed-in user views the overview controls
+- **THEN** the "Rezept anlegen" action appears to the right of the filter controls
+- **AND** it opens the recipe creation form
 
-#### Scenario: Recipe details in either view
+#### Scenario: Recipe details
 
-- **WHEN** a recipe is displayed in the list or tile view
+- **WHEN** a recipe is displayed in the tile view
 - **THEN** its title, category, rating, and difficulty are shown
 - **AND** its saved image is shown when available
 
 #### Scenario: Recipe without an image
 
-- **WHEN** a recipe without a saved image is displayed in either view
+- **WHEN** a recipe without a saved image is displayed
 - **THEN** a neutral image placeholder with an icon and no visible text is shown
 
 #### Scenario: Filter recipes
@@ -110,7 +112,7 @@ difficulty, minimum rating, and tags, and sort them by title or rating.
 - **WHEN** a signed-in user opens the recipe list
 - **THEN** the introductory text "Deine Rezepte an einem Ort." is not displayed
 
-### Requirement: Present recipe tiles
+### Requirement: Present recipe tile metadata and actions
 
 The system SHALL present recipe metadata and actions in tile view without
 field labels, while keeping optional metadata absent when it has no value.
@@ -137,40 +139,6 @@ field labels, while keeping optional metadata absent when it has no value.
 - **WHEN** a recipe is shown in tile view
 - **THEN** its edit and delete buttons appear below the tile content
 - **AND** the buttons are side by side and each occupies half of the available width
-
-#### Scenario: Keep list view unchanged
-
-- **WHEN** a recipe is shown in list view
-- **THEN** its existing responsive layout and image placement remain unchanged
-- **AND** its edit and delete buttons remain side by side
-- **AND** its buttons appear below its metadata with additional separation
-- **AND** its metadata follows the list-view presentation requirements
-
-### Requirement: Present recipe list metadata
-
-The system SHALL show list-view metadata without field labels while preserving
-the list's existing layout and image placement.
-
-#### Scenario: Show recipe list metadata
-
-- **WHEN** a recipe with a rating, difficulty, and category is shown in list view
-- **THEN** its title and rating appear on the same row, with the rating at the far right
-- **AND** its title remains on one line and is truncated with an ellipsis when needed
-- **AND** the title-and-rating row may wrap on narrow screens without wrapping the title
-- **AND** its category and difficulty appear on the same row below the title
-- **AND** its difficulty badge appears at the far right of the category row
-- **AND** the category-and-difficulty row may wrap on narrow screens
-- **AND** its category appears in smaller, lighter-weight text without a field label
-- **AND** its rating appears as five stars, not numeric text, with an accessible rating label
-- **AND** its difficulty appears in a subtle badge without a field label
-- **AND** easy, medium, and hard badges use green, yellow, and red respectively
-- **AND** its edit and delete buttons appear side by side below the metadata with additional separation
-
-#### Scenario: Omit unset list metadata
-
-- **WHEN** a recipe with no rating or difficulty is shown in list view
-- **THEN** no rating stars or difficulty badge are shown
-- **AND** its category remains visible, or "Keine Kategorie" is shown when unset
 
 ### Requirement: Create recipes
 

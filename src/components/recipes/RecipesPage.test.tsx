@@ -26,6 +26,8 @@ const mocks = vi.hoisted(() => ({
   blocker: vi.fn(),
   navigate: vi.fn(),
   setFeedback: vi.fn(),
+  isLoading: false,
+  isError: false,
   joditConfig: null as { buttons?: Array<string>; width?: string } | null,
   syncError: null as string | null,
   recipes: [
@@ -90,8 +92,8 @@ vi.mock('@tanstack/react-router', async () => {
 vi.mock('@tanstack/react-db', () => ({
   useLiveQuery: () => ({
     data: mocks.recipes,
-    isLoading: false,
-    isError: false,
+    isLoading: mocks.isLoading,
+    isError: mocks.isError,
   }),
 }))
 vi.mock('@/db/collections', () => ({
@@ -112,6 +114,8 @@ afterEach(() => {
   vi.restoreAllMocks()
   vi.clearAllMocks()
   vi.unstubAllGlobals()
+  mocks.isLoading = false
+  mocks.isError = false
   mocks.syncError = null
 })
 
@@ -124,12 +128,12 @@ beforeEach(() => {
   })
 })
 
-function renderListPage() {
+function renderListPage(feedbackMessage = '') {
   return render(
     <ChakraProvider value={defaultSystem}>
       <RecipeDraftContext.Provider value={{ current: null }}>
         <RecipeFeedbackContext.Provider
-          value={{ message: '', setMessage: mocks.setFeedback }}
+          value={{ message: feedbackMessage, setMessage: mocks.setFeedback }}
         >
           <RecipesPage scope={createRecipeScope('test-session')} />
         </RecipeFeedbackContext.Provider>
@@ -176,7 +180,7 @@ describe('RecipesPage', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('shows view-specific metadata and preserves recipe actions', async () => {
+  it('shows recipe tile metadata and preserves recipe actions', () => {
     const longTitle =
       'A very long recipe title that should be truncated on a single line'
     mocks.recipes = [
@@ -226,11 +230,14 @@ describe('RecipesPage', () => {
     }
 
     expect(
-      screen.getByRole('button', { name: 'Kachelansicht' }),
-    ).toHaveAttribute('aria-pressed', 'true')
+      screen.queryByRole('group', { name: 'Rezeptansicht' }),
+    ).not.toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Listenansicht' }),
-    ).toHaveAttribute('aria-pressed', 'false')
+      screen.queryByRole('button', { name: 'Kachelansicht' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Listenansicht' }),
+    ).not.toBeInTheDocument()
     expect(screen.getByRole('img', { name: longTitle })).toHaveAttribute(
       'loading',
       'lazy',
@@ -316,119 +323,6 @@ describe('RecipesPage', () => {
     expect(
       getRecipeCard('Unrated placeholder').queryByText('Schwer'),
     ).not.toBeInTheDocument()
-
-    await userEvent.click(screen.getByRole('button', { name: 'Listenansicht' }))
-
-    expect(
-      screen.getByRole('button', { name: 'Listenansicht' }),
-    ).toHaveAttribute('aria-pressed', 'true')
-    expect(
-      screen.getByRole('button', { name: 'Kachelansicht' }),
-    ).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.getByRole('img', { name: longTitle })).toHaveAttribute(
-      'loading',
-      'lazy',
-    )
-    expect(
-      screen.getByRole('img', { name: 'Unrated placeholder: kein Bild' }),
-    ).toBeVisible()
-    const listRating = getRecipeCard(longTitle).getByRole('img', {
-      name: 'Bewertung: 4 von 5 Sternen',
-    })
-    const listRatingWithoutImage = getRecipeCard('Rated placeholder').getByRole(
-      'img',
-      { name: 'Bewertung: 2 von 5 Sternen' },
-    )
-    expect(listRating.querySelectorAll('svg')).toHaveLength(5)
-    expect(listRatingWithoutImage.querySelectorAll('svg')).toHaveLength(5)
-    const titleRow = getRecipeCard(longTitle)
-      .getByText(longTitle)
-      .closest('.chakra-stack')
-    if (!titleRow) throw new Error('Expected list title row')
-    expect(titleRow).toContainElement(listRating)
-    expect(listRating).toHaveStyle({ marginLeft: 'auto' })
-    expect(titleRow).toHaveStyle({ flexWrap: 'wrap' })
-    const categoryRow = getRecipeCard(longTitle)
-      .getByText('Sonstiges')
-      .closest('.chakra-stack')
-    if (!categoryRow) throw new Error('Expected list category row')
-    expect(categoryRow).toContainElement(
-      getRecipeCard(longTitle).getByText('Mittel'),
-    )
-    expect(categoryRow).toHaveStyle({ flexWrap: 'wrap' })
-    expect(getRecipeCard(longTitle).getByText('Mittel')).toHaveStyle({
-      marginLeft: 'auto',
-    })
-    for (const [recipeName, difficulty, palette] of [
-      [longTitle, 'Mittel', 'yellow'],
-      ['Rated placeholder', 'Einfach', 'green'],
-      ['Unrated image', 'Schwer', 'red'],
-    ]) {
-      expect(
-        getComputedStyle(
-          getRecipeCard(recipeName).getByText(difficulty),
-        ).getPropertyValue('--chakra-colors-color-palette-subtle'),
-      ).toBe(`var(--chakra-colors-${palette}-subtle)`)
-    }
-    expect(getRecipeCard(longTitle).getByText('Sonstiges')).toBeVisible()
-    expect(getRecipeCard('Rated placeholder').getByText('Dips')).toBeVisible()
-    expect(
-      getRecipeCard('Unrated placeholder').getByText('Keine Kategorie'),
-    ).toBeVisible()
-    expect(getRecipeCard(longTitle).getByText('Mittel')).toBeVisible()
-    expect(
-      getRecipeCard('Rated placeholder').getByText('Einfach'),
-    ).toBeVisible()
-    expect(getRecipeCard('Unrated image').getByText('Schwer')).toBeVisible()
-    expect(
-      getRecipeCard('Unrated placeholder').queryByRole('img', {
-        name: /Bewertung: \d von 5 Sternen/,
-      }),
-    ).not.toBeInTheDocument()
-    expect(
-      getRecipeCard('Unrated placeholder').queryByText('Einfach'),
-    ).not.toBeInTheDocument()
-    expect(
-      getRecipeCard('Unrated placeholder').queryByText('Keine Bewertung'),
-    ).not.toBeInTheDocument()
-    expect(
-      getRecipeCard('Unrated image').queryByRole('img', {
-        name: /Bewertung: \d von 5 Sternen/,
-      }),
-    ).not.toBeInTheDocument()
-    expect(screen.queryByText('Kategorie: Sonstiges')).not.toBeInTheDocument()
-    expect(screen.queryByText('Bewertung: 4 / 5')).not.toBeInTheDocument()
-    expect(screen.queryByText('Schwierigkeit: Mittel')).not.toBeInTheDocument()
-    const listEditAction = getRecipeCard(longTitle).getByRole('link', {
-      name: 'Bearbeiten',
-    })
-    const listDeleteAction = getRecipeCard(longTitle).getByRole('button', {
-      name: `${longTitle} löschen`,
-    })
-    expect(listEditAction).toBeVisible()
-    expect(listDeleteAction).toBeVisible()
-    const listActions = listEditAction.parentElement
-    if (!listActions) throw new Error('Expected list actions stack')
-    expect(listActions).toContainElement(listDeleteAction)
-    expect(listActions).toHaveStyle({ flexDirection: 'row' })
-    expect(categoryRow.nextElementSibling).toBe(listActions)
-    expect(listActions).toHaveStyle({
-      marginTop: 'var(--chakra-spacing-4)',
-    })
-    expect(screen.getByText(longTitle)).toHaveStyle({
-      overflow: 'hidden',
-      textOverflow: 'ellipsis',
-      whiteSpace: 'nowrap',
-    })
-
-    await userEvent.click(screen.getByRole('button', { name: 'Kachelansicht' }))
-
-    expect(
-      screen.getByRole('button', { name: 'Kachelansicht' }),
-    ).toHaveAttribute('aria-pressed', 'true')
-    expect(
-      screen.getByRole('button', { name: 'Listenansicht' }),
-    ).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('combines filters, includes descendant categories, excludes unrated recipes, and requires every selected tag', async () => {
@@ -687,14 +581,86 @@ describe('RecipesPage', () => {
     expect(within(sortedRecipes[2]).getByText('Apple')).toBeVisible()
   })
 
+  it('places recipe creation after filtering and clears feedback on click', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    mocks.delete.mockImplementation(() => ({
+      isPersisted: { promise: Promise.reject(new Error('Deletion failed')) },
+    }))
+    renderListPage('Previous save feedback')
+
+    const createLink = screen.getByRole('link', { name: 'Rezept anlegen' })
+    const sortButton = screen.getByRole('button', { name: 'Sortieren' })
+    const filterButton = screen.getByRole('button', { name: 'Filter' })
+    expect(createLink).toHaveAttribute('href', '/new')
+    expect(createLink.parentElement).toBe(filterButton.parentElement)
+    expect(sortButton.parentElement?.nextElementSibling).toBe(
+      filterButton.parentElement,
+    )
+    expect(filterButton.parentElement?.lastElementChild).toBe(createLink)
+    expect(filterButton.parentElement).toHaveStyle({
+      justifyContent: 'flex-end',
+    })
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Previous save feedback',
+    )
+    await userEvent.click(filterButton)
+    await userEvent.click(screen.getByRole('checkbox', { name: 'vegan' }))
+    expect(
+      screen.getByRole('button', { name: 'Filter zurücksetzen' }),
+    ).toBeVisible()
+    expect(createLink.parentElement?.lastElementChild).toBe(createLink)
+    await userEvent.click(screen.getByRole('button', { name: 'Suppe löschen' }))
+    const dialog = await screen.findByRole('alertdialog')
+    await userEvent.click(
+      within(dialog).getByRole('button', {
+        name: 'Rezept endgültig löschen',
+      }),
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Das Rezept konnte nicht gelöscht werden.',
+    )
+
+    createLink.addEventListener('click', (event) => event.preventDefault(), {
+      once: true,
+    })
+    await userEvent.click(createLink)
+    expect(mocks.setFeedback).toHaveBeenCalledWith('')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    [
+      'loading',
+      () => {
+        mocks.isLoading = true
+      },
+    ],
+    [
+      'recipe load errors',
+      () => {
+        mocks.isError = true
+      },
+    ],
+    [
+      'synchronization errors',
+      () => {
+        mocks.syncError = 'Sync failed'
+      },
+    ],
+  ] as const)('disables recipe creation during %s', (_state, configure) => {
+    configure()
+    renderListPage()
+
+    expect(
+      screen.getByRole('link', { name: 'Rezept anlegen' }),
+    ).toHaveAttribute('aria-disabled', 'true')
+  })
+
   it('confirms deletion of only the selected recipe when names are identical', async () => {
     mocks.delete.mockReturnValue({
       isPersisted: { promise: Promise.resolve() },
     })
     renderListPage()
-    expect(
-      screen.getByRole('link', { name: 'Rezept anlegen' }),
-    ).toHaveAttribute('href', '/new')
     expect(
       screen.getAllByRole('link', { name: 'Bearbeiten' })[1],
     ).toHaveAttribute('href', `/${mocks.recipes[1].id}/edit`)
