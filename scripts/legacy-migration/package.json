@@ -1,0 +1,13 @@
+{
+  "name": "cookbook-legacy-migration",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node --import tsx migrate.mjs"
+  },
+  "dependencies": {
+    "@seald-io/nedb": "^4.1.2",
+    "pg": "^8.11.0",
+    "tsx": "^4.0.0"
+  }
+}
