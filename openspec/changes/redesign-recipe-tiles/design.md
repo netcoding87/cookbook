@@ -30,13 +30,17 @@ saved image use a neutral placeholder.
 - Render the title and optional difficulty badge in one flexible row. Allow the
   title to shrink and truncate on a single line, while keeping the badge from
   shrinking or wrapping.
-- Place the category below that row using lighter text. Omit the difficulty
-  badge and rating when those optional values are unset; do not show field
-  labels in tile metadata.
-- Position the existing numeric rating (`n / 5`) at the bottom-right of the
-  image area. Use the same position over the neutral placeholder when no saved
-  image is available, so ratings remain consistently located. Keep the text
-  legible against either background.
+- Place the category close below that row using smaller, lighter text. Omit the
+  difficulty badge and rating when those optional values are unset; do not show
+  field labels in tile metadata.
+- Render the rating as five stars at the bottom-right of the image area, with
+  filled stars indicating its value. Use the same position over the neutral
+  placeholder when no saved image is available. Keep the stars legible against
+  either background.
+- Use the subtle badge variant for the optional difficulty label.
+- Set the difficulty badge palette to green for easy, yellow for medium, and
+  red for hard. Add spacing above the tile action row so it is distinct from
+  the category.
 - Render the edit and delete actions in a row below the tile content, with
   equal widths. Retain their existing labels and behavior.
 
@@ -44,8 +48,8 @@ saved image use a neutral placeholder.
 
 - **A long title may leave little room beside the difficulty badge** → Keep
   the title to one line, truncate it, and prevent the badge from shrinking.
-- **Rating text may be hard to read over some recipe images** → Use a
-  contrasting treatment for the overlay text.
+- **Rating stars may be hard to read over some recipe images** → Use a
+  contrasting treatment for the overlay.
 - **Tile-specific content can diverge from list content** → Keep the existing
   list presentation intact and cover both views in focused tests.
 

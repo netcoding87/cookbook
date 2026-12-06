@@ -8,10 +8,12 @@ field labels, while keeping optional metadata absent when it has no value.
 
 #### Scenario: Show recipe tile metadata
 - **WHEN** a recipe with a rating, difficulty, and category is shown in tile view
-- **THEN** its rating appears at the bottom-right of its image
-- **AND** its difficulty appears in an outline badge beside its title
+- **THEN** its rating appears as stars at the bottom-right of its image, not as text
+- **AND** its difficulty appears in a subtle badge beside its title
+- **AND** easy, medium, and hard badges use green, yellow, and red respectively
 - **AND** its title stays on one line and is truncated when it does not fit
-- **AND** its category appears below the title in lighter-weight text
+- **AND** its category appears close below the title in smaller, lighter-weight text
+- **AND** extra space separates the category from the tile actions
 - **AND** no field labels are shown for the rating, difficulty, or category
 
 #### Scenario: Omit unset tile metadata

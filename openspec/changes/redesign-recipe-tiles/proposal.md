@@ -9,13 +9,14 @@ clearer visual hierarchy.
 
 ## What Changes
 
-- Show a recipe's rating at the bottom-right of its image in tile view.
-- Show difficulty as an outline badge beside the title, keeping the title on
-  one line and truncating it when necessary.
-- Show the category below the title in lighter-weight text, without metadata
-  labels.
+- Show a recipe's rating as stars at the bottom-right of its image in tile view.
+- Show difficulty as a subtle badge beside the title, keeping the title on
+  one line and truncating it when necessary; distinguish easy, medium, and hard
+  with green, yellow, and red.
+- Show the category close below the title in smaller, lighter-weight text,
+  without metadata labels.
 - Place the edit and delete buttons below the tile content, side by side at
-  equal widths.
+  equal widths, with extra space below the category.
 - Keep tile metadata absent when an optional rating or difficulty is unset.
 - Leave the list view unchanged.
 

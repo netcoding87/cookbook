@@ -176,10 +176,13 @@ describe('RecipesPage', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('shows recipe details in the default tile view and switchable list view', async () => {
+  it('shows tile-only metadata and actions while keeping list details unchanged', async () => {
+    const longTitle =
+      'A very long recipe title that should be truncated on a single line'
     mocks.recipes = [
       {
         ...mocks.recipes[0],
+        name: longTitle,
         category: '10',
         difficulty: 'medium',
         hasImage: true,
@@ -187,14 +190,40 @@ describe('RecipesPage', () => {
       },
       {
         ...mocks.recipes[1],
+        name: 'Unrated placeholder',
         category: '11',
-        difficulty: 'easy',
+        difficulty: null,
         hasImage: false,
         rating: null,
       },
+      recipeWithDetails(
+        'e0ad6b0a-a003-40b5-b9a2-65a832f0be82',
+        'Rated placeholder',
+        {
+          category: '11',
+          difficulty: 'easy',
+          hasImage: false,
+          rating: 2,
+        },
+      ),
+      recipeWithDetails(
+        'f0ad6b0a-a003-40b5-b9a2-65a832f0be82',
+        'Unrated image',
+        {
+          category: '10',
+          difficulty: 'hard',
+          hasImage: true,
+          rating: null,
+        },
+      ),
     ]
 
     renderListPage()
+    const getRecipeCard = (recipeName: string) => {
+      const card = screen.getByText(recipeName).closest('li')
+      if (!card) throw new Error(`Expected recipe tile for ${recipeName}`)
+      return within(card)
+    }
 
     expect(
       screen.getByRole('button', { name: 'Kachelansicht' }),
@@ -202,21 +231,89 @@ describe('RecipesPage', () => {
     expect(
       screen.getByRole('button', { name: 'Listenansicht' }),
     ).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.getByRole('img', { name: 'Suppe' })).toHaveAttribute(
+    expect(screen.getByRole('img', { name: longTitle })).toHaveAttribute(
       'loading',
       'lazy',
     )
-    expect(screen.getByRole('img', { name: 'Suppe: kein Bild' })).toBeVisible()
-    expect(screen.getByRole('img', { name: 'Suppe: kein Bild' })).toContainHTML(
-      '<svg',
-    )
+    expect(
+      screen.getByRole('img', { name: 'Unrated placeholder: kein Bild' }),
+    ).toBeVisible()
+    expect(
+      screen.getByRole('img', { name: 'Rated placeholder: kein Bild' }),
+    ).toContainHTML('<svg')
     expect(screen.queryByText('Kein Bild')).not.toBeInTheDocument()
-    expect(screen.getByText('Kategorie: Sonstiges')).toBeVisible()
-    expect(screen.getByText('Bewertung: 4 / 5')).toBeVisible()
-    expect(screen.getByText('Schwierigkeit: Mittel')).toBeVisible()
-    expect(screen.getByText('Kategorie: Dips')).toBeVisible()
-    expect(screen.getByText('Bewertung: Keine Bewertung')).toBeVisible()
-    expect(screen.getByText('Schwierigkeit: Einfach')).toBeVisible()
+    const fourStarRating = getRecipeCard(longTitle).getByRole('img', {
+      name: 'Bewertung: 4 von 5 Sternen',
+    })
+    const twoStarRating = getRecipeCard('Rated placeholder').getByRole('img', {
+      name: 'Bewertung: 2 von 5 Sternen',
+    })
+    expect(fourStarRating.querySelectorAll('svg')).toHaveLength(5)
+    expect(twoStarRating.querySelectorAll('svg')).toHaveLength(5)
+    expect(fourStarRating).not.toHaveTextContent('4 / 5')
+    expect(twoStarRating).not.toHaveTextContent('2 / 5')
+    expect(screen.queryByText('Bewertung: 4 / 5')).not.toBeInTheDocument()
+    expect(screen.queryByText('Kategorie: Sonstiges')).not.toBeInTheDocument()
+    expect(screen.queryByText('Schwierigkeit: Mittel')).not.toBeInTheDocument()
+    expect(getRecipeCard(longTitle).getByText('Sonstiges')).toBeVisible()
+    expect(getRecipeCard('Unrated placeholder').getByText('Dips')).toBeVisible()
+    expect(getRecipeCard(longTitle).getByText('Mittel')).toBeVisible()
+    expect(
+      getRecipeCard('Rated placeholder').getByText('Einfach'),
+    ).toBeVisible()
+    expect(getRecipeCard('Unrated image').getByText('Schwer')).toBeVisible()
+    for (const [recipeName, difficulty, palette] of [
+      [longTitle, 'Mittel', 'yellow'],
+      ['Rated placeholder', 'Einfach', 'green'],
+      ['Unrated image', 'Schwer', 'red'],
+    ]) {
+      expect(
+        getComputedStyle(
+          getRecipeCard(recipeName).getByText(difficulty),
+        ).getPropertyValue('--chakra-colors-color-palette-subtle'),
+      ).toBe(`var(--chakra-colors-${palette}-subtle)`)
+    }
+    expect(getRecipeCard(longTitle).getByText('Sonstiges')).toHaveStyle({
+      fontSize: 'var(--chakra-font-sizes-sm)',
+      marginTop: 'var(--chakra-spacing-1)',
+    })
+    expect(screen.queryByText('Keine Angabe')).not.toBeInTheDocument()
+    expect(screen.getByText(longTitle)).toHaveStyle({
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      whiteSpace: 'nowrap',
+    })
+
+    expect(
+      getRecipeCard(longTitle).getByRole('link', { name: 'Bearbeiten' }),
+    ).toHaveStyle({ flex: '1' })
+    expect(
+      getRecipeCard(longTitle).getByRole('button', {
+        name: `${longTitle} löschen`,
+      }),
+    ).toHaveStyle({ flex: '1' })
+    const tileActions = getRecipeCard(longTitle).getByRole('link', {
+      name: 'Bearbeiten',
+    }).parentElement
+    expect(tileActions).toHaveStyle({
+      marginTop: 'var(--chakra-spacing-4)',
+    })
+    for (const recipeName of ['Unrated placeholder', 'Unrated image']) {
+      expect(
+        getRecipeCard(recipeName).queryByRole('img', {
+          name: /Bewertung: \d von 5 Sternen/,
+        }),
+      ).not.toBeInTheDocument()
+    }
+    expect(
+      getRecipeCard('Unrated placeholder').queryByText('Einfach'),
+    ).not.toBeInTheDocument()
+    expect(
+      getRecipeCard('Unrated placeholder').queryByText('Mittel'),
+    ).not.toBeInTheDocument()
+    expect(
+      getRecipeCard('Unrated placeholder').queryByText('Schwer'),
+    ).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Listenansicht' }))
 
@@ -226,20 +323,21 @@ describe('RecipesPage', () => {
     expect(
       screen.getByRole('button', { name: 'Kachelansicht' }),
     ).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.getByRole('img', { name: 'Suppe' })).toHaveAttribute(
+    expect(screen.getByRole('img', { name: longTitle })).toHaveAttribute(
       'loading',
       'lazy',
     )
-    expect(screen.getByRole('img', { name: 'Suppe: kein Bild' })).toBeVisible()
-    expect(screen.getByRole('img', { name: 'Suppe: kein Bild' })).toContainHTML(
-      '<svg',
-    )
-    expect(screen.getByText('Kategorie: Sonstiges')).toBeVisible()
+    expect(
+      screen.getByRole('img', { name: 'Unrated placeholder: kein Bild' }),
+    ).toBeVisible()
+    expect(screen.getAllByText('Kategorie: Sonstiges')).toHaveLength(2)
     expect(screen.getByText('Bewertung: 4 / 5')).toBeVisible()
     expect(screen.getByText('Schwierigkeit: Mittel')).toBeVisible()
-    expect(screen.getByText('Kategorie: Dips')).toBeVisible()
-    expect(screen.getByText('Bewertung: Keine Bewertung')).toBeVisible()
+    expect(screen.getAllByText('Kategorie: Dips')).toHaveLength(2)
+    expect(screen.getByText('Bewertung: 2 / 5')).toBeVisible()
     expect(screen.getByText('Schwierigkeit: Einfach')).toBeVisible()
+    expect(screen.getAllByText('Bewertung: Keine Bewertung')).toHaveLength(2)
+    expect(screen.getAllByText('Schwierigkeit: Keine Angabe')).toHaveLength(1)
 
     await userEvent.click(screen.getByRole('button', { name: 'Kachelansicht' }))
 
