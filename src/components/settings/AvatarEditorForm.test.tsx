@@ -77,8 +77,10 @@ describe('AvatarEditorForm', () => {
       await user.click(screen.getByRole('button', { name: 'Bearbeiten' }))
       await user.upload(fileInput(), new File(['image'], 'avatar', { type }))
       expect(screen.getByText('Avatar preview')).toBeVisible()
-      expect(screen.getByRole('slider', { name: 'Zoom' })).toBeVisible()
-      expect(screen.getByRole('slider', { name: 'Drehung' })).toBeVisible()
+      expect(await screen.findByRole('slider', { name: 'Zoom' })).toBeVisible()
+      expect(
+        await screen.findByRole('slider', { name: 'Drehung' }),
+      ).toBeVisible()
       await user.click(screen.getByRole('button', { name: 'Avatar speichern' }))
       expect(onSave).toHaveBeenCalledOnce()
       expect(onSave.mock.calls[0][0]).toBeInstanceOf(Blob)
