@@ -164,6 +164,18 @@ rebuild the Docker image) to include the replacement.
    docker compose logs postgres electric
    ```
 
+   Optionally, seed ten sample recipes for an existing account:
+
+   ```bash
+   npm run db:seed -- user@example.com
+   ```
+
+   On a fresh setup, first start the app as described below and register an
+   account, then run this command with that account's email. The command uses
+   `DATABASE_URL` from the environment or `.env` and accepts only local
+   PostgreSQL URLs without query parameters. Repeating it preserves existing
+   sample recipes and restores missing ones.
+
 6. **Start the development server**
 
    ```bash

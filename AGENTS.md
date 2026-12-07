@@ -47,6 +47,8 @@ dependencies, commands, or conventions change.
 - Co-locate focused Vitest tests with the code they exercise. Before completing
   a change, run `npm run test`, `npm run typecheck`, `npm run lint`,
   `npm run format`, and `npm run build` as applicable.
+- Use `npm run db:seed -- <email>` only with a local PostgreSQL URL and an
+  existing user; it adds missing sample recipes without overwriting existing ones.
 - Do not edit `src/routeTree.gen.ts` or Drizzle-generated migration metadata by
   hand. Generate and commit schema migrations.
 - Keep production `docker-compose.yaml` independent of the local PostgreSQL
