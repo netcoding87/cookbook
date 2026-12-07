@@ -16,7 +16,13 @@ import {
 } from '@chakra-ui/react'
 import { useLiveQuery } from '@tanstack/react-db'
 import { Link as RouterLink } from '@tanstack/react-router'
-import { LuChevronDown, LuFilter, LuImage, LuStar } from 'react-icons/lu'
+import {
+  LuChevronDown,
+  LuFilter,
+  LuImage,
+  LuPlus,
+  LuStar,
+} from 'react-icons/lu'
 import { RecipeFeedbackContext } from './RecipeFeedbackContext'
 import type { RecipeScope } from '@/db/collections'
 import {
@@ -131,15 +137,16 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
           </Heading>
           <Stack borderBottomWidth="1px" gap={0} mb={4}>
             <Stack
-              alignItems={{ base: 'stretch', md: 'center' }}
-              direction={{ base: 'column', md: 'row' }}
+              alignItems="center"
+              direction="row"
+              gap={0}
               justifyContent="space-between"
               py={3}
             >
-              <Stack alignItems="center" direction="row" flexWrap="wrap">
+              <Stack alignItems="center" direction="row">
                 <Menu.Root positioning={{ placement: 'bottom-end' }}>
                   <Menu.Trigger asChild>
-                    <Button variant="plain">
+                    <Button minH={11} px={{ base: 2, md: 4 }} variant="plain">
                       Sortieren
                       <LuChevronDown aria-hidden="true" />
                     </Button>
@@ -171,34 +178,24 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
               <Stack
                 alignItems="center"
                 direction="row"
-                flexWrap="wrap"
+                gap={{ base: 0, md: 2 }}
                 justifyContent="flex-end"
               >
                 <Button
                   aria-controls="recipe-filters"
                   aria-expanded={filtersOpen}
+                  minH={11}
                   onClick={() => setFiltersOpen((open) => !open)}
+                  px={{ base: 2, md: 4 }}
                   variant="plain"
                 >
                   <LuFilter aria-hidden="true" />
                   Filter{activeFilterCount > 0 && ` (${activeFilterCount})`}
                 </Button>
-                {activeFilterCount > 0 && (
-                  <Button
-                    onClick={() => {
-                      setCategoryFilter([])
-                      setDifficultyFilter([])
-                      setMinimumRatingFilter('')
-                      setSelectedTags([])
-                    }}
-                    variant="plain"
-                  >
-                    Filter zurücksetzen
-                  </Button>
-                )}
-                <Button asChild>
+                <Button asChild minH={11} minW={11} px={{ base: 0, md: 4 }}>
                   <RouterLink
                     aria-disabled={createDisabled}
+                    aria-label="Rezept anlegen"
                     data-disabled={createDisabled ? '' : undefined}
                     onClick={(event) => {
                       if (createDisabled) {
@@ -210,7 +207,12 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
                     tabIndex={createDisabled ? -1 : undefined}
                     to="/new"
                   >
-                    Rezept anlegen
+                    <Box as="span" hideFrom="md">
+                      <LuPlus aria-hidden="true" />
+                    </Box>
+                    <Box as="span" hideBelow="md">
+                      Rezept anlegen
+                    </Box>
                   </RouterLink>
                 </Button>
               </Stack>
@@ -224,6 +226,22 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
               p={4}
               pt={6}
             >
+              {activeFilterCount > 0 && (
+                <Button
+                  justifyContent="center"
+                  mb={4}
+                  onClick={() => {
+                    setCategoryFilter([])
+                    setDifficultyFilter([])
+                    setMinimumRatingFilter('')
+                    setSelectedTags([])
+                  }}
+                  variant="outline"
+                  w="full"
+                >
+                  Filter zurücksetzen
+                </Button>
+              )}
               <SimpleGrid columns={{ base: 1, md: 2, xl: 4 }} gap={4}>
                 <Box as="fieldset" minW={0}>
                   <Text as="legend" fontWeight="medium" mb={2}>

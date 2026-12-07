@@ -612,8 +612,17 @@ describe('RecipesPage', () => {
     )
     await userEvent.click(filterButton)
     await userEvent.click(screen.getByRole('checkbox', { name: 'vegan' }))
+    const filterRegion = screen.getByRole('region', { name: 'Rezeptfilter' })
     expect(
-      screen.getByRole('button', { name: 'Filter zurücksetzen' }),
+      within(filterRegion).getByRole('button', { name: 'Filter zurücksetzen' }),
+    ).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Filter (1)' }))
+    expect(
+      screen.queryByRole('button', { name: 'Filter zurücksetzen' }),
+    ).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Filter (1)' }))
+    expect(
+      within(filterRegion).getByRole('button', { name: 'Filter zurücksetzen' }),
     ).toBeVisible()
     expect(createLink.parentElement?.lastElementChild).toBe(createLink)
     createLink.addEventListener('click', (event) => event.preventDefault(), {
