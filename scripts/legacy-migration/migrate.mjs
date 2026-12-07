@@ -1,8 +1,8 @@
 import { spawn, spawnSync } from 'node:child_process'
-import { cp, lstat, mkdtemp, mkdir, rm } from 'node:fs/promises'
-import { createServer, connect } from 'node:net'
+import { cp, lstat, mkdtemp, realpath, rm } from 'node:fs/promises'
+import { createServer, connect, Socket } from 'node:net'
 import { homedir, tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { setTimeout as delay } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
@@ -10,6 +10,58 @@ import pg from 'pg'
 import { prepareImport, readDatabase } from './core.mjs'
 
 let databasePassword
+
+const legacyDatabaseNames = ['recipes', 'images', 'categories', 'measures']
+
+export function resolveLegacyDirectory(input, home) {
+  if (!input.trim()) throw new Error('Legacy data directory is required')
+  const path =
+    input === '~' || input.startsWith('~/') ? join(home, input.slice(2)) : input
+  return resolve(path)
+}
+
+export async function backupLegacyDirectory(source, backupParent) {
+  if (!(await lstat(source)).isDirectory()) {
+    throw new Error('Legacy data path must be a directory, not a symbolic link')
+  }
+  for (const name of legacyDatabaseNames) {
+    const file = join(source, `${name}.db`)
+    if (!(await lstat(file)).isFile()) {
+      throw new Error(`Legacy data file must be a regular file: ${file}`)
+    }
+  }
+  const canonicalSource = await realpath(source)
+  const canonicalParent = await realpath(backupParent)
+  const parentRelative = relative(canonicalSource, canonicalParent)
+  if (
+    !parentRelative ||
+    (parentRelative !== '..' &&
+      !parentRelative.startsWith(`..${sep}`) &&
+      !isAbsolute(parentRelative))
+  ) {
+    throw new Error(
+      'Backup directory cannot be inside the legacy data directory',
+    )
+  }
+  const backup = await mkdtemp(join(canonicalParent, '.cookbook-backup-'))
+  try {
+    await cp(source, backup, {
+      recursive: true,
+      force: false,
+      errorOnExist: true,
+      filter: async (path) => {
+        if ((await lstat(path)).isSymbolicLink()) {
+          throw new Error('Legacy backup contains a symbolic link; aborting')
+        }
+        return true
+      },
+    })
+  } catch (error) {
+    await rm(backup, { recursive: true, force: true })
+    throw error
+  }
+  return backup
+}
 
 async function question(prompt) {
   const rl = createInterface({ input: process.stdin, output: process.stdout })
@@ -80,24 +132,19 @@ async function getPort() {
   return port
 }
 
-async function tunnel(host, dbHost, dbPort, socketPath) {
-  const port = await getPort()
-  const child = spawn(
-    'ssh',
-    [
-      '-N',
-      '-T',
-      '-M',
-      '-S',
-      socketPath,
-      '-o',
-      'ExitOnForwardFailure=yes',
-      '-L',
-      `127.0.0.1:${port}:${dbHost}:${dbPort}`,
-      host,
-    ],
-    { stdio: 'inherit' },
-  )
+async function sshMaster(host, socketPath, forward) {
+  const args = [
+    '-N',
+    '-T',
+    '-M',
+    '-S',
+    socketPath,
+    '-o',
+    'ExitOnForwardFailure=yes',
+  ]
+  if (forward) args.push('-L', forward)
+  args.push(host)
+  const child = spawn('ssh', args, { stdio: 'inherit' })
   let failure
   child.once('error', (error) => {
     failure = error
@@ -105,27 +152,134 @@ async function tunnel(host, dbHost, dbPort, socketPath) {
   child.once('exit', (code) => {
     failure = new Error(`SSH tunnel exited (${code})`)
   })
+  try {
+    for (let attempt = 0; attempt < 1200; attempt++) {
+      if (failure) throw failure
+      const masterReady =
+        spawnSync('ssh', ['-S', socketPath, '-O', 'check', host], {
+          stdio: 'ignore',
+        }).status === 0
+      if (masterReady) return child
+      await delay(100)
+    }
+    throw new Error('SSH connection did not start')
+  } catch (error) {
+    child.kill()
+    throw error
+  }
+}
+
+async function tunnel(host, dbHost, dbPort, socketPath) {
+  const port = await getPort()
+  const child = await sshMaster(
+    host,
+    socketPath,
+    `127.0.0.1:${port}:${dbHost}:${dbPort}`,
+  )
   for (let attempt = 0; attempt < 1200; attempt++) {
-    if (failure) throw failure
-    const masterReady =
-      spawnSync('ssh', ['-S', socketPath, '-O', 'check', host], {
-        stdio: 'ignore',
-      }).status === 0
-    const ready =
-      masterReady &&
-      (await new Promise((resolve) => {
-        const socket = connect(port, '127.0.0.1')
-        socket.once('connect', () => {
-          socket.destroy()
-          resolve(true)
-        })
-        socket.once('error', () => resolve(false))
-      }))
+    if (child.exitCode !== null || child.signalCode !== null) {
+      throw new Error('SSH tunnel exited before it was ready')
+    }
+    const ready = await new Promise((resolve) => {
+      const socket = connect(port, '127.0.0.1')
+      socket.once('connect', () => {
+        socket.destroy()
+        resolve(true)
+      })
+      socket.once('error', () => resolve(false))
+    })
     if (ready) return { child, port }
     await delay(100)
   }
-  child.kill()
-  throw new Error('SSH tunnel did not start')
+  if (child.exitCode === null && child.signalCode === null) {
+    child.kill()
+  }
+  throw new Error('SSH tunnel is not listening')
+}
+
+export async function dockerBridge(
+  host,
+  container,
+  dbPort,
+  controlPath,
+  socketPath,
+  start = spawn,
+) {
+  if (!/^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(container)) {
+    throw new Error('Invalid Docker container name')
+  }
+  if (!/^\d+$/.test(dbPort) || Number(dbPort) < 1 || Number(dbPort) > 65535) {
+    throw new Error('Invalid PostgreSQL port')
+  }
+  const sockets = new Set()
+  const server = createServer((socket) => {
+    sockets.add(socket)
+    const child = start(
+      'ssh',
+      [
+        '-S',
+        controlPath,
+        '-T',
+        host,
+        'docker',
+        'exec',
+        '-i',
+        container,
+        'bash',
+        '-c',
+        `'command -v dd >/dev/null || { echo "dd is required in the database container" >&2; exit 1; }; exec 3<>/dev/tcp/127.0.0.1/${dbPort} || exit 1; dd bs=8192 status=none <&3 & reader=$!; trap "kill $reader 2>/dev/null || :; wait $reader 2>/dev/null || :" EXIT; trap "exit 1" HUP INT TERM; dd bs=8192 status=none >&3'`,
+      ],
+      { stdio: ['pipe', 'pipe', 'inherit'] },
+    )
+    const fail = (error) => socket.destroy(error)
+    child.once('error', fail)
+    child.stdin.once('error', fail)
+    child.stdout.once('error', fail)
+    child.once('close', (code) => {
+      if (code !== 0 && !socket.destroyed) {
+        socket.destroy(new Error(`Docker SSH bridge exited (${code})`))
+      }
+    })
+    socket.on('error', (error) => {
+      console.error(`Docker SSH bridge: ${error.message}`)
+    })
+    socket.once('close', () => {
+      sockets.delete(socket)
+      child.stdin.end()
+      if (child.exitCode === null && child.signalCode === null) {
+        const timer = setTimeout(() => child.kill(), 2000)
+        timer.unref()
+        child.once('close', () => clearTimeout(timer))
+      }
+    })
+    socket.pipe(child.stdin)
+    child.stdout.pipe(socket)
+  })
+  await new Promise((resolve, reject) => {
+    const onError = (error) => reject(error)
+    server.once('error', onError)
+    server.listen(socketPath, () => {
+      server.off('error', onError)
+      resolve()
+    })
+  })
+  server.on('error', (error) =>
+    console.error(`Docker SSH bridge: ${error.message}`),
+  )
+  return {
+    stream: () =>
+      new (class extends Socket {
+        connect() {
+          return super.connect(socketPath)
+        }
+      })(),
+    close: async () => {
+      for (const socket of sockets) socket.destroy()
+      await new Promise((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      )
+    },
+  }
 }
 
 export async function existingRecipes(client, userId, recipes) {
@@ -215,30 +369,24 @@ async function main() {
   if (!process.stdin.isTTY || !process.stdout.isTTY) {
     throw new Error('Run this script in an interactive terminal')
   }
-  console.log('Close the legacy application before creating a backup.')
-  if ((await question('Application closed? Type YES: ')) !== 'YES') return
-  const source = join(homedir(), '.cookbook')
-  const backup = join(homedir(), `.cookbook-backup-${Date.now()}`)
-  await mkdir(backup, { mode: 0o700 })
-  await cp(source, backup, {
-    recursive: true,
-    force: false,
-    errorOnExist: true,
-    filter: async (path) => {
-      if ((await lstat(path)).isSymbolicLink()) {
-        throw new Error('Legacy backup contains a symbolic link; aborting')
-      }
-      return true
-    },
-  })
+  const source = resolveLegacyDirectory(
+    await question('Path to copied legacy data directory: '),
+    homedir(),
+  )
+  console.log(`Source: ${source}`)
+  console.log(
+    'Use a complete copy made while the legacy application was closed.',
+  )
+  if ((await question('Copy is complete? Type YES: ')) !== 'YES') return
+  const backup = await backupLegacyDirectory(source, homedir())
   console.log(`Backup: ${backup}`)
   const temporary = await mkdtemp(join(tmpdir(), 'cookbook-migration-'))
   let ssh
   let client
+  let bridge
   try {
-    const names = ['recipes', 'images', 'categories', 'measures']
     const records = {}
-    for (const name of names) {
+    for (const name of legacyDatabaseNames) {
       const file = `${name}.db`
       await cp(join(backup, file), join(temporary, file), {
         force: false,
@@ -251,14 +399,21 @@ async function main() {
     )
     const email = await question('Verified account email: ')
     const sshHost = await question('SSH host (user@hostname): ')
-    const dbHost = await question(
-      'Private PostgreSQL hostname (from SSH host): ',
-    )
+    const mode =
+      (await question('Connection: SSH forwarding [1], Docker exec [2]: ')) ||
+      '1'
+    if (!['1', '2'].includes(mode)) throw new Error('Invalid connection method')
+    const docker = mode === '2'
+    const container = docker ? await question('Docker container name: ') : null
+    let dbHost = docker
+      ? 'localhost'
+      : await question('Private PostgreSQL hostname (from SSH host): ')
     const dbPort = (await question('PostgreSQL port [5432]: ')) || '5432'
     if (
       !/^(?:[A-Za-z0-9_][A-Za-z0-9._-]*@)?[A-Za-z0-9_][A-Za-z0-9._-]*$/.test(
         sshHost,
       ) ||
+      (docker && !/^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(container)) ||
       !/^[A-Za-z0-9._-]+$/.test(dbHost) ||
       !/^\d+$/.test(dbPort) ||
       Number(dbPort) < 1 ||
@@ -268,7 +423,13 @@ async function main() {
     }
     const database = await question('PostgreSQL database: ')
     const user = await question('PostgreSQL user: ')
-    const ssl = await question('Verify PostgreSQL TLS certificate? [Y/n]: ')
+    if (docker)
+      console.log('Docker connections use SSH and container loopback.')
+    const ssl = await question(
+      docker
+        ? 'Verify PostgreSQL TLS certificate? [y/N]: '
+        : 'Verify PostgreSQL TLS certificate? [Y/n]: ',
+    )
     if (
       !email ||
       !database ||
@@ -277,25 +438,41 @@ async function main() {
     ) {
       throw new Error('Invalid connection or account details')
     }
+    const useTls = docker
+      ? ssl.toLowerCase() === 'y'
+      : ssl.toLowerCase() !== 'n'
+    if (docker && useTls) {
+      dbHost = await question('PostgreSQL TLS certificate hostname: ')
+      if (!/^[A-Za-z0-9._-]+$/.test(dbHost)) {
+        throw new Error('Invalid PostgreSQL TLS certificate hostname')
+      }
+    }
     databasePassword = await passwordPrompt('PostgreSQL password: ')
     console.log('Opening SSH tunnel; authenticate with SSH if prompted.')
-    const connection = await tunnel(
-      sshHost,
-      dbHost,
-      dbPort,
-      join(temporary, 'ssh.sock'),
-    )
-    ssh = connection.child
+    const controlPath = join(temporary, 'ssh.sock')
+    let port
+    if (docker) {
+      ssh = await sshMaster(sshHost, controlPath)
+      bridge = await dockerBridge(
+        sshHost,
+        container,
+        dbPort,
+        controlPath,
+        join(temporary, 'db.sock'),
+      )
+    } else {
+      const connection = await tunnel(sshHost, dbHost, dbPort, controlPath)
+      ssh = connection.child
+      port = connection.port
+    }
     client = new pg.Client({
-      host: '127.0.0.1',
-      port: connection.port,
+      host: docker ? dbHost : '127.0.0.1',
+      port,
+      stream: bridge?.stream,
       database,
       user,
       password: databasePassword,
-      ssl:
-        ssl.toLowerCase() !== 'n'
-          ? { servername: dbHost, rejectUnauthorized: true }
-          : false,
+      ssl: useTls ? { servername: dbHost, rejectUnauthorized: true } : false,
       connectionTimeoutMillis: 10000,
     })
     await client.connect()
@@ -306,8 +483,11 @@ async function main() {
     if (account.rowCount !== 1) throw new Error('Verified account not found')
     const target = account.rows[0]
     console.log(`Target: ${target.name} <${target.email}> (${target.id})`)
-    const recipes = await prepareImport(records, target.id)
+    const { recipes, report } = await prepareImport(records, target.id)
     const existing = await existingRecipes(client, target.id, recipes)
+    console.log(
+      `Normalization: ${report.categoryAliases} category aliases, ${report.emptyUnits} empty units, ${report.correctedImageTypes} corrected image types, ${report.compressedImages} losslessly compressed images.`,
+    )
     console.log(
       `Validated: ${recipes.length} recipes, ${records.images.length} images; ${existing.length} existing imports will be overwritten, including their images.`,
     )
@@ -326,8 +506,12 @@ async function main() {
     try {
       if (client) await client.end()
     } finally {
-      if (ssh) ssh.kill()
-      await rm(temporary, { recursive: true, force: true })
+      try {
+        if (bridge) await bridge.close()
+      } finally {
+        if (ssh) ssh.kill()
+        await rm(temporary, { recursive: true, force: true })
+      }
     }
   }
 }

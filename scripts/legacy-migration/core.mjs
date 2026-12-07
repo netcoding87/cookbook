@@ -1,9 +1,13 @@
 import { createHash } from 'node:crypto'
 import Datastore from '@seald-io/nedb'
+import sharp from 'sharp'
 import { z } from 'zod'
 import { recipeSchema } from '../../src/lib/recipe.ts'
 import { recipeCategories, recipeUnits } from '../../src/lib/recipe-options.ts'
-import { validateRecipeImage } from '../../src/lib/recipe-image.server.ts'
+import {
+  maxRecipeImageBytes,
+  validateRecipeImage,
+} from '../../src/lib/recipe-image.server.ts'
 
 const optionalText = z.string().nullish()
 const ingredientSchema = z
@@ -60,6 +64,15 @@ export function recipeId(userId, legacyId) {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
 
+async function pixelDigest(data) {
+  const hash = createHash('sha256')
+  const pixels = sharp(data, { failOn: 'error', limitInputPixels: false })
+    .ensureAlpha()
+    .raw()
+  for await (const chunk of pixels) hash.update(chunk)
+  return hash.digest('hex')
+}
+
 async function decodeImage(value) {
   const match =
     /^data:(image\/(?:jpeg|png|gif|webp))(?:;name=[^;]*)?;base64,([A-Za-z0-9+/]*={0,2})$/.exec(
@@ -72,16 +85,74 @@ async function decodeImage(value) {
   if (data.toString('base64') !== match[2]) {
     throw new Error('Invalid base64 image data')
   }
-  return validateRecipeImage(new File([data], 'image', { type: match[1] }))
+  const image = sharp(data, { failOn: 'error', limitInputPixels: false })
+  const metadata = await image.metadata()
+  const formats = {
+    jpeg: 'image/jpeg',
+    png: 'image/png',
+    gif: 'image/gif',
+    webp: 'image/webp',
+  }
+  const actualType = formats[metadata.format]
+  if (!actualType) throw new Error('Unsupported image content')
+  const correctedType = actualType !== match[1]
+  if (data.length <= maxRecipeImageBytes) {
+    return {
+      image: await validateRecipeImage(
+        new File([data], 'image', { type: actualType }),
+      ),
+      correctedType,
+      compressed: false,
+    }
+  }
+  if ((metadata.pages ?? 1) > 1) {
+    throw new Error('Oversized animated images cannot be compressed safely')
+  }
+  if (metadata.depth !== 'uchar' || metadata.space !== 'srgb') {
+    throw new Error('Oversized image color format cannot be compressed safely')
+  }
+  await image.stats()
+  const compressed = await image
+    .webp({ lossless: true, exact: true })
+    .keepMetadata()
+    .toBuffer()
+  if (compressed.length > maxRecipeImageBytes) {
+    throw new Error('Lossless image compression does not meet the size limit')
+  }
+  const result = await sharp(compressed).metadata()
+  if (
+    result.width !== metadata.width ||
+    result.height !== metadata.height ||
+    (result.orientation ?? 1) !== (metadata.orientation ?? 1) ||
+    (metadata.hasProfile && !result.hasProfile)
+  ) {
+    throw new Error('Image compression did not preserve image properties')
+  }
+  if ((await pixelDigest(data)) !== (await pixelDigest(compressed))) {
+    throw new Error('Image compression changed decoded pixels')
+  }
+  return {
+    image: await validateRecipeImage(
+      new File([compressed], 'image', { type: 'image/webp' }),
+    ),
+    correctedType,
+    compressed: true,
+  }
 }
 
 export async function prepareImport(records, userId) {
   const errors = []
   const categories = new Map()
-  const units = new Map()
+  const units = new Map([['', null]])
   const images = new Map()
   const recipes = []
   const legacyIds = new Set()
+  const report = {
+    categoryAliases: 0,
+    emptyUnits: 0,
+    correctedImageTypes: 0,
+    compressedImages: 0,
+  }
 
   for (const raw of records.categories) {
     const parsed = categorySchema.safeParse(raw)
@@ -91,14 +162,17 @@ export async function prepareImport(records, userId) {
     }
     const item = parsed.data
     const target = recipeCategories.find((category) => category.id === item._id)
+    const alias =
+      item._id === '7' && item.name === 'Torten' && target?.name === 'Torte'
     if (
       !target ||
-      target.name !== item.name ||
+      (!alias && target.name !== item.name) ||
       (target.parent ?? '0') !== item.parent
     ) {
       errors.push(`Unmapped category ${item._id}`)
     } else {
       categories.set(item._id, target.id)
+      if (alias) report.categoryAliases++
     }
   }
   for (const raw of records.measures) {
@@ -130,7 +204,10 @@ export async function prepareImport(records, userId) {
     }
     images.set(image.recipe, null)
     try {
-      images.set(image.recipe, await decodeImage(image.image))
+      const decoded = await decodeImage(image.image)
+      images.set(image.recipe, decoded.image)
+      if (decoded.correctedType) report.correctedImageTypes++
+      if (decoded.compressed) report.compressedImages++
     } catch (error) {
       errors.push(`Invalid image ${image._id}: ${error.message}`)
     }
@@ -156,6 +233,9 @@ export async function prepareImport(records, userId) {
       errors.push(`Recipe ${source._id}: unknown unit ${missingUnit.measure}`)
       continue
     }
+    report.emptyUnits += (source.ingredients ?? []).filter(
+      (ingredient) => ingredient.measure === '',
+    ).length
     const result = recipeSchema.safeParse({
       id: recipeId(userId, source._id),
       name: source.title,
@@ -195,5 +275,5 @@ export async function prepareImport(records, userId) {
   if (recipes.length !== records.recipes.length) {
     throw new Error('Recipe count mismatch')
   }
-  return recipes
+  return { recipes, report }
 }

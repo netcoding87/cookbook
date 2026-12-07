@@ -1,13 +1,30 @@
 // @vitest-environment node
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
+import { spawn } from 'node:child_process'
+import { createServer } from 'node:net'
 import pg from 'pg'
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
+import { maxRecipeImageBytes } from '../../src/lib/recipe-image.server.ts'
 import { prepareImport, readDatabase, recipeId } from './core.mjs'
-import { existingRecipes, writeRecipes } from './migrate.mjs'
+import {
+  backupLegacyDirectory,
+  dockerBridge,
+  existingRecipes,
+  resolveLegacyDirectory,
+  writeRecipes,
+} from './migrate.mjs'
 
 function records() {
   return {
@@ -34,7 +51,139 @@ function records() {
   }
 }
 
+function startLocalRelay(port, options) {
+  return spawn(
+    process.execPath,
+    [
+      '-e',
+      `const socket = require('node:net').connect(${Number(port)}, '127.0.0.1')
+       process.stdin.pipe(socket)
+       socket.pipe(process.stdout)
+       socket.on('error', (error) => { console.error(error.message); process.exitCode = 1 })`,
+    ],
+    options,
+  )
+}
+
 describe('legacy migration', () => {
+  it('relays binary traffic through the Docker SSH command on a private socket', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'cookbook-bridge-test-'))
+    const target = createServer((socket) => socket.pipe(socket))
+    await new Promise((resolve) => target.listen(0, '127.0.0.1', resolve))
+    const port = String(target.address().port)
+    let bridge
+    try {
+      bridge = await dockerBridge(
+        'example.test',
+        'database.1.task',
+        port,
+        join(dir, 'ssh.sock'),
+        join(dir, 'db.sock'),
+        (command, args, options) => {
+          expect(command).toBe('ssh')
+          expect(args.slice(0, 9)).toEqual([
+            '-S',
+            join(dir, 'ssh.sock'),
+            '-T',
+            'example.test',
+            'docker',
+            'exec',
+            '-i',
+            'database.1.task',
+            'bash',
+          ])
+          expect(args.at(-1)).toContain(`/dev/tcp/127.0.0.1/${port}`)
+          return startLocalRelay(port, options)
+        },
+      )
+      const socket = bridge.stream()
+      socket.connect(5432, 'certificate.example.test')
+      await new Promise((resolve, reject) => {
+        socket.once('error', reject)
+        socket.once('connect', resolve)
+      })
+      const data = Buffer.from([0, 1, 255, 10, 0, 42])
+      const received = new Promise((resolve, reject) => {
+        socket.once('error', reject)
+        socket.once('data', resolve)
+      })
+      socket.write(data)
+      expect(await received).toEqual(data)
+      socket.destroy()
+    } finally {
+      if (bridge) await bridge.close()
+      await new Promise((resolve) => target.close(resolve))
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('rejects unsafe Docker bridge arguments', async () => {
+    await expect(
+      dockerBridge('host', 'container;id', '5432', 'control', 'socket'),
+    ).rejects.toThrow('Invalid Docker container name')
+    await expect(
+      dockerBridge('host', 'container', '5432;id', 'control', 'socket'),
+    ).rejects.toThrow('Invalid PostgreSQL port')
+  })
+
+  it('resolves an explicitly selected copied directory', () => {
+    expect(resolveLegacyDirectory('~/copied cookbook', '/home/user')).toBe(
+      '/home/user/copied cookbook',
+    )
+    expect(resolveLegacyDirectory('/copy/cookbook', '/home/user')).toBe(
+      '/copy/cookbook',
+    )
+    expect(() => resolveLegacyDirectory(' ', '/home/user')).toThrow(
+      'Legacy data directory is required',
+    )
+  })
+
+  it('backs up the complete selected directory without changing the source', async () => {
+    const home = await mkdtemp(join(tmpdir(), 'cookbook-backup-test-'))
+    try {
+      const source = join(home, 'copied cookbook')
+      await mkdir(source)
+      for (const name of [
+        'recipes',
+        'images',
+        'categories',
+        'measures',
+        'other',
+      ]) {
+        await writeFile(join(source, `${name}.db`), `${name}\n`)
+      }
+      const backup = await backupLegacyDirectory(source, home)
+      expect(await readFile(join(backup, 'other.db'), 'utf8')).toBe('other\n')
+      expect(await readFile(join(source, 'recipes.db'), 'utf8')).toBe(
+        'recipes\n',
+      )
+      await expect(backupLegacyDirectory(source, source)).rejects.toThrow(
+        'Backup directory cannot be inside',
+      )
+    } finally {
+      await rm(home, { recursive: true, force: true })
+    }
+  })
+
+  it('rejects incomplete or symlinked copies without leaving a partial backup', async () => {
+    const home = await mkdtemp(join(tmpdir(), 'cookbook-backup-test-'))
+    try {
+      const source = join(home, 'copy')
+      await mkdir(source)
+      await expect(backupLegacyDirectory(source, home)).rejects.toThrow()
+      for (const name of ['recipes', 'images', 'categories', 'measures']) {
+        await writeFile(join(source, `${name}.db`), '')
+      }
+      await symlink(join(source, 'recipes.db'), join(source, 'link'))
+      await expect(backupLegacyDirectory(source, home)).rejects.toThrow(
+        'symbolic link',
+      )
+      expect(await readdir(home)).toEqual(['copy'])
+    } finally {
+      await rm(home, { recursive: true, force: true })
+    }
+  })
+
   it('reads append-only updates and rejects corrupt records', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'cookbook-reader-test-'))
     try {
@@ -60,6 +209,85 @@ describe('legacy migration', () => {
   describe.skipIf(!process.env.MIGRATION_TEST_DATABASE_URL)(
     'PostgreSQL migration',
     () => {
+      it.skipIf(!process.env.MIGRATION_TEST_DOCKER_CONTAINER)(
+        'connects to PostgreSQL through docker exec and the relay',
+        async () => {
+          const dir = await mkdtemp(join(tmpdir(), 'cookbook-docker-test-'))
+          const container = process.env.MIGRATION_TEST_DOCKER_CONTAINER
+          const bridge = await dockerBridge(
+            'example.test',
+            container,
+            '5432',
+            join(dir, 'ssh.sock'),
+            join(dir, 'db.sock'),
+            (_command, args, options) =>
+              spawn('/bin/sh', ['-c', args.slice(4).join(' ')], options),
+          )
+          const client = new pg.Client({
+            connectionString: process.env.MIGRATION_TEST_DATABASE_URL,
+            stream: bridge.stream,
+            connectionTimeoutMillis: 5000,
+          })
+          try {
+            await client.connect()
+            expect((await client.query('SELECT 1 AS value')).rows).toEqual([
+              { value: 1 },
+            ])
+            const bytes = Buffer.alloc(1024 * 1024, 0xa5)
+            expect(
+              (
+                await client.query('SELECT octet_length($1::bytea) AS length', [
+                  bytes,
+                ])
+              ).rows[0].length,
+            ).toBe(bytes.length)
+            expect(
+              (await client.query("SELECT repeat('x', 1048576) AS value"))
+                .rows[0].value.length,
+            ).toBe(bytes.length)
+          } finally {
+            try {
+              await client.end()
+            } finally {
+              await bridge.close()
+              await rm(dir, { recursive: true, force: true })
+            }
+          }
+        },
+      )
+
+      it('connects to PostgreSQL through the Docker relay', async () => {
+        const dir = await mkdtemp(join(tmpdir(), 'cookbook-pg-bridge-test-'))
+        const url = new URL(process.env.MIGRATION_TEST_DATABASE_URL)
+        const bridge = await dockerBridge(
+          'example.test',
+          'database.1.task',
+          url.port || '5432',
+          join(dir, 'ssh.sock'),
+          join(dir, 'db.sock'),
+          (_command, _args, options) =>
+            startLocalRelay(url.port || '5432', options),
+        )
+        const client = new pg.Client({
+          connectionString: process.env.MIGRATION_TEST_DATABASE_URL,
+          stream: bridge.stream,
+          connectionTimeoutMillis: 5000,
+        })
+        try {
+          await client.connect()
+          expect((await client.query('SELECT 1 AS value')).rows).toEqual([
+            { value: 1 },
+          ])
+        } finally {
+          try {
+            await client.end()
+          } finally {
+            await bridge.close()
+            await rm(dir, { recursive: true, force: true })
+          }
+        }
+      })
+
       it('inserts, replaces images, increments revisions and rejects stale updates', async () => {
         const client = new pg.Client({
           connectionString: process.env.MIGRATION_TEST_DATABASE_URL,
@@ -101,7 +329,7 @@ describe('legacy migration', () => {
             recipe: 'old-id',
             image: `data:image/png;base64,${png.toString('base64')}`,
           })
-          const batch = await prepareImport(input, 'account')
+          const { recipes: batch } = await prepareImport(input, 'account')
           await writeRecipes(
             client,
             'account',
@@ -180,7 +408,9 @@ describe('legacy migration', () => {
       recipe: 'old-id',
       image: `data:image/png;name=image.png;base64,${png.toString('base64')}`,
     })
-    const [result] = await prepareImport(input, 'account')
+    const {
+      recipes: [result],
+    } = await prepareImport(input, 'account')
     expect(result.recipe).toMatchObject({
       id: recipeId('account', 'old-id'),
       name: 'Recipe',
@@ -198,6 +428,99 @@ describe('legacy migration', () => {
     expect(recipeId('other-account', 'old-id')).not.toBe(result.recipe.id)
     expect(recipeId('account', 'other-id')).not.toBe(result.recipe.id)
   })
+
+  it('maps known legacy aliases and detects the actual image format', async () => {
+    const input = records()
+    input.categories = [{ _id: '7', name: 'Torten', parent: '0' }]
+    input.recipes[0].category = '7'
+    input.recipes[0].ingredients[0].measure = ''
+    const png = await sharp({
+      create: { width: 1, height: 1, channels: 3, background: '#fff' },
+    })
+      .png()
+      .toBuffer()
+    input.images.push({
+      _id: 'image',
+      recipe: 'old-id',
+      image: `data:image/jpeg;base64,${png.toString('base64')}`,
+    })
+    const { recipes, report } = await prepareImport(input, 'account')
+    expect(recipes[0].recipe.category).toBe('7')
+    expect(recipes[0].recipe.ingredients[0].unit).toBeNull()
+    expect(recipes[0].image).toEqual({ data: png, contentType: 'image/png' })
+    expect(report).toEqual({
+      categoryAliases: 1,
+      emptyUnits: 1,
+      correctedImageTypes: 1,
+      compressedImages: 0,
+    })
+    input.categories[0].parent = '10'
+    await expect(prepareImport(input, 'account')).rejects.toThrow(
+      'Legacy validation failed',
+    )
+  })
+
+  it('compresses only images above the exact size limit without changing pixels', async () => {
+    const png = await sharp({
+      create: {
+        width: 2,
+        height: 2,
+        channels: 4,
+        background: { r: 51, g: 102, b: 153, alpha: 0 },
+      },
+    })
+      .png()
+      .toBuffer()
+    const input = records()
+    const image = { _id: 'image', recipe: 'old-id', image: '' }
+    input.images.push(image)
+    const atLimit = Buffer.concat([
+      png,
+      Buffer.alloc(maxRecipeImageBytes - png.length),
+    ])
+    image.image = `data:image/png;base64,${atLimit.toString('base64')}`
+    const exact = await prepareImport(input, 'account')
+    expect(exact.recipes[0].image.data.length).toBe(maxRecipeImageBytes)
+    expect(exact.report.compressedImages).toBe(0)
+
+    const oversized = Buffer.concat([atLimit, Buffer.alloc(1)])
+    image.image = `data:image/png;base64,${oversized.toString('base64')}`
+    const result = await prepareImport(input, 'account')
+    expect(result.report.compressedImages).toBe(1)
+    expect(result.recipes[0].image.contentType).toBe('image/webp')
+    expect(result.recipes[0].image.data.length).toBeLessThanOrEqual(
+      maxRecipeImageBytes,
+    )
+    expect(
+      await sharp(result.recipes[0].image.data).ensureAlpha().raw().toBuffer(),
+    ).toEqual(await sharp(png).ensureAlpha().raw().toBuffer())
+  })
+
+  it('rejects images that cannot fit using lossless compression', async () => {
+    const width = 2048
+    const height = 1792
+    const png = await sharp(randomBytes(width * height * 3), {
+      raw: { width, height, channels: 3 },
+    })
+      .png()
+      .toBuffer()
+    expect(png.length).toBeGreaterThan(maxRecipeImageBytes)
+    const input = records()
+    input.images.push({
+      _id: 'image',
+      recipe: 'old-id',
+      image: `data:image/png;base64,${png.toString('base64')}`,
+    })
+    try {
+      await prepareImport(input, 'account')
+      expect.fail('Expected validation failure')
+    } catch (error) {
+      expect(error).toBeInstanceOf(AggregateError)
+      expect(error.errors.join('\n')).toContain(
+        'Lossless image compression does not meet the size limit',
+      )
+    }
+  }, 30000)
 
   it('rejects unknown catalogs, orphan images, and invalid recipes together', async () => {
     const input = records()
