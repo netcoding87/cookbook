@@ -95,14 +95,14 @@ export function RecipeForm({
   const [pending, setPending] = useState(false)
   const [editorKey, setEditorKey] = useState(0)
   const mounted = useRef(false)
-  const savedSuccessfully = useRef(false)
+  const leaveApproved = useRef(false)
   const tagInputRef = useRef<HTMLInputElement>(null)
   const focusTagInputAfterReset = useRef(false)
   const setUnsaved = useContext(UnsavedChangesContext)
   const dirty = isRecipeDraftDirty({ initial, draft, image, tag })
 
   useEffect(() => {
-    if (savedSuccessfully.current) return
+    if (leaveApproved.current) return
     cache.current = {
       recipe,
       initial,
@@ -130,7 +130,7 @@ export function RecipeForm({
     shouldBlockFn: () => {
       if (
         dirty &&
-        !savedSuccessfully.current &&
+        !leaveApproved.current &&
         !window.confirm(discardChangesMessage)
       )
         return true
@@ -197,7 +197,7 @@ export function RecipeForm({
         await scope.createRecipe(parsed.data, image)
       }
       if (!mounted.current) return
-      savedSuccessfully.current = true
+      leaveApproved.current = true
       setUnsaved(false)
       onSaved()
     } catch (cause) {
@@ -543,7 +543,11 @@ export function RecipeForm({
             <Button
               disabled={pending}
               onClick={() => {
-                if (!dirty || window.confirm(discardChangesMessage)) onCancel()
+                if (!dirty || window.confirm(discardChangesMessage)) {
+                  leaveApproved.current = true
+                  setUnsaved(false)
+                  onCancel()
+                }
               }}
               type="button"
               variant="outline"

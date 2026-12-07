@@ -1,17 +1,10 @@
-import {
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react'
+import { useContext, useState, useSyncExternalStore } from 'react'
 import {
   Badge,
   Box,
   Button,
   Checkbox,
   Container,
-  Dialog,
   Heading,
   Image,
   Menu,
@@ -26,7 +19,11 @@ import { Link as RouterLink } from '@tanstack/react-router'
 import { LuChevronDown, LuFilter, LuImage, LuStar } from 'react-icons/lu'
 import { RecipeFeedbackContext } from './RecipeFeedbackContext'
 import type { RecipeScope } from '@/db/collections'
-import { recipeCategories } from '@/lib/recipe-options'
+import {
+  difficultyColorPalettes,
+  difficultyLabels,
+  recipeCategories,
+} from '@/lib/recipe-options'
 
 function getCategoryAndDescendantIds(categoryId: string) {
   const categoryIds = new Set([categoryId])
@@ -48,18 +45,6 @@ function getCategoryAndDescendantIds(categoryId: string) {
 
   return categoryIds
 }
-
-const difficultyLabels = {
-  easy: 'Einfach',
-  medium: 'Mittel',
-  hard: 'Schwer',
-} as const
-
-const difficultyColorPalettes = {
-  easy: 'green',
-  medium: 'yellow',
-  hard: 'red',
-} as const
 
 const sortOptions = [
   { value: 'title-asc', label: 'Titel (A-Z)' },
@@ -93,97 +78,6 @@ function compareRecipes(
   )
 }
 
-function DeleteRecipeAction({
-  flex,
-  onDelete,
-  recipeName,
-}: {
-  flex?: string
-  onDelete: () => Promise<void>
-  recipeName: string
-}) {
-  const [open, setOpen] = useState(false)
-  const [pending, setPending] = useState(false)
-  const cancelRef = useRef<HTMLButtonElement>(null)
-
-  useEffect(() => {
-    if (!open) return
-    const frame = requestAnimationFrame(() => cancelRef.current?.focus())
-    return () => cancelAnimationFrame(frame)
-  }, [open])
-
-  async function confirmDelete() {
-    setPending(true)
-    try {
-      await onDelete()
-    } finally {
-      setPending(false)
-      setOpen(false)
-    }
-  }
-
-  return (
-    <Dialog.Root
-      closeOnEscape={!pending}
-      closeOnInteractOutside={!pending}
-      initialFocusEl={() => cancelRef.current}
-      onOpenChange={({ open: nextOpen }) => {
-        if (!pending) setOpen(nextOpen)
-      }}
-      open={open}
-      role="alertdialog"
-    >
-      <Dialog.Trigger asChild>
-        <Button
-          aria-label={`${recipeName} löschen`}
-          flex={flex}
-          size="sm"
-          variant="outline"
-        >
-          Löschen
-        </Button>
-      </Dialog.Trigger>
-      <Portal>
-        <Dialog.Backdrop />
-        <Dialog.Positioner>
-          <Dialog.Content mx={4}>
-            <Dialog.Header>
-              <Dialog.Title>Rezept löschen?</Dialog.Title>
-            </Dialog.Header>
-            <Dialog.Body>
-              <Dialog.Description>
-                Möchtest du „{recipeName}“ wirklich löschen? Diese Aktion kann
-                nicht rückgängig gemacht werden.
-              </Dialog.Description>
-            </Dialog.Body>
-            <Dialog.Footer gap={2}>
-              <Dialog.ActionTrigger asChild>
-                <Button
-                  data-autofocus
-                  disabled={pending}
-                  ref={cancelRef}
-                  variant="outline"
-                >
-                  Abbrechen
-                </Button>
-              </Dialog.ActionTrigger>
-              <Button
-                colorPalette="red"
-                disabled={pending}
-                onClick={() => void confirmDelete()}
-              >
-                {pending
-                  ? 'Rezept wird gelöscht …'
-                  : 'Rezept endgültig löschen'}
-              </Button>
-            </Dialog.Footer>
-          </Dialog.Content>
-        </Dialog.Positioner>
-      </Portal>
-    </Dialog.Root>
-  )
-}
-
 export function RecipesPage({ scope }: { scope: RecipeScope }) {
   const recipesCollection = scope.collection
   const { data: recipes, isLoading, isError } = useLiveQuery(recipesCollection)
@@ -195,7 +89,6 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
   const createDisabled = isLoading || isError || Boolean(syncError)
   const feedback = useContext(RecipeFeedbackContext)
   if (!feedback) throw new Error('Recipe feedback context is unavailable')
-  const [error, setError] = useState('')
   const [sortOrder, setSortOrder] = useState<SortOrder>('title-asc')
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [categoryFilter, setCategoryFilter] = useState<Array<string>>([])
@@ -228,25 +121,10 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
     compareRecipes(first, second, sortOrder),
   )
 
-  async function deleteRecipe(id: string) {
-    setError('')
-    try {
-      await recipesCollection.delete(id).isPersisted.promise
-    } catch (cause) {
-      console.error('Rezept konnte nicht gelöscht werden:', cause)
-      setError('Das Rezept konnte nicht gelöscht werden.')
-    }
-  }
-
   return (
     <Container maxW="full" px={0}>
       <Stack gap={8}>
         {feedback.message && <Text role="status">{feedback.message}</Text>}
-        {error && (
-          <Text color="fg.error" role="alert">
-            {error}
-          </Text>
-        )}
         <Box as="section">
           <Heading as="h2" mb={4} size="lg">
             Rezepte
@@ -328,7 +206,6 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
                         return
                       }
                       feedback.setMessage('')
-                      setError('')
                     }}
                     tabIndex={createDisabled ? -1 : undefined}
                     to="/new"
@@ -544,102 +421,90 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
                   </Box>
                 )
 
-                const recipeActions = (
-                  <Stack direction="row" mt={4} w="full">
-                    <Button asChild flex="1" size="sm" variant="outline">
-                      <RouterLink
-                        onClick={() => {
-                          feedback.setMessage('')
-                          setError('')
-                        }}
-                        params={{ id: recipe.id }}
-                        to="/$id/edit"
-                      >
-                        Bearbeiten
-                      </RouterLink>
-                    </Button>
-                    <DeleteRecipeAction
-                      flex="1"
-                      onDelete={() => deleteRecipe(recipe.id)}
-                      recipeName={recipe.name}
-                    />
-                  </Stack>
-                )
-
                 return (
-                  <Box
-                    as="li"
-                    borderWidth="1px"
-                    key={recipe.id}
-                    p={4}
-                    rounded="md"
-                  >
-                    <Stack
-                      alignItems="stretch"
-                      direction="column"
-                      justifyContent="space-between"
+                  <Box as="li" key={recipe.id}>
+                    <Box
+                      asChild
+                      borderWidth="1px"
+                      display="block"
+                      p={4}
+                      rounded="md"
                     >
-                      <Box position="relative">
-                        {recipeImage}
-                        {rating != null && (
-                          <Stack
-                            align="center"
-                            aria-label={`Bewertung: ${rating} von 5 Sternen`}
-                            bg="blackAlpha.700"
-                            bottom={2}
-                            color="yellow.300"
-                            direction="row"
-                            gap={0}
-                            position="absolute"
-                            px={2}
-                            py={1}
-                            right={2}
-                            role="img"
-                            rounded="md"
-                          >
-                            {Array.from({ length: 5 }, (_, index) => (
-                              <LuStar
-                                aria-hidden="true"
-                                fill={index < rating ? 'currentColor' : 'none'}
-                                key={index}
-                                size={16}
-                              />
-                            ))}
-                          </Stack>
-                        )}
-                      </Box>
-                      <Box flex="1" minW={0}>
-                        <Stack align="center" direction="row" gap={2}>
-                          <Text
-                            flex="1"
-                            fontWeight="semibold"
-                            minW={0}
-                            overflow="hidden"
-                            textOverflow="ellipsis"
-                            whiteSpace="nowrap"
-                          >
-                            {recipe.name}
-                          </Text>
-                          {recipe.difficulty && (
-                            <Badge
-                              colorPalette={
-                                difficultyColorPalettes[recipe.difficulty]
-                              }
-                              flexShrink={0}
-                              variant="subtle"
-                            >
-                              {difficultyLabels[recipe.difficulty]}
-                            </Badge>
-                          )}
+                      <RouterLink
+                        aria-label={recipe.name}
+                        onClick={() => feedback.setMessage('')}
+                        params={{ id: recipe.id }}
+                        to="/$id"
+                      >
+                        <Stack
+                          alignItems="stretch"
+                          direction="column"
+                          justifyContent="space-between"
+                        >
+                          <Box position="relative">
+                            {recipeImage}
+                            {rating != null && (
+                              <Stack
+                                align="center"
+                                aria-label={`Bewertung: ${rating} von 5 Sternen`}
+                                bg="blackAlpha.700"
+                                bottom={2}
+                                color="yellow.300"
+                                direction="row"
+                                gap={0}
+                                position="absolute"
+                                px={2}
+                                py={1}
+                                right={2}
+                                role="img"
+                                rounded="md"
+                              >
+                                {Array.from({ length: 5 }, (_, index) => (
+                                  <LuStar
+                                    aria-hidden="true"
+                                    fill={
+                                      index < rating ? 'currentColor' : 'none'
+                                    }
+                                    key={index}
+                                    size={16}
+                                  />
+                                ))}
+                              </Stack>
+                            )}
+                          </Box>
+                          <Box flex="1" minW={0}>
+                            <Stack align="center" direction="row" gap={2}>
+                              <Text
+                                flex="1"
+                                fontWeight="semibold"
+                                minW={0}
+                                overflow="hidden"
+                                textOverflow="ellipsis"
+                                whiteSpace="nowrap"
+                              >
+                                {recipe.name}
+                              </Text>
+                              {recipe.difficulty && (
+                                <Badge
+                                  colorPalette={
+                                    difficultyColorPalettes[recipe.difficulty]
+                                  }
+                                  flexShrink={0}
+                                  variant="subtle"
+                                >
+                                  {difficultyLabels[recipe.difficulty]}
+                                </Badge>
+                              )}
+                            </Stack>
+                            <Text color="fg.muted" fontSize="sm" mt={1}>
+                              {recipeCategories.find(
+                                ({ id }) => id === recipe.category,
+                              )?.name ?? 'Keine Kategorie'}
+                            </Text>
+                          </Box>
                         </Stack>
-                        <Text color="fg.muted" fontSize="sm" mt={1}>
-                          {recipeCategories.find(
-                            ({ id }) => id === recipe.category,
-                          )?.name ?? 'Keine Kategorie'}
-                        </Text>
-                      </Box>
-                      {recipeActions}
-                    </Stack>
+                      </RouterLink>
+                    </Box>
                   </Box>
                 )
               })}

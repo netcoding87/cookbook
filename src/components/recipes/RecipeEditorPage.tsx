@@ -85,12 +85,20 @@ export function RecipeEditorPage({
         onCancel={() => {
           cache.current = null
           feedback.setMessage('')
-          void navigate({ to: '/' })
+          if (recipeId) {
+            void navigate({ to: '/$id', params: { id: recipeId } })
+          } else {
+            void navigate({ to: '/' })
+          }
         }}
         onSaved={() => {
           cache.current = null
           feedback.setMessage('Rezept erfolgreich gespeichert.')
-          void navigate({ to: '/' })
+          if (recipeId) {
+            void navigate({ to: '/$id', params: { id: recipeId } })
+          } else {
+            void navigate({ to: '/' })
+          }
         }}
         recipe={recipe}
         scope={scope}

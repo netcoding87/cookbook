@@ -18,6 +18,56 @@ and provide actions to edit and delete the recipe.
 - **THEN** the view shows its title and any saved subtitle, category, tags, rating, difficulty, servings, preparation time, cooking time, rest time, ingredients in their saved order, formatted preparation, source, and image
 - **AND** optional details without values are not presented as saved values
 
+#### Scenario: Rating and difficulty
+
+- **WHEN** a recipe has a rating or difficulty
+- **THEN** its rating is shown as stars
+- **AND** its difficulty is shown as a badge using the same colors as the dashboard
+- **AND** the rating and difficulty appear above the image, on the left and right respectively, with space below them
+- **AND** the rating and category have no visible field labels
+
+#### Scenario: Recipe has no image
+
+- **WHEN** a recipe has no saved image
+- **THEN** the reading view shows an image placeholder
+- **AND** any rating and difficulty still appear above it
+
+#### Scenario: Category and tags
+
+- **WHEN** a recipe has a category or tags
+- **THEN** its category appears close to the title
+- **AND** its tags appear just below the category as individual badges without a visible field label, wrapping as needed
+- **AND** more space separates the tags from the time details
+- **AND** tags remain visible when no category is saved
+
+#### Scenario: Servings in the ingredients heading
+
+- **WHEN** a recipe has servings
+- **THEN** the ingredients heading shows the saved servings in parentheses with a lighter weight
+- **AND** the heading remains visible even if no ingredients are saved
+
+#### Scenario: Ingredients without servings
+
+- **WHEN** a recipe has ingredients but no servings
+- **THEN** the ingredients heading appears without parentheses
+
+#### Scenario: Responsive reading layout
+
+- **WHEN** a recipe is shown on a wide screen
+- **THEN** its image appears at the top right of the recipe details
+- **AND** preparation spans the full width below the two-column details
+- **AND** the back action appears at the top left, with edit and delete at the top right
+- **WHEN** a recipe is shown on a narrow screen
+- **THEN** all actions appear together below the recipe, stacked vertically
+- **AND** a horizontal line with additional space on either side separates the back action from the edit action
+- **AND** its image appears near the top of the recipe details
+- **AND** edit is visually distinguished as the primary action
+
+#### Scenario: Return to the dashboard
+
+- **WHEN** a user selects the back action in the reading view
+- **THEN** the recipe list opens
+
 #### Scenario: Unavailable or inaccessible recipe
 
 - **WHEN** a recipe cannot be loaded or is not accessible to the current user

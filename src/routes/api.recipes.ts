@@ -10,7 +10,7 @@ import {
   maxRecipeImageBytes,
   validateRecipeImage,
 } from '@/lib/recipe-image.server'
-import { sanitizeRecipePreparation } from '@/lib/recipe-preparation.server'
+import { sanitizeRecipePreparation } from '@/lib/recipe-preparation'
 
 const recipeInputSchema = recipeSchema.omit({ revision: true, hasImage: true })
 const maxRequestBytes = maxRecipeImageBytes + 2 * 1024 * 1024

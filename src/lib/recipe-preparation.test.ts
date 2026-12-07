@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { sanitizeRecipePreparation } from './recipe-preparation.server'
+import { sanitizeRecipePreparation } from './recipe-preparation'
 
 describe('recipe preparation formatting', () => {
   it('preserves bold, italic, underline, and ordered and unordered lists', () => {

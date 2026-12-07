@@ -56,6 +56,21 @@ after save or confirmed cancellation; creation keeps its existing dashboard
 return. Keep the unsaved-changes guard and make save feedback visible at the
 new destination.
 
+### Responsive reading layout
+
+Place the image alongside the title and details on wide screens, and directly
+below the title on narrow screens. Show the dashboard-style placeholder when
+there is no image, and place rating and difficulty above the image with
+additional spacing below them. Keep category close to the title, display
+tags as wrapping badges just below the category without a label, and leave
+more space before the time details. Show servings in the ingredients heading,
+including when there are no ingredients.
+Place preparation below the two-column section, spanning its full width.
+Keep the action group together above the content on wide screens and below it
+on narrow screens, with a horizontal separator and additional space on either
+side between back and edit on narrow screens only. Use edit as the primary
+action, with back and delete as secondary actions.
+
 ## Risks / Trade-offs
 
 - **Stale or deleted recipes** -> Coordinate the initial owned-recipe load and

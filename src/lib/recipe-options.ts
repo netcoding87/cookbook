@@ -1,3 +1,15 @@
+export const difficultyLabels = {
+  easy: 'Einfach',
+  medium: 'Mittel',
+  hard: 'Schwer',
+} as const
+
+export const difficultyColorPalettes = {
+  easy: 'green',
+  medium: 'yellow',
+  hard: 'red',
+} as const
+
 export const recipeCategories = [
   { id: '1', name: 'Hauptgerichte', parent: null },
   { id: '2', name: 'Suppen', parent: null },

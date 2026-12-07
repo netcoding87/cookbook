@@ -12,6 +12,8 @@ of the legacy application.
 - Display all saved recipe details.
 - Move edit and delete actions from dashboard tiles to the reading view.
 - Return to the reading view after saving or cancelling an edit.
+- Provide a dashboard return action, star rating, and difficulty badge in the
+  reading view.
 
 Printing is out of scope and will be addressed in a separate change.
 

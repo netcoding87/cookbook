@@ -37,7 +37,7 @@ TanStack Start API             ElectricSQL
 - **Schema and migrations:** Drizzle manages the database schema and
   migrations.
 - **Routing:** TanStack Start uses file-based routes. Recipes are listed at
-  `/`, created at `/new`, and edited at `/:id/edit`.
+  `/`, read at `/:id`, created at `/new`, and edited at `/:id/edit`.
 - **Ingredient sorting:** dnd-kit provides pointer, touch, and keyboard
   drag-and-drop for recipe ingredients.
 
@@ -67,11 +67,12 @@ cookbook/
 The legacy app and its data are not migrated. The new app uses a separate
 dataset.
 
-### Creating and editing recipes
+### Reading and managing recipes
 
-Choose **Rezept anlegen** from the recipe list to open `/new`, or **Bearbeiten**
-next to an existing recipe to open `/:id/edit`. Only the recipe name is
-required. Add optional details, tags, ordered ingredients, and formatted
+Select a recipe tile to view its saved details. From the reading view, choose
+**Bearbeiten** to edit it or **Löschen** to delete it after confirmation.
+Choose **Rezept anlegen** from the recipe list to create a recipe. Only the
+recipe name is required. Add optional details, tags, ordered ingredients, and formatted
 preparation as needed; ingredient rows require a name. The ingredient table
 automatically provides a new row when you enter a value. Drag an ingredient's
 row to reorder it, or focus the row and use Space, the arrow keys, and Space
@@ -82,7 +83,8 @@ your own saved recipes.
 An optional image can be a JPEG, PNG, GIF, or WebP of up to 10 MiB. Drag an
 image into the upload area or browse to select it. The preview then provides
 **Bild ändern** and **Bild entfernen** actions. Select **Rezept speichern** to
-save and return to the list.
+save; new recipes return to the list, while edited recipes return to their
+reading view.
 
 Unsaved changes require confirmation before leaving the form within the app.
 Reloading the page or closing the tab does not show a browser warning and can
