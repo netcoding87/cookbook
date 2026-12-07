@@ -11,7 +11,8 @@
     "lint": "eslint .",
     "format": "prettier --check .",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "drizzle-kit migrate",
+    "db:seed": "node scripts/seed-recipes.mjs"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "^1.7.28",
