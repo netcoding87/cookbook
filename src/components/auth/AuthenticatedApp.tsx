@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Button, Container, Heading, Stack, Text } from '@chakra-ui/react'
+import { Box, Button, Container, Heading, Stack, Text } from '@chakra-ui/react'
 import { getGlobalBroadcastChannel } from 'better-auth/client'
 import { AuthPage } from './AuthPage'
 import { SignedInContent } from './SignedInContent'
@@ -16,6 +16,7 @@ export function AuthenticatedApp({ children }: { children: React.ReactNode }) {
   } = authClient.useSession()
   const lastSessionId = useRef<string | null>(null)
   const lastVerifiedSession = useRef<typeof session>(null)
+  const hasShownAuth = useRef(false)
   const [needsSessionCheck, setNeedsSessionCheck] = useState(
     () => !navigator.onLine || document.visibilityState !== 'visible',
   )
@@ -134,13 +135,25 @@ export function AuthenticatedApp({ children }: { children: React.ReactNode }) {
     )
   }
 
-  if (busy && !visibleSession) {
-    return statusContent ?? <Loading fullPage />
-  }
   if (!visibleSession?.user.emailVerified) {
-    return <AuthPage />
+    if (!busy) hasShownAuth.current = true
+    return (
+      <>
+        {busy && (statusContent ?? <Loading fullPage />)}
+        {hasShownAuth.current && (
+          <Box
+            aria-hidden={busy}
+            display={busy ? 'none' : 'block'}
+            inert={busy}
+          >
+            <AuthPage />
+          </Box>
+        )}
+      </>
+    )
   }
 
+  hasShownAuth.current = false
   return (
     <SignedInContent
       busy={busy}

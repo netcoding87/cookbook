@@ -257,9 +257,11 @@ export function AuthPage({
             E-Mail bestätigen
           </Heading>
           <Text role="status">
-            Bitte bestätige deine E-Mail-Adresse, bevor du dich anmeldest. Prüfe
-            dein Postfach und ggf. den Spam-Ordner. Falls du keine Mail erhalten
-            hast, kannst du einen neuen Bestätigungslink anfordern.
+            {mode === 'sign-up' &&
+              'Du erhältst eine E-Mail mit einem Bestätigungslink. '}
+            Öffne den Link, um dein Konto vor der Anmeldung freizuschalten.
+            Prüfe dein Postfach und ggf. den Spam-Ordner. Falls du keine Mail
+            erhalten hast, kannst du einen neuen Bestätigungslink anfordern.
           </Text>
           {error && (
             <Text color="fg.error" role="alert">

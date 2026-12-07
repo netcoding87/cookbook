@@ -314,6 +314,24 @@ describe('AuthenticatedApp', () => {
     expect(screen.queryByText('Private recipes')).not.toBeInTheDocument()
   })
 
+  it('does not expose recipes while the initial session is unresolved', () => {
+    authMocks.useSession.mockReturnValue({
+      data: {
+        session: { id: 'test-session' },
+        user: { email: 'alex@example.com', emailVerified: true },
+      },
+      isPending: true,
+      isRefetching: true,
+      error: null,
+    })
+
+    renderApp()
+
+    expect(screen.getByRole('status')).toHaveTextContent('Wird geladen')
+    expect(screen.queryByText('Private recipes')).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Anmelden' })).toBeNull()
+  })
+
   it('does not render recipes for a session with an unverified email', () => {
     authMocks.useSession.mockReturnValue({
       data: {
@@ -350,7 +368,7 @@ describe('AuthenticatedApp', () => {
 
     const message = await screen.findByRole('status')
     expect(message).toHaveTextContent(
-      'Bitte bestätige deine E-Mail-Adresse, bevor du dich anmeldest. Prüfe dein Postfach und ggf. den Spam-Ordner. Falls du keine Mail erhalten hast, kannst du einen neuen Bestätigungslink anfordern.',
+      'Du erhältst eine E-Mail mit einem Bestätigungslink. Öffne den Link, um dein Konto vor der Anmeldung freizuschalten. Prüfe dein Postfach und ggf. den Spam-Ordner. Falls du keine Mail erhalten hast, kannst du einen neuen Bestätigungslink anfordern.',
     )
     const illustration = screen
       .getByRole('main')
@@ -367,6 +385,126 @@ describe('AuthenticatedApp', () => {
       email: 'alex@example.com',
       password: 'Password123',
     })
+  })
+
+  it('preserves the registration notice through a session refresh until returning to sign-in', async () => {
+    const sessionState = {
+      data: null,
+      isPending: false,
+      isRefetching: false,
+      error: null,
+    }
+    authMocks.useSession.mockReturnValue(sessionState)
+    authMocks.signUpEmail.mockResolvedValue({ data: {}, error: null })
+    const app = renderApp()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Registrieren' }))
+    await userEvent.type(screen.getByLabelText('Name'), 'Alex')
+    await userEvent.type(
+      screen.getByLabelText('E-Mail-Adresse'),
+      'alex@example.com',
+    )
+    await userEvent.type(screen.getByLabelText('Passwort'), 'Password123')
+    await userEvent.click(screen.getByRole('button', { name: 'Registrieren' }))
+    expect(
+      await screen.findByRole('heading', { name: 'E-Mail bestätigen' }),
+    ).toBeVisible()
+
+    authMocks.useSession.mockReturnValue({
+      ...sessionState,
+      isPending: true,
+      isRefetching: true,
+    })
+    app.rerender(
+      <Provider>
+        <TestApp />
+      </Provider>,
+    )
+    expect(screen.getByRole('status')).toHaveTextContent('Wird geladen')
+
+    authMocks.useSession.mockReturnValue(sessionState)
+    app.rerender(
+      <Provider>
+        <TestApp />
+      </Provider>,
+    )
+    expect(
+      screen.getByRole('heading', { name: 'E-Mail bestätigen' }),
+    ).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Zur Anmeldung' }))
+    expect(screen.getByRole('heading', { name: 'Anmelden' })).toBeVisible()
+    expect(screen.queryByText('Private recipes')).not.toBeInTheDocument()
+  })
+
+  it('preserves the verification notice during visibility checks and session errors', async () => {
+    let finishRefetch: () => void = () => {}
+    const refetch = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finishRefetch = resolve
+        }),
+    )
+    const sessionState = {
+      data: null,
+      isPending: false,
+      isRefetching: false,
+      error: null,
+      refetch,
+    }
+    authMocks.useSession.mockReturnValue(sessionState)
+    authMocks.signInEmail.mockResolvedValue({
+      data: null,
+      error: { code: 'EMAIL_NOT_VERIFIED', message: 'Email not verified' },
+    })
+    const app = renderApp()
+
+    await userEvent.type(
+      screen.getByLabelText('E-Mail-Adresse'),
+      'alex@example.com',
+    )
+    await userEvent.type(screen.getByLabelText('Passwort'), 'Password123')
+    await userEvent.click(screen.getByRole('button', { name: 'Anmelden' }))
+    const heading = await screen.findByRole('heading', {
+      name: 'E-Mail bestätigen',
+    })
+    const authContainer = heading.closest('[aria-hidden]')
+    expect(authContainer).not.toBeNull()
+
+    act(() => document.dispatchEvent(new Event('visibilitychange')))
+    expect(refetch).toHaveBeenCalledOnce()
+    expect(screen.getByRole('status')).toHaveTextContent('Wird geladen')
+    expect(heading).not.toBeVisible()
+    expect(authContainer).toHaveAttribute('inert')
+    expect(screen.queryByRole('button', { name: 'Zur Anmeldung' })).toBeNull()
+    expect(screen.queryByText('Private recipes')).not.toBeInTheDocument()
+
+    await act(() => finishRefetch())
+    expect(heading).toBeVisible()
+    expect(authContainer).not.toHaveAttribute('inert')
+
+    authMocks.useSession.mockReturnValue({
+      ...sessionState,
+      error: new Error('Session unavailable'),
+    })
+    app.rerender(
+      <Provider>
+        <TestApp />
+      </Provider>,
+    )
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Die Sitzung konnte nicht geladen werden',
+    )
+    expect(heading).not.toBeVisible()
+    expect(authContainer).toHaveAttribute('inert')
+
+    authMocks.useSession.mockReturnValue(sessionState)
+    app.rerender(
+      <Provider>
+        <TestApp />
+      </Provider>,
+    )
+    expect(heading).toBeVisible()
+    expect(authContainer).not.toHaveAttribute('inert')
   })
 
   it('submits email sign-in credentials', async () => {
@@ -734,6 +872,9 @@ describe('AuthenticatedApp', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Das Passwort erfüllt nicht alle Anforderungen.',
     )
+    expect(
+      screen.queryByRole('heading', { name: 'E-Mail bestätigen' }),
+    ).not.toBeInTheDocument()
   })
 
   it('lets an unverified user resend the verification email and shows delivery errors', async () => {
