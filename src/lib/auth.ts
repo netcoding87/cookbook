@@ -25,6 +25,28 @@ export const auth = betterAuth({
     provider: 'pg',
     schema: { user: userTable, session, account, verification },
   }),
+  databaseHooks: {
+    user: {
+      create: {
+        before: (user) =>
+          Promise.resolve({ data: { ...user, name: user.email } }),
+      },
+      update: {
+        before: (user) => {
+          if (user.email !== undefined) {
+            return Promise.resolve({ data: { ...user, name: user.email } })
+          }
+          if (user.name !== undefined) {
+            throw APIError.from('BAD_REQUEST', {
+              code: 'NAME_UPDATE_NOT_SUPPORTED',
+              message: 'Account names cannot be updated',
+            })
+          }
+          return Promise.resolve()
+        },
+      },
+    },
+  },
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: true,

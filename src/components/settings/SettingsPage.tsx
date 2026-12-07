@@ -27,7 +27,6 @@ export function SettingsPage() {
     avatar,
     email,
     image,
-    name,
     onAccountDeleted,
     onPasswordChange,
     passwordChanged,
@@ -98,7 +97,7 @@ export function SettingsPage() {
             <Field.Label>E-Mail-Adresse</Field.Label>
             <Input disabled type="email" value={email} />
           </Field.Root>
-          <AvatarSettings avatar={avatar} name={name} providerUrl={image} />
+          <AvatarSettings avatar={avatar} email={email} providerUrl={image} />
         </Stack>
         <PasswordSettings
           onPasswordChange={onPasswordChange}

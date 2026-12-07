@@ -6,9 +6,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AvatarSettings } from './AvatarSettings'
 
 vi.mock('./UserAvatar', () => ({
-  UserAvatar: ({ customUrl }: { customUrl: string | null }) => (
-    <div>{customUrl ?? 'Fallback'}</div>
-  ),
+  UserAvatar: ({
+    customUrl,
+    email,
+  }: {
+    customUrl: string | null
+    email: string
+  }) => <div>{customUrl ?? email.charAt(0)}</div>,
 }))
 
 afterEach(() => {
@@ -28,11 +32,12 @@ describe('AvatarSettings', () => {
             save: vi.fn(),
             remove: vi.fn(),
           }}
-          name="Cook Book"
+          email="cook@example.com"
           providerUrl={null}
         />
       </ChakraProvider>,
     )
+    expect(screen.getByText('c')).toBeVisible()
     expect(
       screen.queryByLabelText('Avatarbild auswählen'),
     ).not.toBeInTheDocument()
@@ -60,7 +65,7 @@ describe('AvatarSettings', () => {
             save: vi.fn(),
             remove,
           }}
-          name="Cook Book"
+          email="cook@example.com"
           providerUrl={null}
         />
       </ChakraProvider>,
@@ -85,7 +90,7 @@ describe('AvatarSettings', () => {
             save: vi.fn(),
             remove: vi.fn().mockRejectedValue(new Error('offline')),
           }}
-          name="Cook Book"
+          email="cook@example.com"
           providerUrl={null}
         />
       </ChakraProvider>,
@@ -113,7 +118,7 @@ describe('AvatarSettings', () => {
             save: vi.fn(),
             remove,
           }}
-          name="Cook Book"
+          email="cook@example.com"
           providerUrl={null}
         />
       </ChakraProvider>,
@@ -140,7 +145,7 @@ describe('AvatarSettings', () => {
             save: vi.fn(),
             remove: vi.fn(),
           }}
-          name="Cook Book"
+          email="cook@example.com"
           providerUrl={null}
         />
       </ChakraProvider>,

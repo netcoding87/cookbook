@@ -62,7 +62,6 @@ export function AuthPage({
   initialRecovery?: boolean
 }) {
   const [mode, setMode] = useState<AuthMode>('sign-in')
-  const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -90,7 +89,7 @@ export function AuthPage({
     try {
       if (mode === 'sign-up') {
         const result = await authClient.signUp.email({
-          name: name.trim(),
+          name: email.trim(),
           email: email.trim(),
           password,
         })
@@ -313,17 +312,6 @@ export function AuthPage({
         </Heading>
         <Box as="form" onSubmit={submit}>
           <Stack gap={4}>
-            {mode === 'sign-up' && (
-              <Field.Root required>
-                <Field.Label>Name</Field.Label>
-                <Input
-                  autoComplete="name"
-                  onChange={(event) => setName(event.target.value)}
-                  required
-                  value={name}
-                />
-              </Field.Root>
-            )}
             <Field.Root required>
               <Field.Label>E-Mail-Adresse</Field.Label>
               <Input

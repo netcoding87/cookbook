@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { hashPassword } from 'better-auth/crypto'
 import sharp from 'sharp'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -47,7 +48,7 @@ const [
   { getPasswordAvailability },
   { getAuthenticatedSession },
   schema,
-  { eq },
+  { eq, sql },
 ] = await Promise.all([
   import('@/db'),
   import('../routes/api.auth.$'),
@@ -120,6 +121,89 @@ describe.skipIf(!process.env.AUTH_TEST_DATABASE_URL)(
       emailMocks.messages.length = 0
       await db.delete(schema.verification)
       await db.delete(schema.user)
+    })
+
+    it('migrates existing names without changing account data', async () => {
+      const email = 'migration@example.test'
+      await createVerifiedSession(email, 'Previous Name')
+      const [owner] = await db.select().from(schema.user)
+      await db
+        .update(schema.user)
+        .set({ name: 'Previous Name' })
+        .where(eq(schema.user.id, owner.id))
+      await db.insert(schema.user).values({
+        id: 'unverified-migration-user',
+        email: 'unverified@example.test',
+        name: 'Another Name',
+        emailVerified: false,
+      })
+      await db.insert(schema.recipes).values({
+        id: 'c0ad6b0a-a003-40b5-b9a2-65a832f0be82',
+        userId: owner.id,
+        name: 'Existing recipe',
+      })
+      await db.insert(schema.userAvatar).values({
+        userId: owner.id,
+        data: Buffer.from('existing avatar'),
+        contentType: 'image/png',
+      })
+
+      const usersBefore = await db.select().from(schema.user)
+      const accountsBefore = await db.select().from(schema.account)
+      const recipesBefore = await db.select().from(schema.recipes)
+      const avatarsBefore = await db.select().from(schema.userAvatar)
+      const migration = await readFile(
+        new URL(
+          '../../drizzle/0005_use_email_for_auth_name.sql',
+          import.meta.url,
+        ),
+        'utf8',
+      )
+      await db.execute(sql.raw(migration))
+
+      const usersAfter = await db.select().from(schema.user)
+      expect(usersAfter).toEqual(
+        usersBefore.map((user) => ({ ...user, name: user.email })),
+      )
+      expect(await db.select().from(schema.account)).toEqual(accountsBefore)
+      expect(await db.select().from(schema.recipes)).toEqual(recipesBefore)
+      expect(await db.select().from(schema.userAvatar)).toEqual(avatarsBefore)
+
+      const signin = await request('sign-in/email', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email, password: testPassword }),
+      })
+      expect(signin.status).toBe(200)
+    })
+
+    it('uses the normalized email as the name and rejects name updates', async () => {
+      const cookie = await createVerifiedSession(
+        'Name-Test@Example.Test',
+        'A different name',
+      )
+      const [created] = await db.select().from(schema.user)
+      expect(created.email).toBe('name-test@example.test')
+      expect(created.name).toBe(created.email)
+
+      const update = await request('update-user', {
+        method: 'POST',
+        headers: { cookie, 'content-type': 'application/json' },
+        body: JSON.stringify({ name: 'Another name' }),
+      })
+      expect(update.status).toBe(400)
+      const [unchanged] = await db.select().from(schema.user)
+      expect(unchanged.name).toBe(unchanged.email)
+
+      const imageUpdate = await request('update-user', {
+        method: 'POST',
+        headers: { cookie, 'content-type': 'application/json' },
+        body: JSON.stringify({ image: 'https://example.test/avatar.png' }),
+      })
+      expect(imageUpdate.status).toBe(200)
+      const [updated] = await db.select().from(schema.user)
+      expect(updated.image).toBe('https://example.test/avatar.png')
+      expect(updated.name).toBe(updated.email)
     })
 
     it('validates and saves complete recipes for the signed-in owner', async () => {

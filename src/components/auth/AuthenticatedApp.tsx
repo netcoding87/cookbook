@@ -161,7 +161,6 @@ export function AuthenticatedApp({ children }: { children: React.ReactNode }) {
       email={visibleSession.user.email}
       image={visibleSession.user.image}
       key={visibleSession.session.id}
-      name={visibleSession.user.name}
       onAccountDeleted={(notificationSent) => {
         const deletedSessionId = visibleSession.session.id
         if (latestSessionId.current === deletedSessionId) {

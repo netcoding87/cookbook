@@ -276,6 +276,22 @@ For local development, PostgreSQL must be reachable and `DATABASE_URL` must be
 set. The app container applies pending migrations at startup. Commit generated
 migrations and metadata.
 
+The `0005_use_email_for_auth_name` data migration replaces all existing account
+names with their email addresses. Before the first deployment containing it,
+create and verify a restorable database backup and stop all older app instances
+so they cannot write separate names after the migration. Start the new image
+only after those steps; its startup applies the migration automatically.
+Verify that existing accounts can sign in and retain their recipes and avatars,
+and that no names differ from their emails:
+
+```sql
+SELECT count(*) FROM "user" WHERE "name" IS DISTINCT FROM "email";
+```
+
+The count should be zero. Rolling back the image does not restore previous
+names; recovering them requires the backup. If older code is restored, prevent
+it from writing separate names before deploying the new version again.
+
 Custom avatar crops are stored in PostgreSQL alongside account data and are
 deleted with their user account. Include them in database backups. Apply the
 avatar migration before deploying the new application; rolling the application

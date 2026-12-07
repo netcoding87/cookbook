@@ -5,7 +5,6 @@ export type SignedInState = {
   avatar: ReturnType<typeof useAvatar>
   email: string
   image: string | null | undefined
-  name: string
   onAccountDeleted: (notificationSent: boolean) => void
   onPasswordChange: (changed: boolean) => void
   passwordChanged: boolean

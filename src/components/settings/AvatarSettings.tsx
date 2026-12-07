@@ -6,11 +6,11 @@ import type { useAvatar } from './useAvatar'
 
 type Props = {
   avatar: ReturnType<typeof useAvatar>
-  name: string
+  email: string
   providerUrl: string | null | undefined
 }
 
-export function AvatarSettings({ avatar, name, providerUrl }: Props) {
+export function AvatarSettings({ avatar, email, providerUrl }: Props) {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [removing, setRemoving] = useState(false)
@@ -40,7 +40,7 @@ export function AvatarSettings({ avatar, name, providerUrl }: Props) {
       <Flex align="center" flexWrap="wrap" gap={4}>
         <UserAvatar
           customUrl={avatar.url}
-          name={name}
+          email={email}
           providerUrl={providerUrl}
           size="2xl"
         />

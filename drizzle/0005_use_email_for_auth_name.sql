@@ -1,0 +1,1 @@
+UPDATE "user" SET "name" = "email" WHERE "name" IS DISTINCT FROM "email";

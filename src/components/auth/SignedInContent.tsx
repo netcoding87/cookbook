@@ -35,7 +35,6 @@ import { getAuthErrorMessage } from '@/lib/auth-errors'
 type Props = {
   email: string
   image: string | null | undefined
-  name: string
   onAccountDeleted: (notificationSent: boolean) => void
   onPasswordChange: (changed: boolean) => void
   passwordChanged: boolean
@@ -48,7 +47,6 @@ type Props = {
 export function SignedInContent({
   email,
   image,
-  name,
   onAccountDeleted,
   onPasswordChange,
   passwordChanged,
@@ -153,7 +151,7 @@ export function SignedInContent({
                       ) : (
                         <UserAvatar
                           customUrl={avatar.url}
-                          name={name}
+                          email={email}
                           providerUrl={image}
                           size="xs"
                         />
@@ -209,7 +207,6 @@ export function SignedInContent({
             avatar,
             email,
             image,
-            name,
             onAccountDeleted,
             onPasswordChange,
             passwordChanged,

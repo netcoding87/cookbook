@@ -13,11 +13,11 @@ vi.mock('@chakra-ui/react', () => ({
 }))
 
 describe('UserAvatar', () => {
-  it('uses custom, then provider, then the initials fallback if images fail', () => {
+  it('uses custom, then provider, then the email initial if images fail', () => {
     render(
       <UserAvatar
         customUrl="blob:custom"
-        name="Cook Book"
+        email="cook.book@example.com"
         providerUrl="https://provider.example/avatar.png"
       />,
     )
@@ -32,21 +32,22 @@ describe('UserAvatar', () => {
     )
     fireEvent.error(screen.getByRole('presentation'))
     expect(screen.queryByRole('presentation')).not.toBeInTheDocument()
-    expect(screen.getByText('Cook Book')).toBeVisible()
+    expect(screen.getByText('c')).toBeVisible()
+    expect(screen.queryByText('cook.book@example.com')).not.toBeInTheDocument()
   })
 
   it('displays the provider again after the custom avatar is removed', () => {
     const { rerender } = render(
       <UserAvatar
         customUrl="blob:custom"
-        name="Cook Book"
+        email="cook.book@example.com"
         providerUrl="https://provider.example/avatar.png"
       />,
     )
     rerender(
       <UserAvatar
         customUrl={null}
-        name="Cook Book"
+        email="cook.book@example.com"
         providerUrl="https://provider.example/avatar.png"
       />,
     )

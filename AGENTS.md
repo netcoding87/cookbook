@@ -31,6 +31,8 @@ dependencies, commands, or conventions change.
 
 ## Conventions and verification
 
+- Keep Better Auth's required user name equal to the canonical account email;
+  any future email-change feature must maintain this invariant.
 - Keep recipe IDs distinct even when names are equal. Validate input on the
   server and report persistence and synchronization errors to the user.
 - Scope recipe synchronization to the verified session and prevent authenticated

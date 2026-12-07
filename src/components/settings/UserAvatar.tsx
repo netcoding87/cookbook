@@ -2,13 +2,13 @@ import { useState } from 'react'
 import { Avatar } from '@chakra-ui/react'
 
 type Props = {
-  name: string
+  email: string
   customUrl: string | null
   providerUrl: string | null | undefined
   size?: 'xs' | '2xl'
 }
 
-export function UserAvatar({ name, customUrl, providerUrl, size }: Props) {
+export function UserAvatar({ email, customUrl, providerUrl, size }: Props) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null)
   const [failedProvider, setFailedProvider] = useState<string | null>(null)
   const src =
@@ -20,7 +20,7 @@ export function UserAvatar({ name, customUrl, providerUrl, size }: Props) {
 
   return (
     <Avatar.Root size={size}>
-      <Avatar.Fallback name={name} />
+      <Avatar.Fallback name={email.charAt(0)} />
       {src && (
         <Avatar.Image
           alt=""

@@ -47,6 +47,8 @@ const authMocks = vi.hoisted(() => ({
   resetPassword: vi.fn(),
   broadcast: vi.fn(),
   passwordSettingsProps: vi.fn(),
+  avatarSettingsProps: vi.fn(),
+  userAvatarProps: vi.fn(),
   createRecipeScope: vi.fn(() => ({
     dispose: vi.fn().mockResolvedValue(undefined),
   })),
@@ -100,7 +102,10 @@ vi.mock('@/components/settings/useAvatar', () => ({
 }))
 
 vi.mock('@/components/settings/AvatarSettings', () => ({
-  AvatarSettings: () => <div>Avatar settings</div>,
+  AvatarSettings: (props: { email: string }) => {
+    authMocks.avatarSettingsProps(props)
+    return <div>Avatar settings</div>
+  },
 }))
 
 vi.mock('@/components/settings/PasswordSettings', () => ({
@@ -118,7 +123,10 @@ vi.mock('@/components/settings/PasswordSettings', () => ({
 }))
 
 vi.mock('@/components/settings/UserAvatar', () => ({
-  UserAvatar: () => <span>Avatar</span>,
+  UserAvatar: (props: { email: string }) => {
+    authMocks.userAvatarProps(props)
+    return <span>Avatar</span>
+  },
 }))
 
 let systemIsDark = false
@@ -358,7 +366,7 @@ describe('AuthenticatedApp', () => {
     renderApp()
 
     await userEvent.click(screen.getByRole('button', { name: 'Registrieren' }))
-    await userEvent.type(screen.getByLabelText('Name'), 'Alex')
+    expect(screen.queryByLabelText('Name')).not.toBeInTheDocument()
     await userEvent.type(
       screen.getByLabelText('E-Mail-Adresse'),
       'alex@example.com',
@@ -381,7 +389,7 @@ describe('AuthenticatedApp', () => {
     expect(screen.getByRole('main')).toContainElement(heading)
     expect(screen.getByLabelText('Darstellung')).toBeVisible()
     expect(authMocks.signUpEmail).toHaveBeenCalledWith({
-      name: 'Alex',
+      name: 'alex@example.com',
       email: 'alex@example.com',
       password: 'Password123',
     })
@@ -399,7 +407,6 @@ describe('AuthenticatedApp', () => {
     const app = renderApp()
 
     await userEvent.click(screen.getByRole('button', { name: 'Registrieren' }))
-    await userEvent.type(screen.getByLabelText('Name'), 'Alex')
     await userEvent.type(
       screen.getByLabelText('E-Mail-Adresse'),
       'alex@example.com',
@@ -750,7 +757,6 @@ describe('AuthenticatedApp', () => {
     expect(screen.queryByText('Passwortanforderungen:')).not.toBeInTheDocument()
     expect(screen.queryByText(/Höchstens 128 Zeichen/)).not.toBeInTheDocument()
 
-    await userEvent.type(screen.getByLabelText('Name'), 'Alex')
     await userEvent.type(
       screen.getByLabelText('E-Mail-Adresse'),
       'alex@example.com',
@@ -830,7 +836,6 @@ describe('AuthenticatedApp', () => {
     renderApp()
 
     await userEvent.click(screen.getByRole('button', { name: 'Registrieren' }))
-    await userEvent.type(screen.getByLabelText('Name'), 'Alex')
     await userEvent.type(
       screen.getByLabelText('E-Mail-Adresse'),
       'alex@example.com',
@@ -861,7 +866,6 @@ describe('AuthenticatedApp', () => {
     renderApp()
 
     await userEvent.click(screen.getByRole('button', { name: 'Registrieren' }))
-    await userEvent.type(screen.getByLabelText('Name'), 'Alex')
     await userEvent.type(
       screen.getByLabelText('E-Mail-Adresse'),
       'alex@example.com',
@@ -1010,6 +1014,30 @@ describe('AuthenticatedApp', () => {
     expect(authMocks.signOut).toHaveBeenCalledOnce()
     expect(confirm).toHaveBeenCalledTimes(2)
     confirm.mockRestore()
+  })
+
+  it('passes the session email to both header and settings avatars', () => {
+    authMocks.useSession.mockReturnValue({
+      data: {
+        session: { id: 'test-session' },
+        user: {
+          name: 'Different',
+          email: 'alex@example.com',
+          emailVerified: true,
+        },
+      },
+      isPending: false,
+      isRefetching: false,
+      error: null,
+    })
+    renderApp('settings')
+
+    expect(authMocks.userAvatarProps).toHaveBeenCalledWith(
+      expect.objectContaining({ email: 'alex@example.com' }),
+    )
+    expect(authMocks.avatarSettingsProps).toHaveBeenCalledWith(
+      expect.objectContaining({ email: 'alex@example.com' }),
+    )
   })
 
   it('opens and dismisses the avatar menu with the keyboard', async () => {
