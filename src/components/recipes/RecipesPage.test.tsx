@@ -188,6 +188,14 @@ function recipeWithDetails(
 }
 
 describe('RecipesPage', () => {
+  it('does not repeat the recipe page heading inside the list', () => {
+    renderListPage()
+
+    expect(
+      screen.queryByRole('heading', { name: 'Rezepte' }),
+    ).not.toBeInTheDocument()
+  })
+
   it('does not show the introductory recipe-list text', () => {
     renderListPage()
 

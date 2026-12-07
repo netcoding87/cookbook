@@ -5,7 +5,6 @@ import {
   Button,
   Checkbox,
   Container,
-  Heading,
   Image,
   Menu,
   Portal,
@@ -132,9 +131,6 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
       <Stack gap={8}>
         {feedback.message && <Text role="status">{feedback.message}</Text>}
         <Box as="section">
-          <Heading as="h2" mb={4} size="lg">
-            Rezepte
-          </Heading>
           <Stack borderBottomWidth="1px" gap={0} mb={4}>
             <Stack
               alignItems="center"
