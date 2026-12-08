@@ -1,6 +1,7 @@
 import { snakeCamelMapper } from '@electric-sql/client'
 import { electricCollectionOptions } from '@tanstack/electric-db-collection'
 import { createCollection } from '@tanstack/react-db'
+import { z } from 'zod'
 import type { Recipe } from '@/lib/recipe'
 import { recipeSchema } from '@/lib/recipe'
 
@@ -8,6 +9,11 @@ export type RecipeImageChange =
   { action: 'keep' } | { action: 'remove' } | { action: 'replace'; file: File }
 
 export class RecipeConflictError extends Error {}
+
+const shareStateSchema = z.discriminatedUnion('enabled', [
+  z.object({ enabled: z.literal(false), token: z.null() }),
+  z.object({ enabled: z.literal(true), token: z.string().min(1) }),
+])
 
 function saveMetadata(value: unknown): {
   image: RecipeImageChange
@@ -152,6 +158,39 @@ export function createRecipeScope(sessionId: string) {
 
   return {
     collection,
+    getRecipeShare: async (id: string) => {
+      const shareUrl = new URL('/api/recipe-share', window.location.origin)
+      shareUrl.searchParams.set('id', id)
+      const response = await fetch(shareUrl, {
+        headers: { 'X-Cookbook-Session': sessionId },
+        signal: abortController.signal,
+        cache: 'no-store',
+      })
+      if (!response.ok)
+        throw new Error('Rezeptfreigabe konnte nicht geladen werden.')
+      const data: unknown = await response.json()
+      if (abortController.signal.aborted)
+        throw new Error('Die Sitzung wurde beendet.')
+      return shareStateSchema.parse(data)
+    },
+    setRecipeShare: async (id: string, enabled: boolean) => {
+      const response = await fetch('/api/recipe-share', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Cookbook-Session': sessionId,
+        },
+        body: JSON.stringify({ id, enabled }),
+        signal: abortController.signal,
+        cache: 'no-store',
+      })
+      if (!response.ok)
+        throw new Error('Rezeptfreigabe konnte nicht gespeichert werden.')
+      const data: unknown = await response.json()
+      if (abortController.signal.aborted)
+        throw new Error('Die Sitzung wurde beendet.')
+      return shareStateSchema.parse(data)
+    },
     loadRecipe: async (id: string) => {
       const recipeUrl = new URL('/api/recipes', window.location.origin)
       recipeUrl.searchParams.set('id', id)

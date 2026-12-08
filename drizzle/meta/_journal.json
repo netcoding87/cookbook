@@ -43,6 +43,13 @@
       "when": 1796675312190,
       "tag": "0005_use_email_for_auth_name",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796721556261,
+      "tag": "0006_optimal_hex",
+      "breakpoints": true
     }
   ]
 }

@@ -2,14 +2,9 @@ import { useRef, useState } from 'react'
 import {
   Box,
   Container,
-  Flex,
-  Grid,
-  Heading,
   IconButton,
-  Link,
   Menu,
   Portal,
-  Stack,
   Text,
 } from '@chakra-ui/react'
 import { Link as RouterLink, useLocation } from '@tanstack/react-router'
@@ -28,7 +23,7 @@ import {
 import { RecipeFeedbackContext } from '@/components/recipes/RecipeFeedbackContext'
 import { UserAvatar } from '@/components/settings/UserAvatar'
 import { useAvatar } from '@/components/settings/useAvatar'
-import { ThemeSelect } from '@/components/ThemeSelect'
+import { AppHeader, AppPanel, AppShell } from '@/components/AppLayout'
 import { authClient } from '@/lib/auth-client'
 import { getAuthErrorMessage } from '@/lib/auth-errors'
 
@@ -103,106 +98,73 @@ export function SignedInContent({
   }
 
   return (
-    <Stack bg="taupe.100" gap={0} minH="100dvh" _dark={{ bg: 'taupe.900' }}>
-      <Box bg="taupe.800" pb={{ base: 24, md: 32 }}>
-        <Box bg="taupe.800">
-          <Container maxW="7xl" px={{ base: 0, sm: 6, lg: 8 }}>
-            <Grid
-              alignItems="center"
-              borderBottomColor="whiteAlpha.100"
-              borderBottomWidth="1px"
-              columnGap={6}
-              h={16}
-              px={{ base: 4, sm: 0 }}
-              templateColumns="minmax(0, 1fr) auto"
-            >
-              <Link
-                _hover={{ textDecoration: 'none' }}
-                asChild
+    <AppShell>
+      <AppHeader
+        accountMenu={
+          <Menu.Root
+            onSelect={({ value }) => {
+              if (value === 'sign-out') void signOut()
+            }}
+            positioning={{ placement: 'bottom-end' }}
+          >
+            <Menu.Trigger asChild>
+              <IconButton
+                _hover={{ bg: 'whiteAlpha.100' }}
+                aria-label="Benutzermenü"
                 color="white"
-                fontFamily="'Gloria Hallelujah', cursive"
-                fontSize="lg"
-                fontWeight="bold"
-                gap={3}
-                textDecoration="none"
+                disabled={busy || signingOut}
+                rounded="full"
+                variant="ghost"
               >
-                <RouterLink to="/">
-                  <img alt="" height="32" src="/cookbook.svg" width="32" />
-                  Cookbook
-                </RouterLink>
-              </Link>
-              <Flex align="center" gap={2}>
-                <ThemeSelect />
-                <Menu.Root
-                  onSelect={({ value }) => {
-                    if (value === 'sign-out') void signOut()
-                  }}
-                  positioning={{ placement: 'bottom-end' }}
-                >
-                  <Menu.Trigger asChild>
-                    <IconButton
-                      _hover={{ bg: 'whiteAlpha.100' }}
-                      aria-label="Benutzermenü"
-                      color="white"
-                      disabled={busy || signingOut}
-                      rounded="full"
-                      variant="ghost"
-                    >
-                      {busy ? (
-                        <LuUserRound aria-hidden="true" />
-                      ) : (
-                        <UserAvatar
-                          customUrl={avatar.url}
-                          email={email}
-                          providerUrl={image}
-                          size="xs"
-                        />
-                      )}
-                    </IconButton>
-                  </Menu.Trigger>
-                  <Portal>
-                    <Menu.Positioner>
-                      <Menu.Content>
-                        <Menu.Item asChild value="settings">
-                          <RouterLink to="/settings">
-                            <LuSettings aria-hidden="true" />
-                            Einstellungen
-                          </RouterLink>
-                        </Menu.Item>
-                        <Menu.Item asChild value="about">
-                          <RouterLink to="/about">
-                            <LuInfo aria-hidden="true" />
-                            Über Cookbook
-                          </RouterLink>
-                        </Menu.Item>
-                        <Menu.Separator />
-                        <Menu.Item disabled={signingOut} value="sign-out">
-                          <LuLogOut aria-hidden="true" />
-                          {signingOut ? 'Abmeldung …' : 'Abmelden'}
-                        </Menu.Item>
-                      </Menu.Content>
-                    </Menu.Positioner>
-                  </Portal>
-                </Menu.Root>
-              </Flex>
-            </Grid>
-          </Container>
-          {signOutError && (
+                {busy ? (
+                  <LuUserRound aria-hidden="true" />
+                ) : (
+                  <UserAvatar
+                    customUrl={avatar.url}
+                    email={email}
+                    providerUrl={image}
+                    size="xs"
+                  />
+                )}
+              </IconButton>
+            </Menu.Trigger>
+            <Portal>
+              <Menu.Positioner>
+                <Menu.Content>
+                  <Menu.Item asChild value="settings">
+                    <RouterLink to="/settings">
+                      <LuSettings aria-hidden="true" />
+                      Einstellungen
+                    </RouterLink>
+                  </Menu.Item>
+                  <Menu.Item asChild value="about">
+                    <RouterLink to="/about">
+                      <LuInfo aria-hidden="true" />
+                      Über Cookbook
+                    </RouterLink>
+                  </Menu.Item>
+                  <Menu.Separator />
+                  <Menu.Item disabled={signingOut} value="sign-out">
+                    <LuLogOut aria-hidden="true" />
+                    {signingOut ? 'Abmeldung …' : 'Abmelden'}
+                  </Menu.Item>
+                </Menu.Content>
+              </Menu.Positioner>
+            </Portal>
+          </Menu.Root>
+        }
+        homeLink
+        status={
+          signOutError && (
             <Container maxW="7xl" px={{ base: 4, sm: 6, lg: 8 }}>
               <Text color="red.200" mt={3} role="alert">
                 {signOutError}
               </Text>
             </Container>
-          )}
-        </Box>
-        <Box as="header" py={{ base: 6, md: 10 }}>
-          <Container maxW="7xl" px={{ base: 4, sm: 6, lg: 8 }}>
-            <Heading as="h1" color="white" size="2xl">
-              {pageTitle}
-            </Heading>
-          </Container>
-        </Box>
-      </Box>
+          )
+        }
+        title={pageTitle}
+      />
       {statusContent}
       {(busy || signingOut) && !statusContent && <Loading />}
       <Box
@@ -229,24 +191,12 @@ export function SignedInContent({
                   setMessage: setRecipeFeedback,
                 }}
               >
-                <Box as="main" mt={{ base: -24, md: -32 }} position="relative">
-                  <Container maxW="7xl" pb={12} px={{ base: 4, sm: 6, lg: 8 }}>
-                    <Box
-                      bg="bg.panel"
-                      px={{ base: 5, sm: 6 }}
-                      py={6}
-                      rounded="lg"
-                      shadow="sm"
-                    >
-                      {children}
-                    </Box>
-                  </Container>
-                </Box>
+                <AppPanel>{children}</AppPanel>
               </RecipeFeedbackContext.Provider>
             </RecipeDraftContext.Provider>
           </UnsavedChangesContext.Provider>
         </SignedInContext.Provider>
       </Box>
-    </Stack>
+    </AppShell>
   )
 }

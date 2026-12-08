@@ -6,14 +6,9 @@ import {
   useSyncExternalStore,
 } from 'react'
 import {
-  Badge,
-  Box,
   Button,
   Container,
   Dialog,
-  Grid,
-  Heading,
-  Image,
   Portal,
   Separator,
   Stack,
@@ -21,17 +16,11 @@ import {
 } from '@chakra-ui/react'
 import { useLiveQuery } from '@tanstack/react-db'
 import { Link as RouterLink, useNavigate } from '@tanstack/react-router'
-import { LuImage, LuStar } from 'react-icons/lu'
+import { RecipeContent } from './RecipeContent'
 import { RecipeFeedbackContext } from './RecipeFeedbackContext'
+import { RecipeSharingControls } from './RecipeSharingControls'
 import type { RecipeScope } from '@/db/collections'
 import type { Recipe } from '@/lib/recipe'
-import {
-  difficultyColorPalettes,
-  difficultyLabels,
-  recipeCategories,
-  recipeUnits,
-} from '@/lib/recipe-options'
-import { sanitizeRecipePreparation } from '@/lib/recipe-preparation'
 
 export function RecipeViewPage({
   recipeId,
@@ -144,188 +133,88 @@ export function RecipeViewPage({
     }
   }
 
-  const category = recipeCategories.find((item) => item.id === recipe.category)
-  const rating = recipe.rating
-  const preparation = recipe.preparations
-    ? sanitizeRecipePreparation(recipe.preparations)
-    : ''
-
   return (
     <Container maxW="full" px={0}>
+      <style>{`
+        @media print {
+          [data-print-hide] { display: none !important; }
+          body, [data-print-shell], [data-print-panel] {
+            background: white !important;
+            color: black !important;
+            min-height: 0 !important;
+            box-shadow: none !important;
+          }
+          [data-print-panel] * { color: black !important; }
+          [data-print-panel] [data-print-rating],
+          [data-print-panel] [data-print-rating] * {
+            color: #a15c00 !important;
+            print-color-adjust: exact;
+          }
+          [data-print-badge] {
+            background: transparent !important;
+            border: 1px solid #718096;
+          }
+          [data-print-panel] [data-print-difficulty="easy"] {
+            color: var(--chakra-colors-green-700) !important;
+          }
+          [data-print-panel] [data-print-difficulty="medium"] {
+            color: var(--chakra-colors-yellow-800) !important;
+          }
+          [data-print-panel] [data-print-difficulty="hard"] {
+            color: var(--chakra-colors-red-700) !important;
+          }
+          [data-print-difficulty] { border-color: currentColor; }
+          [data-print-main] { margin: 0 !important; position: static !important; }
+          [data-print-container], [data-print-panel] {
+            max-width: none !important;
+            padding: 0 !important;
+          }
+          [data-print-grid] { display: block !important; }
+          [data-print-figure] {
+            margin: 8mm 0 4mm !important;
+            max-width: 100mm;
+            break-inside: avoid;
+          }
+          [data-print-image] {
+            align-self: flex-start;
+            width: auto !important;
+            max-width: 100% !important;
+            max-height: 65mm !important;
+            margin-block: 0 4mm !important;
+            margin-inline: 0 !important;
+            object-fit: contain;
+            object-position: left;
+          }
+          h2, h3 { break-after: avoid; }
+          li { break-inside: avoid; }
+        }
+      `}</style>
       <Stack gap={6}>
-        {message && <Text role="status">{message}</Text>}
+        {message && (
+          <Text data-print-hide role="status">
+            {message}
+          </Text>
+        )}
         {deleteError && (
-          <Text color="fg.error" role="alert">
+          <Text color="fg.error" data-print-hide role="alert">
             {deleteError}
           </Text>
         )}
-        <Grid
-          columnGap={6}
-          rowGap={{ base: 6, md: 10 }}
-          templateAreas={{
-            base: '"title" "image" "details"',
-            md: '"title image" "details image"',
-          }}
-          templateColumns={{
-            base: 'minmax(0, 1fr)',
-            md: 'minmax(0, 1fr) minmax(0, 1fr)',
-          }}
-          templateRows={{ md: 'auto 1fr' }}
-        >
-          <Stack gap={1} gridArea="title">
-            <Heading as="h2" size="xl">
-              {recipe.name}
-            </Heading>
-            {recipe.subtitle && <Text color="fg.muted">{recipe.subtitle}</Text>}
-            {category && (
-              <Text maxW="full" overflowWrap="anywhere">
-                {category.name}
-              </Text>
-            )}
-            {recipe.tags?.length ? (
-              <Stack align="center" direction="row" flexWrap="wrap" gap={2}>
-                {recipe.tags.map((tag, index) => (
-                  <Badge
-                    key={index}
-                    maxW="full"
-                    overflowWrap="anywhere"
-                    variant="subtle"
-                    whiteSpace="normal"
-                  >
-                    {tag}
-                  </Badge>
-                ))}
-              </Stack>
-            ) : null}
-          </Stack>
-          <Stack alignSelf="start" gap={4} gridArea="image" minW={0}>
-            {(rating != null || recipe.difficulty) && (
-              <Stack align="center" direction="row" gap={2}>
-                {rating != null && (
-                  <Stack
-                    aria-label={`Bewertung: ${rating} von 5 Sternen`}
-                    color="yellow.500"
-                    direction="row"
-                    gap={0}
-                    role="img"
-                  >
-                    {Array.from({ length: 5 }, (_, index) => (
-                      <LuStar
-                        aria-hidden="true"
-                        fill={index < rating ? 'currentColor' : 'none'}
-                        key={index}
-                        size={20}
-                      />
-                    ))}
-                  </Stack>
-                )}
-                {recipe.difficulty && (
-                  <Badge
-                    colorPalette={difficultyColorPalettes[recipe.difficulty]}
-                    flexShrink={0}
-                    ms="auto"
-                    variant="subtle"
-                  >
-                    {difficultyLabels[recipe.difficulty]}
-                  </Badge>
-                )}
-              </Stack>
-            )}
-            {recipe.hasImage ? (
-              <Image
-                alt={recipe.name}
-                rounded="md"
-                src={`/api/recipe-image?id=${encodeURIComponent(recipe.id)}&revision=${recipe.revision}`}
-                w="full"
-              />
-            ) : (
-              <Box
-                alignItems="center"
-                aria-label={`${recipe.name}: kein Bild`}
-                aspectRatio="3 / 2"
-                bg="bg.subtle"
-                color="fg.muted"
-                display="flex"
-                justifyContent="center"
-                role="img"
-                rounded="md"
-                w="full"
-              >
-                <LuImage aria-hidden="true" size={40} />
-              </Box>
-            )}
-          </Stack>
-          <Stack gap={6} gridArea="details">
-            {(recipe.preparationTime ||
-              recipe.cookingTime ||
-              recipe.restTime) && (
-              <Stack gap={1}>
-                {recipe.preparationTime && (
-                  <Text>Vorbereitungszeit: {recipe.preparationTime}</Text>
-                )}
-                {recipe.cookingTime && (
-                  <Text>Back- / Kochzeit: {recipe.cookingTime}</Text>
-                )}
-                {recipe.restTime && <Text>Ruhezeit: {recipe.restTime}</Text>}
-              </Stack>
-            )}
-            {recipe.ingredients?.length || recipe.servings ? (
-              <Box>
-                <Heading as="h3" mb={2} size="md">
-                  Zutaten
-                  {recipe.servings && (
-                    <>
-                      {' '}
-                      <Text as="span" color="fg.muted" fontWeight="normal">
-                        ({recipe.servings})
-                      </Text>
-                    </>
-                  )}
-                </Heading>
-                {recipe.ingredients?.length ? (
-                  <Stack as="ul" gap={1} listStyleType="none">
-                    {recipe.ingredients.map((ingredient, index) => (
-                      <Text as="li" key={index}>
-                        {[
-                          ingredient.amount,
-                          recipeUnits.find(
-                            (unit) => unit.id === ingredient.unit,
-                          )?.name,
-                          ingredient.name,
-                        ]
-                          .filter(Boolean)
-                          .join(' ')}
-                      </Text>
-                    ))}
-                  </Stack>
-                ) : null}
-              </Box>
-            ) : null}
-          </Stack>
-        </Grid>
-        {preparation && (
-          <Box>
-            <Heading as="h3" mb={2} size="md">
-              Zubereitung
-            </Heading>
-            <Box
-              css={{
-                '& ol': {
-                  listStyleType: 'decimal',
-                  paddingInlineStart: '1.5em',
-                },
-                '& ul': {
-                  listStyleType: 'disc',
-                  paddingInlineStart: '1.5em',
-                },
-              }}
-              dangerouslySetInnerHTML={{ __html: preparation }}
-            />
-          </Box>
-        )}
-        {recipe.source && <Text>Quelle: {recipe.source}</Text>}
+        <RecipeContent
+          imageSrc={`/api/recipe-image?id=${encodeURIComponent(recipe.id)}&revision=${recipe.revision}`}
+          recipe={recipe}
+        />
+        <Stack data-print-hide gap={6}>
+          <Separator aria-hidden="true" />
+          <RecipeSharingControls
+            key={recipe.id}
+            recipeId={recipe.id}
+            scope={scope}
+          />
+        </Stack>
         <Stack
           alignItems={{ base: 'stretch', md: 'center' }}
+          data-print-hide
           direction={{ base: 'column', md: 'row' }}
           gap={2}
           justifyContent="space-between"
@@ -334,6 +223,9 @@ export function RecipeViewPage({
           {backToRecipes}
           <Separator aria-hidden="true" hideFrom="md" my={2} />
           <Stack direction={{ base: 'column', md: 'row' }} gap={2}>
+            <Button onClick={() => window.print()} variant="outline">
+              Drucken / PDF
+            </Button>
             <Button asChild>
               <RouterLink
                 onClick={() => setMessage('')}

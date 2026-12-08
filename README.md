@@ -6,9 +6,11 @@
 Cookbook lets users create, edit, and delete recipes. Each recipe has a unique
 ID, so multiple recipes may share the same name.
 
-> **Security:** Recipe API and synchronization requests require a verified
-> session and are scoped to the signed-in user. Keep ElectricSQL on a private
-> network; browsers must access it only through the authenticated app proxy.
+> **Security:** Private recipe API and synchronization requests require a
+> verified session and are scoped to the signed-in user. Anyone with an enabled
+> share link can read that recipe without signing in. Keep ElectricSQL on a
+> private network; browsers must access it only through the authenticated app
+> proxy.
 
 ## Architecture
 
@@ -37,7 +39,8 @@ TanStack Start API             ElectricSQL
 - **Schema and migrations:** Drizzle manages the database schema and
   migrations.
 - **Routing:** TanStack Start uses file-based routes. Recipes are listed at
-  `/`, read at `/:id`, created at `/new`, and edited at `/:id/edit`.
+  `/`, read at `/:id`, created at `/new`, and edited at `/:id/edit`. An enabled
+  share link opens a separate read-only view at `/share/:token`.
 - **Ingredient sorting:** dnd-kit provides pointer, touch, and keyboard
   drag-and-drop for recipe ingredients.
 
@@ -95,6 +98,33 @@ and confirm to discard the draft and load the latest saved version.
 When a browser tab becomes visible again, the app verifies the current session.
 The recipe screen is temporarily hidden during this check but remains mounted,
 so returning to the same session does not reset the current route or draft.
+
+### Sharing recipes by link
+
+In the recipe reading view, enable **Rezept über Link teilen** and copy the
+link. Anyone with the link can see all saved recipe details and forward the
+link, even without an account. Opening or reloading it shows the latest saved
+version in the application layout, with a theme selector but no account or
+recipe management controls. The theme follows the system unless a preference
+has been saved. Shared images are delivered without their original metadata;
+the saved original remains unchanged.
+
+Disabling sharing blocks subsequent requests, but cannot recall copies already
+made. Re-enabling sharing creates a new link; previous links remain invalid and
+the new link must be shared again. Links are not listed publicly, but must be
+treated as secrets.
+Sharing requires the app to be reachable by recipients. Configure reverse
+proxies and access logs not to record share URLs or token-bearing query strings,
+and do not cache shared pages or API responses.
+
+### Printing and PDF
+
+Choose **Drucken / PDF** in a recipe's reading view to open the browser's print
+dialog. The layout includes the recipe image, tags, rating, and difficulty, and
+excludes navigation, actions, and category. Where the browser offers
+**Save as PDF**, select it in the print dialog to create a PDF. Available
+destinations and pagination depend on the browser and device.
+Mobile print workflows have not been verified on physical devices.
 
 ### Authentication image
 

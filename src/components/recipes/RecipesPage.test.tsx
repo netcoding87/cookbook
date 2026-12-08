@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { ChakraProvider, defaultSystem } from '@chakra-ui/react'
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -23,6 +24,8 @@ const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   update: vi.fn(),
   load: vi.fn(),
+  getRecipeShare: vi.fn(),
+  setRecipeShare: vi.fn(),
   delete: vi.fn(),
   blocker: vi.fn(),
   navigate: vi.fn(),
@@ -104,6 +107,8 @@ vi.mock('@/db/collections', () => ({
     createRecipe: mocks.create,
     updateRecipe: mocks.update,
     loadRecipe: mocks.load,
+    getRecipeShare: mocks.getRecipeShare,
+    setRecipeShare: mocks.setRecipeShare,
     getSyncError: () => mocks.syncError,
     subscribeToSync: () => () => {},
   }),
@@ -121,6 +126,7 @@ afterEach(() => {
 })
 
 beforeEach(() => {
+  mocks.getRecipeShare.mockResolvedValue({ enabled: false, token: null })
   mocks.load.mockImplementation((id: string) => {
     const recipe = mocks.recipes.find((item) => item.id === id)
     return recipe
@@ -188,6 +194,162 @@ function recipeWithDetails(
 }
 
 describe('RecipesPage', () => {
+  it('opens the browser print dialog for the cooking view', async () => {
+    const print = vi.fn()
+    vi.stubGlobal('print', print)
+    mocks.recipes[0] = {
+      ...mocks.recipes[0],
+      category: '2',
+      rating: 4,
+      difficulty: 'easy',
+      hasImage: true,
+    }
+    renderViewPage()
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Drucken / PDF' }),
+    )
+    expect(print).toHaveBeenCalledOnce()
+    for (const element of [
+      screen.getByText('vegan'),
+      screen.getByText('Einfach'),
+      screen.getByRole('img', { name: 'Bewertung: 4 von 5 Sternen' }),
+      screen.getByRole('img', { name: 'Suppe' }),
+    ]) {
+      expect(element.closest('[data-print-hide]')).toBeNull()
+    }
+    expect(
+      screen.getByText('Suppen').closest('[data-print-hide]'),
+    ).not.toBeNull()
+    expect(
+      screen
+        .getByRole('link', { name: 'Bearbeiten' })
+        .closest('[data-print-hide]'),
+    ).not.toBeNull()
+  })
+
+  it('enables sharing and copies the link', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    mocks.setRecipeShare.mockResolvedValue({
+      enabled: true,
+      token: 'share-token',
+    })
+    renderViewPage()
+    expect(
+      await screen.findByText(
+        'Jeder mit dem Link kann das Rezept sehen und weitergeben.',
+      ),
+    ).toBeVisible()
+    expect(
+      screen.queryByText(/Einschalten entsteht ein neuer Link/),
+    ).not.toBeInTheDocument()
+    const toggle = await screen.findByRole('checkbox', {
+      name: 'Rezept über Link teilen',
+    })
+    expect(
+      toggle.closest('[data-print-hide]')?.querySelector('[role="separator"]'),
+    ).not.toBeNull()
+    await waitFor(() => expect(toggle).toBeEnabled())
+    fireEvent.click(toggle)
+    const link = await screen.findByRole('textbox', { name: 'Rezeptlink' })
+    expect(link).toHaveValue(`${window.location.origin}/share/share-token`)
+    expect(mocks.setRecipeShare).toHaveBeenCalledWith(mocks.recipes[0].id, true)
+    const copyButton = screen.getByRole('button', { name: 'Link kopieren' })
+    expect(link.parentElement).toContainElement(copyButton)
+    fireEvent.click(copyButton)
+    await waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith(
+        `${window.location.origin}/share/share-token`,
+      ),
+    )
+    const toast = await screen.findByText('Link kopiert.')
+    expect(toast).toBeVisible()
+    expect(
+      toast.closest('[data-scope="toast"][data-part="root"]'),
+    ).not.toBeNull()
+  })
+
+  it('reports a sharing failure without changing the displayed state', async () => {
+    mocks.setRecipeShare.mockRejectedValue(new Error('offline'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    renderViewPage()
+    const toggle = await screen.findByRole('checkbox', {
+      name: 'Rezept über Link teilen',
+    })
+    await waitFor(() => expect(toggle).toBeEnabled())
+    fireEvent.click(toggle)
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Rezeptfreigabe konnte nicht gespeichert werden.',
+    )
+    await waitFor(() => expect(toggle).not.toBeChecked())
+  })
+
+  it('disables sharing and reports copy failures', async () => {
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
+    })
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    mocks.getRecipeShare.mockResolvedValue({
+      enabled: true,
+      token: 'share-token',
+    })
+    mocks.setRecipeShare.mockResolvedValue({ enabled: false, token: null })
+    renderViewPage()
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Link kopieren' }),
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Rezeptlink konnte nicht kopiert werden.',
+    )
+    expect(screen.queryByText('Link kopiert.')).not.toBeInTheDocument()
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Rezept über Link teilen' }),
+    )
+    await waitFor(() =>
+      expect(screen.queryByRole('textbox', { name: 'Rezeptlink' })).toBeNull(),
+    )
+    expect(mocks.setRecipeShare).toHaveBeenCalledWith(
+      mocks.recipes[0].id,
+      false,
+    )
+  })
+
+  it('does not show a stale copy success after a later copy fails', async () => {
+    let finishCopy = () => {}
+    const pendingCopy = new Promise<void>((resolve) => {
+      finishCopy = resolve
+    })
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      clipboard: {
+        writeText: vi
+          .fn()
+          .mockReturnValueOnce(pendingCopy)
+          .mockRejectedValueOnce(new Error('denied')),
+      },
+    })
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    mocks.getRecipeShare.mockResolvedValue({
+      enabled: true,
+      token: 'share-token',
+    })
+    renderViewPage()
+    const copyButton = await screen.findByRole('button', {
+      name: 'Link kopieren',
+    })
+    fireEvent.click(copyButton)
+    fireEvent.click(copyButton)
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Rezeptlink konnte nicht kopiert werden.',
+    )
+    await act(() => {
+      finishCopy()
+      return pendingCopy
+    })
+    expect(screen.queryByText('Link kopiert.')).not.toBeInTheDocument()
+  })
+
   it('does not repeat the recipe page heading inside the list', () => {
     renderListPage()
 
@@ -785,13 +947,12 @@ describe('RecipesPage', () => {
     expect(actions).toContainElement(
       screen.getByRole('link', { name: 'Bearbeiten' }),
     )
-    const separator = screen.getByRole('separator', { hidden: true })
+    const separator = screen.getByRole('link', {
+      name: 'Zurück zu den Rezepten',
+    }).nextElementSibling
+    expect(separator).toHaveAttribute('role', 'separator')
     expect(separator).toHaveAttribute('aria-hidden', 'true')
-    expect(
-      screen.getByRole('link', { name: 'Zurück zu den Rezepten' })
-        .nextElementSibling,
-    ).toBe(separator)
-    expect(separator.nextElementSibling).toContainElement(
+    expect(separator?.nextElementSibling).toContainElement(
       screen.getByRole('link', { name: 'Bearbeiten' }),
     )
     expect(actions).toContainElement(

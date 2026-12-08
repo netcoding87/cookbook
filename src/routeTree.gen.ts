@@ -18,7 +18,11 @@ import { Route as AppNewRouteImport } from './routes/_app.new'
 import { Route as AppSettingsRouteImport } from './routes/_app.settings'
 import { Route as ApiAvatarRouteImport } from './routes/api.avatar'
 import { Route as ApiRecipeImageRouteImport } from './routes/api.recipe-image'
+import { Route as ApiRecipeShareRouteImport } from './routes/api.recipe-share'
 import { Route as ApiRecipesRouteImport } from './routes/api.recipes'
+import { Route as ApiSharedRecipeRouteImport } from './routes/api.shared-recipe'
+import { Route as ApiSharedRecipeImageRouteImport } from './routes/api.shared-recipe-image'
+import { Route as ShareTokenRouteImport } from './routes/share.$token'
 import { Route as AppIdIndexRouteImport } from './routes/_app.$id.index'
 import { Route as AppIdEditRouteImport } from './routes/_app.$id.edit'
 import { Route as ApiAccountPasswordRouteImport } from './routes/api.account.password'
@@ -69,9 +73,29 @@ const ApiRecipeImageRoute = ApiRecipeImageRouteImport.update({
   path: '/api/recipe-image',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiRecipeShareRoute = ApiRecipeShareRouteImport.update({
+  id: '/api/recipe-share',
+  path: '/api/recipe-share',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiRecipesRoute = ApiRecipesRouteImport.update({
   id: '/api/recipes',
   path: '/api/recipes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSharedRecipeRoute = ApiSharedRecipeRouteImport.update({
+  id: '/api/shared-recipe',
+  path: '/api/shared-recipe',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSharedRecipeImageRoute = ApiSharedRecipeImageRouteImport.update({
+  id: '/api/shared-recipe-image',
+  path: '/api/shared-recipe-image',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ShareTokenRoute = ShareTokenRouteImport.update({
+  id: '/share/$token',
+  path: '/share/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppIdIndexRoute = AppIdIndexRouteImport.update({
@@ -109,7 +133,11 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AppSettingsRoute
   '/api/avatar': typeof ApiAvatarRoute
   '/api/recipe-image': typeof ApiRecipeImageRoute
+  '/api/recipe-share': typeof ApiRecipeShareRoute
   '/api/recipes': typeof ApiRecipesRoute
+  '/api/shared-recipe': typeof ApiSharedRecipeRoute
+  '/api/shared-recipe-image': typeof ApiSharedRecipeImageRoute
+  '/share/$token': typeof ShareTokenRoute
   '/$id/edit': typeof AppIdEditRoute
   '/api/account/password': typeof ApiAccountPasswordRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -124,7 +152,11 @@ export interface FileRoutesByTo {
   '/settings': typeof AppSettingsRoute
   '/api/avatar': typeof ApiAvatarRoute
   '/api/recipe-image': typeof ApiRecipeImageRoute
+  '/api/recipe-share': typeof ApiRecipeShareRoute
   '/api/recipes': typeof ApiRecipesRoute
+  '/api/shared-recipe': typeof ApiSharedRecipeRoute
+  '/api/shared-recipe-image': typeof ApiSharedRecipeImageRoute
+  '/share/$token': typeof ShareTokenRoute
   '/': typeof AppIndexRoute
   '/$id/edit': typeof AppIdEditRoute
   '/api/account/password': typeof ApiAccountPasswordRoute
@@ -142,7 +174,11 @@ export interface FileRoutesById {
   '/_app/settings': typeof AppSettingsRoute
   '/api/avatar': typeof ApiAvatarRoute
   '/api/recipe-image': typeof ApiRecipeImageRoute
+  '/api/recipe-share': typeof ApiRecipeShareRoute
   '/api/recipes': typeof ApiRecipesRoute
+  '/api/shared-recipe': typeof ApiSharedRecipeRoute
+  '/api/shared-recipe-image': typeof ApiSharedRecipeImageRoute
+  '/share/$token': typeof ShareTokenRoute
   '/_app/': typeof AppIndexRoute
   '/_app/$id/edit': typeof AppIdEditRoute
   '/api/account/password': typeof ApiAccountPasswordRoute
@@ -161,7 +197,11 @@ export interface FileRouteTypes {
     | '/settings'
     | '/api/avatar'
     | '/api/recipe-image'
+    | '/api/recipe-share'
     | '/api/recipes'
+    | '/api/shared-recipe'
+    | '/api/shared-recipe-image'
+    | '/share/$token'
     | '/$id/edit'
     | '/api/account/password'
     | '/api/auth/$'
@@ -176,7 +216,11 @@ export interface FileRouteTypes {
     | '/settings'
     | '/api/avatar'
     | '/api/recipe-image'
+    | '/api/recipe-share'
     | '/api/recipes'
+    | '/api/shared-recipe'
+    | '/api/shared-recipe-image'
+    | '/share/$token'
     | '/'
     | '/$id/edit'
     | '/api/account/password'
@@ -193,7 +237,11 @@ export interface FileRouteTypes {
     | '/_app/settings'
     | '/api/avatar'
     | '/api/recipe-image'
+    | '/api/recipe-share'
     | '/api/recipes'
+    | '/api/shared-recipe'
+    | '/api/shared-recipe-image'
+    | '/share/$token'
     | '/_app/'
     | '/_app/$id/edit'
     | '/api/account/password'
@@ -208,7 +256,11 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   ApiAvatarRoute: typeof ApiAvatarRoute
   ApiRecipeImageRoute: typeof ApiRecipeImageRoute
+  ApiRecipeShareRoute: typeof ApiRecipeShareRoute
   ApiRecipesRoute: typeof ApiRecipesRoute
+  ApiSharedRecipeRoute: typeof ApiSharedRecipeRoute
+  ApiSharedRecipeImageRoute: typeof ApiSharedRecipeImageRoute
+  ShareTokenRoute: typeof ShareTokenRoute
   ApiAccountPasswordRoute: typeof ApiAccountPasswordRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiElectricRecipesRoute: typeof ApiElectricRecipesRoute
@@ -279,11 +331,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiRecipeImageRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/recipe-share': {
+      id: '/api/recipe-share'
+      path: '/api/recipe-share'
+      fullPath: '/api/recipe-share'
+      preLoaderRoute: typeof ApiRecipeShareRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/recipes': {
       id: '/api/recipes'
       path: '/api/recipes'
       fullPath: '/api/recipes'
       preLoaderRoute: typeof ApiRecipesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/shared-recipe': {
+      id: '/api/shared-recipe'
+      path: '/api/shared-recipe'
+      fullPath: '/api/shared-recipe'
+      preLoaderRoute: typeof ApiSharedRecipeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/shared-recipe-image': {
+      id: '/api/shared-recipe-image'
+      path: '/api/shared-recipe-image'
+      fullPath: '/api/shared-recipe-image'
+      preLoaderRoute: typeof ApiSharedRecipeImageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/share/$token': {
+      id: '/share/$token'
+      path: '/share/$token'
+      fullPath: '/share/$token'
+      preLoaderRoute: typeof ShareTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/$id/': {
@@ -350,7 +430,11 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   ApiAvatarRoute: ApiAvatarRoute,
   ApiRecipeImageRoute: ApiRecipeImageRoute,
+  ApiRecipeShareRoute: ApiRecipeShareRoute,
   ApiRecipesRoute: ApiRecipesRoute,
+  ApiSharedRecipeRoute: ApiSharedRecipeRoute,
+  ApiSharedRecipeImageRoute: ApiSharedRecipeImageRoute,
+  ShareTokenRoute: ShareTokenRoute,
   ApiAccountPasswordRoute: ApiAccountPasswordRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiElectricRecipesRoute: ApiElectricRecipesRoute,

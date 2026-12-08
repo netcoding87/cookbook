@@ -58,3 +58,11 @@ export const recipeImage = pgTable('recipe_image', {
   data: bytea('data').notNull(),
   contentType: text('content_type').notNull(),
 })
+
+export const recipeShare = pgTable('recipe_share', {
+  recipeId: uuid('recipe_id')
+    .primaryKey()
+    .references(() => recipes.id, { onDelete: 'cascade' }),
+  token: text().notNull().unique(),
+  enabled: boolean().notNull().default(false),
+})

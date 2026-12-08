@@ -26,8 +26,8 @@ dependencies, commands, or conventions change.
   instance; local PostgreSQL belongs in the Compose override.
 - Local development runs the app on the host with Vite. Compose runs supporting
   services only; the app is deployed separately as a Docker image.
-- The initial application has no authentication and must not be exposed
-  publicly without appropriate access controls.
+- Private recipe APIs require authentication; explicitly enabled share links
+  allow read-only access to one recipe without authentication.
 
 ## Conventions and verification
 
@@ -37,6 +37,8 @@ dependencies, commands, or conventions change.
   server and report persistence and synchronization errors to the user.
 - Scope recipe synchronization to the verified session and prevent authenticated
   shape responses from being stored in browser or intermediary caches.
+- Keep share tokens out of synchronization and logs, serve shared content with
+  no-store and no-referrer policies, and strip metadata from public images.
 - Save recipe and image changes atomically and reject stale edits using the
   recipe revision. Keep original recipe images out of synchronized shapes.
 - Use strict TypeScript and `@/*` aliases for application imports. Follow the
