@@ -37,13 +37,21 @@ instance and use a configured external server.
 
 ### Requirement: Provide protected application access
 
-The production deployment SHALL expose recipe functionality only through the
-authenticated application and protect ElectricSQL from direct public access.
+The production deployment SHALL expose private recipe functionality only
+through the authenticated application, protect ElectricSQL from direct public
+access, and allow read-only access to explicitly shared recipes through their
+enabled share links.
 
 #### Scenario: Unauthenticated access
 
-- **WHEN** an unauthenticated user calls a recipe API or recipe synchronization
+- **WHEN** an unauthenticated user calls a private recipe API or recipe synchronization
 - **THEN** they receive no recipe data and cannot change recipes
+
+#### Scenario: Public shared recipe access
+
+- **WHEN** an unauthenticated user opens an enabled share link
+- **THEN** they can read only the recipe shared by that link
+- **AND** they cannot change recipes or access recipe synchronization
 
 #### Scenario: Configure authentication
 

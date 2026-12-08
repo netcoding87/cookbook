@@ -1,0 +1,127 @@
+# recipe-sharing Specification
+
+## Purpose
+
+Let recipe owners share individual recipes by link and prepare readable cooking
+copies for printing or saving as PDF.
+
+## Requirements
+
+### Requirement: Control sharing of an owned recipe
+
+The system SHALL allow an owner to enable and disable link sharing from the
+recipe reading view and copy its share link. Sharing SHALL be disabled by
+default and only the owner SHALL be able to change its state.
+
+#### Scenario: Enable sharing
+
+- **WHEN** an owner enables sharing for a recipe
+- **THEN** the recipe becomes accessible through its share link
+- **AND** the owner can copy that link
+- **AND** a horizontal separator distinguishes sharing controls from recipe content
+
+#### Scenario: Copy the share link
+
+- **WHEN** the owner uses the copy button integrated into the link field
+- **THEN** the link is copied and a temporary success toast appears fully within
+  the viewport, with its message visible
+- **WHEN** copying fails
+- **THEN** the owner sees an error and no success toast
+
+#### Scenario: Disable and re-enable sharing
+
+- **WHEN** an owner disables sharing
+- **THEN** subsequent requests through the link cannot access the recipe or its image
+- **WHEN** the owner re-enables sharing
+- **THEN** a new link provides access to the recipe and its image
+- **AND** the previous link remains unavailable
+
+#### Scenario: Enable sharing that is already enabled
+
+- **WHEN** an owner repeats an enable request while sharing is enabled
+- **THEN** the existing link remains valid and is returned
+
+#### Scenario: Unauthorized sharing change
+
+- **WHEN** another user or an unauthenticated visitor attempts to change sharing
+- **THEN** the sharing state remains unchanged
+
+#### Scenario: Sharing change fails
+
+- **WHEN** a sharing change cannot be saved
+- **THEN** the owner sees an error and is not shown a false success state
+
+### Requirement: Read a shared recipe by link
+
+The system SHALL provide a read-only recipe view to anyone with an enabled
+share link, without requiring an account. Share links SHALL be difficult to
+guess, and shared recipes SHALL NOT be publicly listed for discovery.
+
+#### Scenario: Open a shared recipe
+
+- **WHEN** a visitor opens an enabled share link
+- **THEN** the page shows all saved recipe details and the image when present
+- **AND** it uses the application's layout with a theme selector that defaults
+  to the system preference when no preference has been saved
+- **AND** the recipe name is the main heading, without a separate "Rezepte" heading
+- **AND** it shows no account menu, navigation, print, edit, delete, or sharing controls
+- **AND** it does not disclose account information or other recipes
+
+#### Scenario: Open after editing
+
+- **WHEN** the owner edits a shared recipe and a visitor opens or reloads its link
+- **THEN** the visitor sees the latest saved version
+- **AND** an already open page is not required to update automatically
+
+#### Scenario: Unavailable shared recipe
+
+- **WHEN** a visitor opens an invalid, disabled, or deleted share link
+- **THEN** no recipe or image is disclosed and an unavailable page is shown
+
+#### Scenario: Deleted account
+
+- **WHEN** the owner deletes their account
+- **THEN** their shared recipe links no longer provide access
+
+### Requirement: Protect shared recipe access
+
+The system SHALL avoid storing shared recipe and image responses in browser or
+intermediary caches and SHALL prevent shared image metadata from being exposed.
+Private recipe APIs and synchronization SHALL remain authenticated and scoped
+to the signed-in owner.
+
+#### Scenario: Public image
+
+- **WHEN** a visitor requests an image through an enabled share link
+- **THEN** the image is served without its original metadata
+- **AND** the stored original remains unchanged
+
+#### Scenario: Shared responses
+
+- **WHEN** a shared recipe or image response is returned
+- **THEN** browsers and intermediary caches are instructed not to store it
+
+#### Scenario: Private interfaces
+
+- **WHEN** a visitor uses a share link
+- **THEN** the link does not grant access to private recipe APIs or synchronization
+
+### Requirement: Print a recipe
+
+The system SHALL let the owner open the browser print dialog for a
+cooking-oriented view, which can also be saved as PDF using the browser.
+
+#### Scenario: Print cooking details
+
+- **WHEN** an owner prints a recipe
+- **THEN** the output includes the title and any saved subtitle, tags, rating,
+  difficulty, image, servings, preparation time, cooking time, rest time,
+  ingredients, preparation, and source
+- **AND** the image is left-aligned with vertical spacing, the rating and difficulty
+  are close to it, and styling reflects the reading view
+- **AND** it omits category, navigation, and actions
+
+#### Scenario: Save as PDF
+
+- **WHEN** the browser offers a PDF destination in its print dialog
+- **THEN** the owner can save the same cooking-oriented output as a PDF

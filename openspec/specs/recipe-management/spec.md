@@ -502,9 +502,14 @@ store the selected file unchanged, including its original format and metadata.
 
 #### Scenario: Private image access
 
-- **WHEN** a user requests an image belonging to another user
+- **WHEN** a user requests an image belonging to another user through the private image interface
 - **THEN** the image is not disclosed
 - **AND** authenticated image responses are not stored in browser or intermediary caches
+
+#### Scenario: Shared image access
+
+- **WHEN** a visitor requests the image of an explicitly shared recipe through its enabled share link
+- **THEN** the public sharing interface serves the image without original metadata
 
 ### Requirement: Edit owned recipes safely
 
@@ -514,8 +519,14 @@ be atomic; failures SHALL be reported without falsely reporting success.
 
 #### Scenario: Edit another user's recipe
 
-- **WHEN** a user attempts to read or edit a recipe owned by another user
+- **WHEN** a user attempts to read or edit a recipe owned by another user through the private recipe interface
 - **THEN** the recipe is neither disclosed nor modified
+
+#### Scenario: Read a shared recipe
+
+- **WHEN** a visitor uses an enabled share link for another user's recipe
+- **THEN** the recipe is available read-only through the public sharing interface
+- **AND** the visitor cannot modify it
 
 #### Scenario: Save failure
 
