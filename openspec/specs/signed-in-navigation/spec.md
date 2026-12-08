@@ -29,13 +29,18 @@ SHALL remain hidden until the current session is verified.
 
 ### Requirement: Avatar account menu
 
-The avatar SHALL open an accessible menu containing settings and sign-out.
-Account deletion SHALL NOT be a persistent header action.
+The avatar SHALL open an accessible menu containing settings, an About page,
+and sign-out. Account deletion SHALL NOT be a persistent header action.
 
 #### Scenario: Open settings
 
 - **WHEN** a signed-in user selects settings from the avatar menu
 - **THEN** the settings page is displayed
+
+#### Scenario: Open About page
+
+- **WHEN** a signed-in user selects “About Cookbook” from the avatar menu
+- **THEN** the About page is displayed
 
 #### Scenario: Sign out
 
