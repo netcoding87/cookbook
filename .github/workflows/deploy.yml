@@ -13,6 +13,27 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.12.0
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Set build date
+        id: build-meta
+        run: echo "date=$(date -u +'%Y-%m-%d')" >> "$GITHUB_OUTPUT"
+
+      - name: Generate transparency assets
+        run: npm run generate:about
+        env:
+          BUILD_DATE: ${{ steps.build-meta.outputs.date }}
+          BUILD_SHA: ${{ github.sha }}
 
       - name: Log in to Docker Hub
         uses: docker/login-action@v3
@@ -28,3 +49,6 @@ jobs:
           push: true
           tags: netcoding87/cookbook:latest
           platforms: linux/amd64
+          build-args: |
+            BUILD_DATE=${{ steps.build-meta.outputs.date }}
+            BUILD_SHA=${{ github.sha }}

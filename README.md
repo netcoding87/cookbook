@@ -103,6 +103,30 @@ Replace this file with another JPEG using the same name to change the image;
 wide screens crop it to fill the image panel. Rebuild and redeploy the app (or
 rebuild the Docker image) to include the replacement.
 
+### About page and build information
+
+Signed-in users can open **Über Cookbook** from the avatar menu to see the
+deployed build date and short commit SHA, the functionality changelog, and the
+dependency inventory. The changelog includes `feat` and `fix` Conventional
+Commits from the available Git history; other commit types are omitted.
+
+The inventory is generated in CycloneDX format from `package-lock.json`. It
+includes the complete dependency tree, including transitive and development
+dependencies, with license information where available. The SBOM is kept as a
+separate static asset and loaded by the About page. The `0.0.0` package version
+in `package.json` is an internal identity for SBOM generation, not a release
+version.
+
+Run `npm run generate:about` to generate the version, changelog, and SBOM assets
+in `public/about/`. `npm run dev` and `npm run build` generate them
+automatically. Development builds show `dev`; production builds use the UTC
+build date and commit SHA supplied by the publishing workflow. For a local
+production build with release metadata:
+
+```bash
+BUILD_DATE=2026-12-08 BUILD_SHA=0123456789abcdef npm run build
+```
+
 ## Getting Started
 
 ### Requirements

@@ -24,6 +24,7 @@ import { SignedInRecipes } from './SignedInRecipes'
 import type { AnchorHTMLAttributes } from 'react'
 import { Provider } from '@/components/ui/provider'
 import { SettingsPage } from '@/components/settings/SettingsPage'
+import { AboutPage } from '@/components/about/AboutPage'
 
 const routerMocks = vi.hoisted(() => ({ pathname: '/' }))
 
@@ -176,17 +177,19 @@ afterAll(() => {
   vi.unstubAllGlobals()
 })
 
-type TestPage = 'edit' | 'new' | 'recipes' | 'settings'
+type TestPage = 'about' | 'edit' | 'new' | 'recipes' | 'settings'
 
 function TestApp({ page = 'recipes' }: { page?: TestPage }) {
   routerMocks.pathname =
-    page === 'settings'
-      ? '/settings'
-      : page === 'new'
-        ? '/new'
-        : page === 'edit'
-          ? '/recipe-id/edit'
-          : '/'
+    page === 'about'
+      ? '/about'
+      : page === 'settings'
+        ? '/settings'
+        : page === 'new'
+          ? '/new'
+          : page === 'edit'
+            ? '/recipe-id/edit'
+            : '/'
   return (
     <AuthenticatedApp>
       {page === 'settings' ? <SettingsPage /> : <SignedInRecipes />}
@@ -200,6 +203,51 @@ function renderApp(page: TestPage = 'recipes') {
       <TestApp page={page} />
     </Provider>,
   )
+}
+
+function stubAboutAssets(
+  changelog: unknown,
+  sbom: unknown = { bomFormat: 'CycloneDX', components: [] },
+  sbomAvailable = true,
+) {
+  return vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+    const url = input.toString()
+    const body =
+      url === '/about/version.json'
+        ? {
+            buildDate: '2026-12-08',
+            commit: 'abcdef0',
+            version: '2026-12-08 (abcdef0)',
+          }
+        : url === '/about/changelog.json'
+          ? changelog
+          : sbom
+
+    return Promise.resolve(
+      Response.json(body, {
+        status: url === '/about/sbom.json' && !sbomAvailable ? 503 : 200,
+      }),
+    )
+  })
+}
+
+function renderAboutPage() {
+  return render(
+    <Provider>
+      <AboutPage />
+    </Provider>,
+  )
+}
+
+function makeChangelogEntries(start: number, count: number) {
+  return Array.from({ length: count }, (_, index) => {
+    const number = start + index
+    return {
+      sha: `change-${number}`,
+      subject: `feat: change ${number}`,
+      type: 'feat' as const,
+    }
+  })
 }
 
 async function expectSelectedTheme(name: string) {
@@ -231,13 +279,23 @@ describe('AuthenticatedApp', () => {
     })
     renderApp()
 
+    const user = userEvent.setup()
     const trigger = await screen.findByRole('button', { name: 'Darstellung' })
-    await userEvent.tab()
+    await user.tab()
     expect(trigger).toHaveFocus()
-    await userEvent.keyboard('{Enter}')
-    expect(await screen.findByRole('menu')).toBeVisible()
-    await userEvent.keyboard('{ArrowDown}{Enter}')
-    expect(localStorage.getItem('theme')).toBe('dark')
+    await user.keyboard('{Enter}')
+    const menu = await screen.findByRole('menu')
+    expect(menu).toBeVisible()
+    await waitFor(() => expect(menu).toHaveFocus())
+    await user.keyboard('{ArrowDown}')
+    const darkOption = await screen.findByRole('menuitemradio', {
+      name: 'Dunkel',
+    })
+    await waitFor(() =>
+      expect(menu).toHaveAttribute('aria-activedescendant', darkOption.id),
+    )
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(localStorage.getItem('theme')).toBe('dark'))
     await waitFor(() => expect(trigger).toHaveFocus())
   })
 
@@ -956,6 +1014,9 @@ describe('AuthenticatedApp', () => {
     expect(
       await screen.findByRole('menuitem', { name: 'Einstellungen' }),
     ).toHaveAttribute('href', '/settings')
+    expect(
+      screen.getByRole('menuitem', { name: 'Über Cookbook' }),
+    ).toHaveAttribute('href', '/about')
     await userEvent.click(screen.getByRole('menuitem', { name: 'Abmelden' }))
 
     expect(authMocks.signOut).toHaveBeenCalledOnce()
@@ -965,6 +1026,7 @@ describe('AuthenticatedApp', () => {
     ['new', 'Rezept anlegen'],
     ['edit', 'Rezept bearbeiten'],
     ['settings', 'Einstellungen'],
+    ['about', 'Über Cookbook'],
   ] as const)(
     'shows the %s route title in the signed-in shell',
     async (page, title) => {
@@ -983,6 +1045,164 @@ describe('AuthenticatedApp', () => {
       ).toBeVisible()
     },
   )
+
+  it('displays the build version and dated functionality changes', async () => {
+    stubAboutAssets([
+      {
+        date: '2026-12-07',
+        entries: [
+          {
+            sha: '1234567',
+            subject: 'feat: add build information',
+            type: 'feat',
+          },
+        ],
+      },
+    ])
+    renderAboutPage()
+
+    expect(await screen.findByText('2026-12-08 (abcdef0)')).toBeVisible()
+    expect(screen.getByText('abcdef0')).toBeVisible()
+    const dateHeading = screen.getByRole('heading', {
+      level: 3,
+      name: '2026-12-07',
+    })
+    expect(dateHeading).toBeVisible()
+    expect(dateHeading).toHaveStyle({
+      fontSize: 'var(--chakra-font-sizes-sm)',
+    })
+    const entry = screen.getByText('feat: add build information')
+    expect(entry).toBeVisible()
+    expect(entry).toHaveStyle({
+      color: 'var(--chakra-colors-fg-muted)',
+      fontSize: 'var(--chakra-font-sizes-sm)',
+    })
+    expect(
+      screen.getByText(
+        /Diese Liste zeigt alle als Funktionserweiterung oder Fehlerbehebung markierten Commits/,
+      ),
+    ).toBeVisible()
+    expect(screen.getByRole('separator')).toBeVisible()
+    const separator = screen.getByRole('separator')
+    expect(separator).toHaveStyle({
+      marginBottom: 'var(--chakra-spacing-4)',
+    })
+    expect(separator.parentElement).toHaveStyle({
+      gap: 'var(--chakra-spacing-5)',
+    })
+    expect(
+      screen.getByText(
+        /Das Inventar umfasst alle im Lockfile erfassten direkten und transitiven Pakete/,
+      ),
+    ).toBeVisible()
+  })
+
+  it('initially shows 10 changelog entries and reveals older entries in batches', async () => {
+    stubAboutAssets([
+      { date: '2026-12-07', entries: makeChangelogEntries(1, 7) },
+      { date: '2026-12-06', entries: makeChangelogEntries(8, 9) },
+      { date: '2026-12-05', entries: makeChangelogEntries(17, 9) },
+    ])
+    renderAboutPage()
+
+    expect(await screen.findByText('feat: change 1')).toBeVisible()
+    expect(screen.getByText('feat: change 10')).toBeVisible()
+    expect(screen.queryByText('feat: change 11')).not.toBeInTheDocument()
+    expect(screen.queryByText('feat: change 17')).not.toBeInTheDocument()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Ältere Änderungen anzeigen' }),
+    )
+    expect(await screen.findByText('feat: change 20')).toBeVisible()
+    expect(screen.queryByText('feat: change 21')).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Ältere Änderungen anzeigen' }),
+    ).toBeVisible()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Ältere Änderungen anzeigen' }),
+    )
+    expect(await screen.findByText('feat: change 25')).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: 'Ältere Änderungen anzeigen' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('shows an empty state when the changelog has no matching commits', async () => {
+    stubAboutAssets([])
+    renderAboutPage()
+
+    expect(await screen.findByText('Keine Änderungen vorhanden.')).toBeVisible()
+  })
+
+  it('loads and displays all software components and available licenses on demand', async () => {
+    const fetchMock = stubAboutAssets([], {
+      bomFormat: 'CycloneDX',
+      components: [
+        {
+          licenses: [{ license: { id: 'MIT' } }],
+          name: '@tanstack/react-router',
+          version: '1.2.3',
+        },
+        { name: 'unlicensed-package', version: '4.5.6' },
+        ...Array.from({ length: 10 }, (_, index) => ({
+          name: `transitive-package-${index + 1}`,
+          version: '1.0.0',
+        })),
+      ],
+    })
+    renderAboutPage()
+
+    await screen.findByText('2026-12-08 (abcdef0)')
+    expect(fetchMock).not.toHaveBeenCalledWith('/about/sbom.json')
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Abhängigkeiten anzeigen' }),
+    )
+
+    expect(
+      await screen.findByText('@tanstack/react-router@1.2.3'),
+    ).toBeVisible()
+    expect(screen.getByText('unlicensed-package@4.5.6')).toBeVisible()
+    expect(screen.getByText(/MIT/)).toBeVisible()
+    expect(screen.getAllByText(/Lizenz nicht verfügbar/)).toHaveLength(11)
+    expect(screen.getByText('12 Komponenten')).toBeVisible()
+    expect(screen.getByText('transitive-package-10@1.0.0')).toBeVisible()
+    expect(fetchMock).toHaveBeenCalledWith('/about/sbom.json')
+  })
+
+  it('shows an empty state when the software inventory has no components', async () => {
+    stubAboutAssets([], { bomFormat: 'CycloneDX', components: [] })
+    renderAboutPage()
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Abhängigkeiten anzeigen' }),
+    )
+
+    expect(
+      await screen.findByText('Keine Abhängigkeiten gefunden.'),
+    ).toBeVisible()
+  })
+
+  it('reports when the software inventory asset cannot be loaded', async () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined)
+    stubAboutAssets([], undefined, false)
+    renderAboutPage()
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Abhängigkeiten anzeigen' }),
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Die Abhängigkeitsliste ist nicht verfügbar.',
+    )
+    expect(
+      screen.getByRole('button', { name: 'Erneut versuchen' }),
+    ).toBeVisible()
+    expect(consoleError).toHaveBeenCalledWith(
+      'Cookbook software inventory could not be loaded:',
+      expect.any(Error),
+    )
+  })
 
   it('confirms before signing out with an unsaved recipe draft', async () => {
     authMocks.useSession.mockReturnValue({

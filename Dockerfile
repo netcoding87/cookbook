@@ -1,5 +1,9 @@
 FROM node:24.12.0-alpine AS builder
 WORKDIR /app
+ARG BUILD_DATE
+ARG BUILD_SHA
+ENV BUILD_DATE=$BUILD_DATE \
+    BUILD_SHA=$BUILD_SHA
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .

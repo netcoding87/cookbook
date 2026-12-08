@@ -13,7 +13,7 @@ import {
   Text,
 } from '@chakra-ui/react'
 import { Link as RouterLink, useLocation } from '@tanstack/react-router'
-import { LuLogOut, LuSettings, LuUserRound } from 'react-icons/lu'
+import { LuInfo, LuLogOut, LuSettings, LuUserRound } from 'react-icons/lu'
 import { SignedInContext } from './SignedInContext'
 import { Loading } from './Loading'
 import {
@@ -64,13 +64,15 @@ export function SignedInContent({
   const recipeDraft = useRef<RecipeDraft | null>(null)
   const hidePrivateContent = busy || signingOut || Boolean(statusContent)
   const pageTitle =
-    pathname === '/settings'
-      ? 'Einstellungen'
-      : pathname === '/new'
-        ? 'Rezept anlegen'
-        : pathname.endsWith('/edit')
-          ? 'Rezept bearbeiten'
-          : 'Rezepte'
+    pathname === '/about'
+      ? 'Über Cookbook'
+      : pathname === '/settings'
+        ? 'Einstellungen'
+        : pathname === '/new'
+          ? 'Rezept anlegen'
+          : pathname.endsWith('/edit')
+            ? 'Rezept bearbeiten'
+            : 'Rezepte'
 
   async function signOut() {
     if (
@@ -165,6 +167,12 @@ export function SignedInContent({
                           <RouterLink to="/settings">
                             <LuSettings aria-hidden="true" />
                             Einstellungen
+                          </RouterLink>
+                        </Menu.Item>
+                        <Menu.Item asChild value="about">
+                          <RouterLink to="/about">
+                            <LuInfo aria-hidden="true" />
+                            Über Cookbook
                           </RouterLink>
                         </Menu.Item>
                         <Menu.Separator />
