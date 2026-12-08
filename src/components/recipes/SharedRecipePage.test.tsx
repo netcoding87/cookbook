@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { ChakraProvider, defaultSystem } from '@chakra-ui/react'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SharedRecipePage } from './SharedRecipePage'
@@ -139,8 +145,38 @@ describe('shared recipe reading view', () => {
         <SharedRecipePage token="invalid" />
       </ChakraProvider>,
     )
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Das geteilte Rezept ist nicht verfügbar.',
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Das geteilte Rezept ist nicht verfügbar.',
+      }),
+    ).toBeVisible()
+    const main = screen.getByRole('main')
+    expect(within(main).queryByRole('button')).not.toBeInTheDocument()
+    expect(within(main).queryByRole('link')).not.toBeInTheDocument()
+    expect(within(main).queryByRole('img')).not.toBeInTheDocument()
+    expect(main.querySelector('img')).toHaveAttribute(
+      'src',
+      '/illustrations/unavailable-recipe.svg',
     )
+  })
+
+  it('reports server failures instead of showing the unavailable state', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response(null, { status: 500 })),
+    )
+    render(
+      <ChakraProvider value={defaultSystem}>
+        <SharedRecipePage token="invalid" />
+      </ChakraProvider>,
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Das geteilte Rezept konnte nicht geladen werden.',
+    )
+    expect(
+      screen.queryByText('Das geteilte Rezept ist nicht verfügbar.'),
+    ).not.toBeInTheDocument()
   })
 })

@@ -194,6 +194,63 @@ function recipeWithDetails(
 }
 
 describe('RecipesPage', () => {
+  it('offers recipe creation when the collection is empty', async () => {
+    mocks.recipes = []
+    renderListPage('Gespeichert')
+
+    expect(
+      screen.getByRole('heading', { name: 'Noch keine Rezepte vorhanden.' }),
+    ).toBeVisible()
+    const create = screen.getByRole('link', { name: 'Erstes Rezept anlegen' })
+    expect(create).toHaveAttribute('href', '/new')
+    create.addEventListener('click', (event) => event.preventDefault(), {
+      once: true,
+    })
+    await userEvent.click(create)
+    expect(mocks.setFeedback).toHaveBeenCalledWith('')
+  })
+
+  it('clears every filter from the no-results state', async () => {
+    mocks.recipes = [
+      recipeWithDetails('a0000000-0000-4000-8000-000000000001', 'Suppe', {
+        category: '2',
+        difficulty: 'easy',
+        rating: 2,
+        tags: ['vegan'],
+      }),
+    ]
+    renderListPage()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Filter' }))
+    await userEvent.click(
+      screen.getByRole('checkbox', { name: 'Hauptgerichte' }),
+    )
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Mittel' }))
+    await userEvent.click(
+      screen.getByRole('radio', { name: '4 Sterne oder höher' }),
+    )
+    await userEvent.click(screen.getByRole('checkbox', { name: 'vegan' }))
+    expect(
+      screen.getByRole('heading', {
+        name: 'Keine Rezepte entsprechen den Filtern.',
+      }),
+    ).toBeVisible()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Alle Filter zurücksetzen' }),
+    )
+    expect(screen.getByText('Suppe')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Filter' })).toBeVisible()
+    expect(
+      screen.getByRole('checkbox', { name: 'Hauptgerichte' }),
+    ).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Mittel' })).not.toBeChecked()
+    expect(
+      screen.getByRole('radio', { name: '4 Sterne oder höher' }),
+    ).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'vegan' })).not.toBeChecked()
+  })
+
   it('opens the browser print dialog for the cooking view', async () => {
     const print = vi.fn()
     vi.stubGlobal('print', print)
@@ -1947,10 +2004,30 @@ describe('RecipesPage', () => {
   })
 
   it('shows a synchronization failure instead of an empty-list success', () => {
+    mocks.recipes = []
     mocks.syncError = 'Synchronisierung fehlgeschlagen'
     renderListPage()
     expect(
       screen.getByText('Synchronisierung fehlgeschlagen'),
     ).toBeInTheDocument()
+    expect(
+      screen.queryByText('Noch keine Rezepte vorhanden.'),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('Keine Rezepte entsprechen den Filtern.'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('does not present an empty state while recipes are loading', () => {
+    mocks.recipes = []
+    mocks.isLoading = true
+    renderListPage()
+    expect(screen.getByText('Rezepte werden geladen …')).toBeVisible()
+    expect(
+      screen.queryByText('Noch keine Rezepte vorhanden.'),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('Keine Rezepte entsprechen den Filtern.'),
+    ).not.toBeInTheDocument()
   })
 })

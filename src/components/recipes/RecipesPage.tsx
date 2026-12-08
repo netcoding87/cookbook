@@ -22,6 +22,7 @@ import {
   LuPlus,
   LuStar,
 } from 'react-icons/lu'
+import { RecipeEmptyState } from './RecipeEmptyState'
 import { RecipeFeedbackContext } from './RecipeFeedbackContext'
 import type { RecipeScope } from '@/db/collections'
 import {
@@ -126,6 +127,13 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
     compareRecipes(first, second, sortOrder),
   )
 
+  function resetFilters() {
+    setCategoryFilter([])
+    setDifficultyFilter([])
+    setMinimumRatingFilter('')
+    setSelectedTags([])
+  }
+
   return (
     <Container maxW="full" px={0}>
       <Stack gap={8}>
@@ -226,12 +234,7 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
                 <Button
                   justifyContent="center"
                   mb={4}
-                  onClick={() => {
-                    setCategoryFilter([])
-                    setDifficultyFilter([])
-                    setMinimumRatingFilter('')
-                    setSelectedTags([])
-                  }}
+                  onClick={resetFilters}
                   variant="outline"
                   w="full"
                 >
@@ -389,14 +392,35 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
             </Text>
           )}
           {!isLoading && !isError && !syncError && recipes.length === 0 && (
-            <Text>Noch keine Rezepte vorhanden.</Text>
+            <RecipeEmptyState
+              action={
+                <Button asChild>
+                  <RouterLink onClick={() => feedback.setMessage('')} to="/new">
+                    <LuPlus aria-hidden="true" />
+                    Erstes Rezept anlegen
+                  </RouterLink>
+                </Button>
+              }
+              description="Lege dein erstes Rezept an, um deine Sammlung zu starten."
+              illustration="/illustrations/empty-recipes.svg"
+              title="Noch keine Rezepte vorhanden."
+            />
           )}
           {!isLoading &&
             !isError &&
             !syncError &&
             recipes.length > 0 &&
             visibleRecipes.length === 0 && (
-              <Text>Keine Rezepte entsprechen den Filtern.</Text>
+              <RecipeEmptyState
+                action={
+                  <Button onClick={resetFilters}>
+                    Alle Filter zurücksetzen
+                  </Button>
+                }
+                description="Passe deine Filter an oder setze sie zurück, um wieder Rezepte zu sehen."
+                illustration="/illustrations/no-results.svg"
+                title="Keine Rezepte entsprechen den Filtern."
+              />
             )}
           <SimpleGrid
             as="ul"

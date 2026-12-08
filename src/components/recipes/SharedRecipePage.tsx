@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react'
 import { Stack, Text } from '@chakra-ui/react'
 import { RecipeContent } from './RecipeContent'
+import { RecipeEmptyState } from './RecipeEmptyState'
 import type { Recipe } from '@/lib/recipe'
 import { AppHeader, AppPanel, AppShell } from '@/components/AppLayout'
 import { recipeSchema } from '@/lib/recipe'
 
 export function SharedRecipePage({ token }: { token: string }) {
-  const [result, setResult] = useState<{
-    token: string
-    recipe?: Recipe
-    error?: string
-  } | null>(null)
+  const [result, setResult] = useState<
+    | { token: string; status: 'unavailable' }
+    | { token: string; status: 'error' }
+    | { token: string; status: 'success'; recipe: Recipe }
+    | null
+  >(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -26,20 +28,21 @@ export function SharedRecipePage({ token }: { token: string }) {
           if (!controller.signal.aborted)
             setResult({
               token,
-              error: 'Das geteilte Rezept ist nicht verfügbar.',
+              status: 'unavailable',
             })
           return
         }
         if (!response.ok) throw new Error('Public recipe request failed')
         const data: unknown = await response.json()
         const recipe = recipeSchema.parse(data)
-        if (!controller.signal.aborted) setResult({ token, recipe })
+        if (!controller.signal.aborted)
+          setResult({ token, status: 'success', recipe })
       } catch {
         if (controller.signal.aborted) return
         console.error('Geteiltes Rezept konnte nicht geladen werden.')
         setResult({
           token,
-          error: 'Das geteilte Rezept konnte nicht geladen werden.',
+          status: 'error',
         })
       }
     }
@@ -54,11 +57,18 @@ export function SharedRecipePage({ token }: { token: string }) {
       <AppPanel>
         {!current ? (
           <Text>Rezept wird geladen …</Text>
-        ) : current.error ? (
+        ) : current.status === 'unavailable' ? (
+          <RecipeEmptyState
+            description="Der Link ist ungültig oder das Rezept wird nicht mehr geteilt."
+            headingAs="h1"
+            illustration="/illustrations/unavailable-recipe.svg"
+            title="Das geteilte Rezept ist nicht verfügbar."
+          />
+        ) : current.status === 'error' ? (
           <Text color="fg.error" role="alert">
-            {current.error}
+            Das geteilte Rezept konnte nicht geladen werden.
           </Text>
-        ) : current.recipe ? (
+        ) : (
           <Stack gap={6}>
             <RecipeContent
               headingAs="h1"
@@ -66,7 +76,7 @@ export function SharedRecipePage({ token }: { token: string }) {
               recipe={current.recipe}
             />
           </Stack>
-        ) : null}
+        )}
       </AppPanel>
     </AppShell>
   )
