@@ -112,9 +112,12 @@ In the recipe reading view, enable **Rezept über Link teilen** and copy the
 link. Anyone with the link can see all saved recipe details and forward the
 link, even without an account. Opening or reloading it shows the latest saved
 version in the application layout, with a theme selector but no account or
-recipe management controls. The theme follows the system unless a preference
-has been saved. Shared images are delivered without their original metadata;
-the saved original remains unchanged.
+recipe management controls. The initial HTML includes a document and Open Graph
+title using the current recipe name; invalid or disabled links use generic
+metadata, and lookup failures are reported as errors. Shared responses use
+no-store, no-referrer, and noindex protections. The theme follows the system
+unless a preference has been saved. Shared images are delivered without their
+original metadata; the saved original remains unchanged.
 
 Disabling sharing blocks subsequent requests, but cannot recall copies already
 made. Re-enabling sharing creates a new link; previous links remain invalid and

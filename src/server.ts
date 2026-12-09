@@ -3,7 +3,7 @@ import {
   createStartHandler,
   defaultStreamHandler,
 } from '@tanstack/react-start/server'
-import { sharedRecipeHeaders } from '@/lib/shared-recipe.server'
+import { sharedRecipeHeaders } from '@/lib/shared-recipe-headers'
 
 const handleRequest = createStartHandler(defaultStreamHandler)
 

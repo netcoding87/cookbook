@@ -7,7 +7,13 @@ import { AppHeader, AppPanel, AppShell } from '@/components/AppLayout'
 import { ErrorState } from '@/components/ErrorState'
 import { recipeSchema } from '@/lib/recipe'
 
-export function SharedRecipePage({ token }: { token: string }) {
+export function SharedRecipePage({
+  metadataError = false,
+  token,
+}: {
+  metadataError?: boolean
+  token: string
+}) {
   const [result, setResult] = useState<
     | { token: string; status: 'unavailable' }
     | { token: string; status: 'error' }
@@ -53,7 +59,12 @@ export function SharedRecipePage({ token }: { token: string }) {
     return () => controller.abort()
   }, [token, loadAttempt])
 
-  const current = result?.token === token ? result : null
+  const current =
+    result?.token === token
+      ? result
+      : metadataError
+        ? { token, status: 'error' as const }
+        : null
   return (
     <AppShell>
       <AppHeader />
