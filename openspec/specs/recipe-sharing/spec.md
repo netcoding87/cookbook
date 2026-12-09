@@ -64,7 +64,7 @@ guess, and shared recipes SHALL NOT be publicly listed for discovery.
 - **AND** it uses the application's layout with a theme selector that defaults
   to the system preference when no preference has been saved
 - **AND** the recipe name is the main heading, without a separate "Rezepte" heading
-- **AND** it shows no account menu, navigation, print, edit, delete, or sharing controls
+- **AND** it shows no account menu, primary navigation, print, edit, delete, or sharing controls
 - **AND** it does not disclose account information or other recipes
 
 #### Scenario: Open after editing
@@ -143,3 +143,20 @@ call-to-action button.
 
 - **WHEN** loading a shared recipe fails for a reason other than an unavailable link
 - **THEN** the failure is reported rather than shown as an unavailable link
+
+### Requirement: Offer an account entry point below shared recipes
+
+The shared-recipe page SHALL offer visitors a discreet way to reach account registration or sign-in below successfully loaded recipe content, separated from it by a horizontal divider matching the signed-in recipe-sharing section.
+
+#### Scenario: Read an available shared recipe
+
+- **WHEN** a visitor opens an enabled share link
+- **THEN** a subtle account prompt appears below the recipe content
+- **AND** a horizontal divider matching the signed-in recipe-sharing section separates the prompt from the recipe content
+- **AND** its link leads to the application entry point where the visitor can sign in or switch to registration
+- **AND** after successful authentication the visitor arrives at the application home page
+
+#### Scenario: Shared recipe is unavailable or fails to load
+
+- **WHEN** a visitor opens an unavailable share link or recipe loading fails
+- **THEN** neither the account prompt nor its horizontal divider is shown
