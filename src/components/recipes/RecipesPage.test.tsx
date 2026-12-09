@@ -236,6 +236,9 @@ describe('RecipesPage', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Filter' }))
     await userEvent.click(
+      screen.getByRole('button', { name: 'Weitere anzeigen' }),
+    )
+    await userEvent.click(
       screen.getByRole('checkbox', { name: 'Hauptgerichte' }),
     )
     await userEvent.click(screen.getByRole('checkbox', { name: 'Mittel' }))
@@ -243,6 +246,13 @@ describe('RecipesPage', () => {
       screen.getByRole('radio', { name: '4 Sterne oder höher' }),
     )
     await userEvent.click(screen.getByRole('checkbox', { name: 'vegan' }))
+    expect(screen.getByText('Suppe')).toBeVisible()
+    expect(
+      screen.getByRole('button', { name: 'Filter', hidden: true }),
+    ).toBeVisible()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Filter anwenden' }),
+    )
     expect(
       screen.getByRole('heading', {
         name: 'Keine Rezepte entsprechen den Filtern.',
@@ -253,7 +263,10 @@ describe('RecipesPage', () => {
       screen.getByRole('button', { name: 'Alle Filter zurücksetzen' }),
     )
     expect(screen.getByText('Suppe')).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Filter' })).toBeVisible()
+    expect(
+      screen.getByRole('button', { name: 'Filter', hidden: true }),
+    ).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Filter' }))
     expect(
       screen.getByRole('checkbox', { name: 'Hauptgerichte' }),
     ).not.toBeChecked()
@@ -641,13 +654,19 @@ describe('RecipesPage', () => {
     renderListPage()
 
     await userEvent.click(screen.getByRole('button', { name: 'Filter' }))
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Weitere anzeigen' }),
+    )
     const ratingGroup = screen.getByRole('radiogroup', { name: 'Bewertung' })
     expect(ratingGroup).toBeVisible()
     expect(within(ratingGroup).getAllByRole('radio')).toHaveLength(5)
     expect(
       within(ratingGroup).queryByRole('radio', { name: 'Alle Bewertungen' }),
     ).not.toBeInTheDocument()
-    for (const radio of within(ratingGroup).getAllByRole('radio')) {
+    const draftRatingGroup = screen.getByRole('radiogroup', {
+      name: 'Bewertung',
+    })
+    for (const radio of within(draftRatingGroup).getAllByRole('radio')) {
       expect(radio).not.toBeChecked()
     }
     await userEvent.click(screen.getByRole('checkbox', { name: 'Sonstiges' }))
@@ -658,6 +677,14 @@ describe('RecipesPage', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: 'vegan' }))
     await userEvent.click(screen.getByRole('checkbox', { name: 'quick' }))
 
+    expect(screen.getByText('Missing tag')).toBeVisible()
+    expect(
+      screen.getByRole('button', { name: 'Filter', hidden: true }),
+    ).toBeVisible()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Filter anwenden' }),
+    )
+
     expect(screen.getByText('Parent match')).toBeVisible()
     expect(screen.getByText('Child match')).toBeVisible()
     expect(screen.queryByText('Missing tag')).not.toBeInTheDocument()
@@ -666,26 +693,37 @@ describe('RecipesPage', () => {
     expect(screen.queryByText('Wrong difficulty')).not.toBeInTheDocument()
     expect(screen.queryByText('Wrong category')).not.toBeInTheDocument()
 
+    await userEvent.click(screen.getByRole('button', { name: 'Filter (5)' }))
     await userEvent.click(
       screen.getByRole('checkbox', { name: 'Hauptgerichte' }),
     )
     await userEvent.click(screen.getByRole('checkbox', { name: 'Einfach' }))
-    expect(screen.getByRole('button', { name: 'Filter (7)' })).toBeVisible()
+    expect(
+      screen.getByRole('button', { name: 'Filter (5)', hidden: true }),
+    ).toBeVisible()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Filter anwenden' }),
+    )
+    expect(screen.getByRole('button', { name: 'Filter (7)' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
     expect(screen.getByText('Wrong category')).toBeVisible()
     expect(screen.getByText('Wrong difficulty')).toBeVisible()
     expect(screen.queryByText('Missing tag')).not.toBeInTheDocument()
     expect(screen.queryByText('Unrated')).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Filter (7)' }))
-    expect(screen.getByRole('button', { name: 'Filter (7)' })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    )
-    await userEvent.click(screen.getByRole('button', { name: 'Filter (7)' }))
     await userEvent.click(
       screen.getByRole('button', { name: 'Filter zurücksetzen' }),
     )
-    for (const radio of within(ratingGroup).getAllByRole('radio')) {
+    expect(
+      screen.getByRole('button', { name: 'Filter (7)', hidden: true }),
+    ).toHaveAttribute('aria-expanded', 'true')
+    const resetRatingGroup = screen.getByRole('radiogroup', {
+      name: 'Bewertung',
+    })
+    for (const radio of within(resetRatingGroup).getAllByRole('radio')) {
       expect(radio).not.toBeChecked()
     }
     expect(screen.getByRole('checkbox', { name: 'Mittel' })).not.toBeChecked()
@@ -694,12 +732,16 @@ describe('RecipesPage', () => {
       screen.getByRole('checkbox', { name: 'Hauptgerichte' }),
     ).not.toBeChecked()
     expect(screen.getByRole('checkbox', { name: 'quick' })).not.toBeChecked()
+    expect(screen.getByText('Parent match')).toBeVisible()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Filter anwenden' }),
+    )
     expect(screen.getByText('Missing tag')).toBeVisible()
     expect(screen.getByText('Below rating')).toBeVisible()
     expect(screen.getByText('Unrated')).toBeVisible()
   })
 
-  it('expands the filter panel and clears all active filters', async () => {
+  it('applies filter drafts together and resets them without changing applied filters', async () => {
     mocks.recipes = [
       recipeWithDetails('a0000000-0000-4000-8000-000000000001', 'Filtered', {
         category: '10',
@@ -721,28 +763,42 @@ describe('RecipesPage', () => {
       screen.queryByRole('button', { name: 'Filter zurücksetzen' }),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('region', { name: 'Rezeptfilter' }),
+      screen.queryByRole('dialog', { name: 'Filter' }),
     ).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Filter' }))
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Weitere anzeigen' }),
+    )
     await userEvent.click(screen.getByRole('checkbox', { name: 'Sonstiges' }))
     await userEvent.click(screen.getByRole('checkbox', { name: 'vegan' }))
 
+    expect(
+      screen.getByRole('button', { name: 'Filter', hidden: true }),
+    ).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('Other')).toBeVisible()
+    expect(
+      screen.getByRole('button', { name: 'Filter', hidden: true }),
+    ).toBeVisible()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Filter anwenden' }),
+    )
+
     expect(screen.getByRole('button', { name: 'Filter (2)' })).toHaveAttribute(
       'aria-expanded',
-      'true',
+      'false',
     )
     expect(screen.getByText('Filtered')).toBeVisible()
     expect(screen.queryByText('Other')).not.toBeInTheDocument()
 
+    await userEvent.click(screen.getByRole('button', { name: 'Filter (2)' }))
     await userEvent.click(
       screen.getByRole('button', { name: 'Filter zurücksetzen' }),
     )
 
-    expect(screen.getByRole('button', { name: 'Filter' })).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    )
+    expect(
+      screen.getByRole('button', { name: 'Filter (2)', hidden: true }),
+    ).toHaveAttribute('aria-expanded', 'true')
     expect(
       screen.queryByRole('button', { name: 'Filter zurücksetzen' }),
     ).not.toBeInTheDocument()
@@ -751,17 +807,192 @@ describe('RecipesPage', () => {
     ).not.toBeChecked()
     expect(screen.getByRole('checkbox', { name: 'vegan' })).not.toBeChecked()
     expect(screen.getByText('Filtered')).toBeVisible()
-    expect(screen.getByText('Other')).toBeVisible()
+    expect(screen.queryByText('Other')).not.toBeInTheDocument()
 
+    await userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Filter (2)' }))
+
+    expect(screen.getByRole('checkbox', { name: 'Sonstiges' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'vegan' })).toBeChecked()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Filter zurücksetzen' }),
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Filter anwenden' }),
+    )
+
+    expect(screen.getByRole('button', { name: 'Filter' })).toBeVisible()
+    expect(screen.getByText('Filtered')).toBeVisible()
+    expect(screen.getByText('Other')).toBeVisible()
+  })
+
+  it.each(['cancel', 'close', 'escape', 'backdrop'] as const)(
+    'discards filter drafts on %s dismissal',
+    async (dismissal) => {
+      renderListPage()
+      await userEvent.click(screen.getByRole('button', { name: 'Filter' }))
+      await userEvent.click(
+        screen.getByRole('radio', { name: '4 Sterne oder höher' }),
+      )
+
+      if (dismissal === 'cancel') {
+        await userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
+      } else if (dismissal === 'close') {
+        await userEvent.click(screen.getByRole('button', { name: 'Schließen' }))
+      } else if (dismissal === 'escape') {
+        await userEvent.keyboard('{Escape}')
+      } else {
+        const backdrop = document.querySelector(
+          '[data-scope="dialog"][data-part="backdrop"]',
+        )
+        if (!backdrop) throw new Error('Drawer backdrop is unavailable')
+        expect(backdrop).toHaveStyle({ pointerEvents: 'auto' })
+        fireEvent.pointerDown(backdrop)
+        fireEvent.pointerUp(backdrop)
+        fireEvent.click(backdrop)
+      }
+
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('dialog', { name: 'Filter' }),
+        ).not.toBeInTheDocument(),
+      )
+      await userEvent.click(screen.getByRole('button', { name: 'Filter' }))
+      expect(
+        screen.getByRole('radio', { name: '4 Sterne oder höher' }),
+      ).not.toBeChecked()
+      expect(
+        screen.getByRole('button', { name: 'Filter', hidden: true }),
+      ).toBeVisible()
+    },
+  )
+
+  it('shows selected options beyond the first five and expands long tag lists', async () => {
+    mocks.recipes = Array.from({ length: 7 }, (_, index) =>
+      recipeWithDetails(
+        `a0000000-0000-4000-8000-00000000000${index + 1}`,
+        `Recipe ${index + 1}`,
+        { tags: [`tag-${index + 1}`] },
+      ),
+    )
+
+    renderListPage()
     await userEvent.click(screen.getByRole('button', { name: 'Filter' }))
 
-    expect(screen.getByRole('button', { name: 'Filter' })).toHaveAttribute(
-      'aria-expanded',
-      'false',
+    const categoryGroup = screen.getByRole('group', { name: 'Kategorie' })
+    await userEvent.click(
+      within(categoryGroup).getByRole('button', { name: 'Weitere anzeigen' }),
+    )
+    await userEvent.click(
+      within(categoryGroup).getByRole('checkbox', { name: 'Sonstiges' }),
+    )
+    await userEvent.click(
+      within(categoryGroup).getByRole('button', { name: 'Weniger anzeigen' }),
     )
     expect(
-      screen.queryByRole('region', { name: 'Rezeptfilter' }),
+      within(categoryGroup).getByRole('checkbox', { name: 'Sonstiges' }),
+    ).toBeChecked()
+    expect(
+      within(categoryGroup).queryByRole('checkbox', { name: 'Salate' }),
+    ).toBeInTheDocument()
+    expect(
+      within(categoryGroup).queryByRole('checkbox', { name: 'Kuchen' }),
     ).not.toBeInTheDocument()
+
+    const tagGroup = screen.getByRole('group', { name: 'Tags' })
+    expect(within(tagGroup).getAllByRole('checkbox')).toHaveLength(5)
+    expect(
+      within(tagGroup).getByRole('checkbox', { name: 'tag-1' }),
+    ).toBeVisible()
+    expect(
+      within(tagGroup).getByRole('checkbox', { name: 'tag-5' }),
+    ).toBeVisible()
+    expect(
+      within(tagGroup).queryByRole('checkbox', { name: 'tag-6' }),
+    ).not.toBeInTheDocument()
+
+    await userEvent.click(
+      within(tagGroup).getByRole('button', { name: 'Weitere anzeigen' }),
+    )
+    expect(
+      within(tagGroup).getByRole('checkbox', { name: 'tag-7' }),
+    ).toBeVisible()
+    await userEvent.click(
+      within(tagGroup).getByRole('checkbox', { name: 'tag-7' }),
+    )
+    await userEvent.click(
+      within(tagGroup).getByRole('button', { name: 'Weniger anzeigen' }),
+    )
+    expect(
+      within(tagGroup).getByRole('checkbox', { name: 'tag-7' }),
+    ).toBeChecked()
+    expect(
+      within(tagGroup).queryByRole('checkbox', { name: 'tag-6' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('does not offer expansion when the tag group has exactly five options', async () => {
+    mocks.recipes = Array.from({ length: 5 }, (_, index) =>
+      recipeWithDetails(
+        `a0000000-0000-4000-8000-00000000000${index + 1}`,
+        `Recipe ${index + 1}`,
+        { tags: [`tag-${index + 1}`] },
+      ),
+    )
+
+    renderListPage()
+    await userEvent.click(screen.getByRole('button', { name: 'Filter' }))
+
+    const tagGroup = screen.getByRole('group', { name: 'Tags' })
+    expect(within(tagGroup).getAllByRole('checkbox')).toHaveLength(5)
+    expect(
+      within(tagGroup).queryByRole('button', { name: 'Weitere anzeigen' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('keeps selected synchronized tags available after the recipe list changes', async () => {
+    mocks.recipes = [
+      recipeWithDetails('a0000000-0000-4000-8000-000000000001', 'Tagged', {
+        tags: ['old-tag'],
+      }),
+    ]
+
+    renderListPage()
+    await userEvent.click(screen.getByRole('button', { name: 'Filter' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'old-tag' }))
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Filter anwenden' }),
+    )
+
+    mocks.recipes = [
+      recipeWithDetails('a0000000-0000-4000-8000-000000000002', 'New tag', {
+        tags: ['new-tag'],
+      }),
+    ]
+    await userEvent.click(screen.getByRole('button', { name: 'Filter (1)' }))
+
+    expect(screen.getByRole('checkbox', { name: 'old-tag' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'new-tag' })).toBeVisible()
+  })
+
+  it('keeps drawer footer actions visible outside the scrolling filter body', async () => {
+    renderListPage()
+    await userEvent.click(screen.getByRole('button', { name: 'Filter' }))
+
+    const dialog = screen.getByRole('dialog', { name: 'Filter' })
+    const footer = within(dialog).getByRole('button', {
+      name: 'Abbrechen',
+    }).parentElement
+    const body = footer?.previousElementSibling
+    expect(footer).toBeVisible()
+    expect(body).toBeVisible()
+    expect(body).toHaveStyle({ overflowY: 'auto' })
+    expect(
+      within(dialog).getByRole('button', { name: 'Abbrechen' }),
+    ).toBeVisible()
+    expect(
+      within(dialog).getByRole('button', { name: 'Filter anwenden' }),
+    ).toBeVisible()
   })
 
   it('sorts titles and ratings in both directions with unrated recipes last', async () => {
@@ -927,18 +1158,26 @@ describe('RecipesPage', () => {
     )
     await userEvent.click(filterButton)
     await userEvent.click(screen.getByRole('checkbox', { name: 'vegan' }))
-    const filterRegion = screen.getByRole('region', { name: 'Rezeptfilter' })
+    const filterRegion = screen.getByRole('dialog', { name: 'Filter' })
     expect(
       within(filterRegion).getByRole('button', { name: 'Filter zurücksetzen' }),
     ).toBeVisible()
+    await userEvent.click(
+      within(filterRegion).getByRole('button', { name: 'Filter anwenden' }),
+    )
+    expect(screen.getByRole('button', { name: 'Filter (1)' })).toBeVisible()
     await userEvent.click(screen.getByRole('button', { name: 'Filter (1)' }))
     expect(
-      screen.queryByRole('button', { name: 'Filter zurücksetzen' }),
-    ).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Filter (1)' }))
-    expect(
-      within(filterRegion).getByRole('button', { name: 'Filter zurücksetzen' }),
+      screen.getByRole('button', { name: 'Filter zurücksetzen' }),
     ).toBeVisible()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Filter zurücksetzen' }),
+    )
+    expect(
+      screen.getByRole('button', { name: 'Filter (1)', hidden: true }),
+    ).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
+    expect(screen.getByRole('button', { name: 'Filter (1)' })).toBeVisible()
     expect(createLink.parentElement?.lastElementChild).toBe(createLink)
     createLink.addEventListener('click', (event) => event.preventDefault(), {
       once: true,

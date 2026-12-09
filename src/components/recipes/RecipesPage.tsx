@@ -5,11 +5,14 @@ import {
   Box,
   Button,
   Checkbox,
+  CloseButton,
   Container,
+  Drawer,
   Image,
   Menu,
   Portal,
   RadioGroup,
+  Separator,
   SimpleGrid,
   Stack,
   Text,
@@ -68,6 +71,49 @@ const sortOptions = [
 ] as const
 
 type SortOrder = (typeof sortOptions)[number]['value']
+
+type RecipeFilters = {
+  categories: Array<string>
+  difficulties: Array<string>
+  minimumRating: string
+  tags: Array<string>
+}
+
+const emptyFilters: RecipeFilters = {
+  categories: [],
+  difficulties: [],
+  minimumRating: '',
+  tags: [],
+}
+
+function copyFilters(filters: RecipeFilters): RecipeFilters {
+  return {
+    categories: [...filters.categories],
+    difficulties: [...filters.difficulties],
+    minimumRating: filters.minimumRating,
+    tags: [...filters.tags],
+  }
+}
+
+function countActiveFilters(filters: RecipeFilters) {
+  return (
+    filters.categories.length +
+    filters.difficulties.length +
+    Number(filters.minimumRating !== '') +
+    filters.tags.length
+  )
+}
+
+function getVisibleFilterOptions(
+  options: Array<{ value: string; label: string }>,
+  selectedValues: Array<string>,
+  expanded: boolean,
+) {
+  if (expanded || options.length <= 5) return options
+  return options.filter(
+    (option, index) => index < 5 || selectedValues.includes(option.value),
+  )
+}
 
 function compareRecipes(
   first: {
@@ -155,41 +201,59 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
   const [failedImages, setFailedImages] = useState<Array<string>>([])
   const [sortOrder, setSortOrder] = useState<SortOrder>('title-asc')
   const [filtersOpen, setFiltersOpen] = useState(false)
-  const [categoryFilter, setCategoryFilter] = useState<Array<string>>([])
-  const [difficultyFilter, setDifficultyFilter] = useState<Array<string>>([])
-  const [minimumRatingFilter, setMinimumRatingFilter] = useState('')
-  const [selectedTags, setSelectedTags] = useState<Array<string>>([])
-  const activeFilterCount =
-    categoryFilter.length +
-    difficultyFilter.length +
-    Number(minimumRatingFilter !== '') +
-    selectedTags.length
+  const [appliedFilters, setAppliedFilters] =
+    useState<RecipeFilters>(emptyFilters)
+  const [draftFilters, setDraftFilters] = useState<RecipeFilters>(emptyFilters)
+  const [categoriesExpanded, setCategoriesExpanded] = useState(false)
+  const [tagsExpanded, setTagsExpanded] = useState(false)
+  const activeFilterCount = countActiveFilters(appliedFilters)
   const availableTags = [
     ...new Set(recipes.flatMap((recipe) => recipe.tags ?? [])),
   ].sort((first, second) => first.localeCompare(second))
+  const tagOptions = [...new Set([...availableTags, ...draftFilters.tags])].map(
+    (tag) => ({ value: tag, label: tag }),
+  )
+  const categoryOptions = recipeCategories.map(({ id, name }) => ({
+    value: id,
+    label: name,
+  }))
+  const visibleCategories = getVisibleFilterOptions(
+    categoryOptions,
+    draftFilters.categories,
+    categoriesExpanded,
+  )
+  const visibleTags = getVisibleFilterOptions(
+    tagOptions,
+    draftFilters.tags,
+    tagsExpanded,
+  )
   const matchingCategoryIds = new Set(
-    categoryFilter.flatMap((id) => [...getCategoryAndDescendantIds(id)]),
+    appliedFilters.categories.flatMap((id) => [
+      ...getCategoryAndDescendantIds(id),
+    ]),
   )
   const visibleRecipes = recipes.filter(
     (recipe) =>
-      (categoryFilter.length === 0 ||
+      (appliedFilters.categories.length === 0 ||
         matchingCategoryIds.has(recipe.category ?? '')) &&
-      (difficultyFilter.length === 0 ||
-        difficultyFilter.includes(recipe.difficulty ?? '')) &&
-      (!minimumRatingFilter ||
+      (appliedFilters.difficulties.length === 0 ||
+        appliedFilters.difficulties.includes(recipe.difficulty ?? '')) &&
+      (!appliedFilters.minimumRating ||
         (recipe.rating != null &&
-          recipe.rating >= Number(minimumRatingFilter))) &&
-      selectedTags.every((tag) => recipe.tags?.includes(tag)),
+          recipe.rating >= Number(appliedFilters.minimumRating))) &&
+      appliedFilters.tags.every((tag) => recipe.tags?.includes(tag)),
   )
   const sortedRecipes = [...visibleRecipes].sort((first, second) =>
     compareRecipes(first, second, sortOrder),
   )
 
   function resetFilters() {
-    setCategoryFilter([])
-    setDifficultyFilter([])
-    setMinimumRatingFilter('')
-    setSelectedTags([])
+    setAppliedFilters(emptyFilters)
+    setDraftFilters(emptyFilters)
+  }
+
+  function resetDraftFilters() {
+    setDraftFilters(emptyFilters)
   }
 
   return (
@@ -243,17 +307,276 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
                 gap={{ base: 0, md: 2 }}
                 justifyContent="flex-end"
               >
-                <Button
-                  aria-controls="recipe-filters"
-                  aria-expanded={filtersOpen}
-                  minH={11}
-                  onClick={() => setFiltersOpen((open) => !open)}
-                  px={{ base: 2, md: 4 }}
-                  variant="plain"
+                <Drawer.Root
+                  closeOnEscape
+                  closeOnInteractOutside
+                  onOpenChange={({ open }) => {
+                    if (open) setDraftFilters(copyFilters(appliedFilters))
+                    setFiltersOpen(open)
+                  }}
+                  open={filtersOpen}
+                  placement="end"
+                  size={{ base: 'full', md: 'sm' }}
                 >
-                  <LuFilter aria-hidden="true" />
-                  Filter{activeFilterCount > 0 && ` (${activeFilterCount})`}
-                </Button>
+                  <Drawer.Trigger asChild>
+                    <Button
+                      aria-expanded={filtersOpen}
+                      minH={11}
+                      px={{ base: 2, md: 4 }}
+                      variant="plain"
+                    >
+                      <LuFilter aria-hidden="true" />
+                      Filter{activeFilterCount > 0 && ` (${activeFilterCount})`}
+                    </Button>
+                  </Drawer.Trigger>
+                  <Portal>
+                    <Drawer.Backdrop
+                      onClick={() => setFiltersOpen(false)}
+                      pointerEvents="auto"
+                    />
+                    <Drawer.Positioner>
+                      <Drawer.Content
+                        display="flex"
+                        flexDirection="column"
+                        h="100dvh"
+                        maxH="100dvh"
+                      >
+                        <Drawer.Header>
+                          <Drawer.Title>Filter</Drawer.Title>
+                          <Drawer.CloseTrigger asChild>
+                            <CloseButton aria-label="Schließen" size="sm" />
+                          </Drawer.CloseTrigger>
+                        </Drawer.Header>
+                        <Drawer.Body flex="1" minH={0} overflowY="auto">
+                          {countActiveFilters(draftFilters) > 0 && (
+                            <Button
+                              justifyContent="center"
+                              mb={4}
+                              onClick={resetDraftFilters}
+                              variant="outline"
+                              w="full"
+                            >
+                              Filter zurücksetzen
+                            </Button>
+                          )}
+                          <Stack gap={4} separator={<Separator />}>
+                            <Box as="fieldset" minW={0}>
+                              <Text as="legend" fontWeight="medium" mb={2}>
+                                Kategorie
+                              </Text>
+                              <Stack gap={3} pt={2}>
+                                {visibleCategories.map(({ value, label }) => (
+                                  <Checkbox.Root
+                                    checked={draftFilters.categories.includes(
+                                      value,
+                                    )}
+                                    key={value}
+                                    onCheckedChange={({ checked }) =>
+                                      setDraftFilters((current) => ({
+                                        ...current,
+                                        categories:
+                                          checked === true
+                                            ? [...current.categories, value]
+                                            : current.categories.filter(
+                                                (id) => id !== value,
+                                              ),
+                                      }))
+                                    }
+                                    size="sm"
+                                    value={value}
+                                    variant="outline"
+                                  >
+                                    <Checkbox.HiddenInput />
+                                    <Checkbox.Control />
+                                    <Checkbox.Label
+                                      color="fg.muted"
+                                      fontWeight="normal"
+                                      lineHeight="1.5"
+                                    >
+                                      {label}
+                                    </Checkbox.Label>
+                                  </Checkbox.Root>
+                                ))}
+                                {categoryOptions.length > 5 && (
+                                  <Button
+                                    alignSelf="flex-start"
+                                    onClick={() =>
+                                      setCategoriesExpanded(
+                                        (expanded) => !expanded,
+                                      )
+                                    }
+                                    size="sm"
+                                    variant="plain"
+                                  >
+                                    {categoriesExpanded
+                                      ? 'Weniger anzeigen'
+                                      : 'Weitere anzeigen'}
+                                  </Button>
+                                )}
+                              </Stack>
+                            </Box>
+                            <Box as="fieldset" minW={0}>
+                              <Text as="legend" fontWeight="medium" mb={2}>
+                                Schwierigkeit
+                              </Text>
+                              <Stack gap={3} pt={2}>
+                                {Object.entries(difficultyLabels).map(
+                                  ([value, label]) => (
+                                    <Checkbox.Root
+                                      checked={draftFilters.difficulties.includes(
+                                        value,
+                                      )}
+                                      key={value}
+                                      onCheckedChange={({ checked }) =>
+                                        setDraftFilters((current) => ({
+                                          ...current,
+                                          difficulties:
+                                            checked === true
+                                              ? [...current.difficulties, value]
+                                              : current.difficulties.filter(
+                                                  (item) => item !== value,
+                                                ),
+                                        }))
+                                      }
+                                      size="sm"
+                                      value={value}
+                                      variant="outline"
+                                    >
+                                      <Checkbox.HiddenInput />
+                                      <Checkbox.Control />
+                                      <Checkbox.Label
+                                        color="fg.muted"
+                                        fontWeight="normal"
+                                        lineHeight="1.5"
+                                      >
+                                        {label}
+                                      </Checkbox.Label>
+                                    </Checkbox.Root>
+                                  ),
+                                )}
+                              </Stack>
+                            </Box>
+                            <RadioGroup.Root
+                              onValueChange={({ value }) =>
+                                setDraftFilters((current) => ({
+                                  ...current,
+                                  minimumRating: value ?? '',
+                                }))
+                              }
+                              size="sm"
+                              value={draftFilters.minimumRating || null}
+                              variant="outline"
+                            >
+                              <RadioGroup.Label
+                                display="block"
+                                fontWeight="medium"
+                                mb={2}
+                                textStyle="md"
+                              >
+                                Bewertung
+                              </RadioGroup.Label>
+                              <Stack gap={3} pt={2}>
+                                {[1, 2, 3, 4, 5].map((rating) => (
+                                  <RadioGroup.Item
+                                    key={rating}
+                                    value={String(rating)}
+                                  >
+                                    <RadioGroup.ItemHiddenInput />
+                                    <RadioGroup.ItemControl />
+                                    <RadioGroup.ItemText
+                                      color="fg.muted"
+                                      fontWeight="normal"
+                                      lineHeight="1.5"
+                                    >
+                                      {rating}{' '}
+                                      {rating === 1 ? 'Stern' : 'Sterne'} oder
+                                      höher
+                                    </RadioGroup.ItemText>
+                                  </RadioGroup.Item>
+                                ))}
+                              </Stack>
+                            </RadioGroup.Root>
+                            <Box as="fieldset" minW={0}>
+                              <Text as="legend" fontWeight="medium" mb={2}>
+                                Tags
+                              </Text>
+                              {visibleTags.length > 0 ? (
+                                <Stack gap={3}>
+                                  {visibleTags.map(({ value, label }) => (
+                                    <Checkbox.Root
+                                      checked={draftFilters.tags.includes(
+                                        value,
+                                      )}
+                                      key={value}
+                                      onCheckedChange={({ checked }) =>
+                                        setDraftFilters((current) => ({
+                                          ...current,
+                                          tags:
+                                            checked === true
+                                              ? [...current.tags, value]
+                                              : current.tags.filter(
+                                                  (tag) => tag !== value,
+                                                ),
+                                        }))
+                                      }
+                                      size="sm"
+                                      value={value}
+                                      variant="outline"
+                                    >
+                                      <Checkbox.HiddenInput />
+                                      <Checkbox.Control />
+                                      <Checkbox.Label
+                                        color="fg.muted"
+                                        fontWeight="normal"
+                                        lineHeight="1.5"
+                                      >
+                                        {label}
+                                      </Checkbox.Label>
+                                    </Checkbox.Root>
+                                  ))}
+                                  {tagOptions.length > 5 && (
+                                    <Button
+                                      alignSelf="flex-start"
+                                      onClick={() =>
+                                        setTagsExpanded((expanded) => !expanded)
+                                      }
+                                      size="sm"
+                                      variant="plain"
+                                    >
+                                      {tagsExpanded
+                                        ? 'Weniger anzeigen'
+                                        : 'Weitere anzeigen'}
+                                    </Button>
+                                  )}
+                                </Stack>
+                              ) : (
+                                <Text color="fg.muted" fontSize="sm">
+                                  Keine Tags vorhanden.
+                                </Text>
+                              )}
+                            </Box>
+                          </Stack>
+                        </Drawer.Body>
+                        <Drawer.Footer borderTopWidth="1px" flexShrink={0}>
+                          <Button
+                            onClick={() => setFiltersOpen(false)}
+                            variant="outline"
+                          >
+                            Abbrechen
+                          </Button>
+                          <Button
+                            onClick={() => {
+                              setAppliedFilters(copyFilters(draftFilters))
+                              setFiltersOpen(false)
+                            }}
+                          >
+                            Filter anwenden
+                          </Button>
+                        </Drawer.Footer>
+                      </Drawer.Content>
+                    </Drawer.Positioner>
+                  </Portal>
+                </Drawer.Root>
                 <Button asChild minH={11} minW={11} px={{ base: 0, md: 4 }}>
                   <RouterLink
                     aria-disabled={createDisabled}
@@ -279,169 +602,6 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
                 </Button>
               </Stack>
             </Stack>
-            <Box
-              aria-label="Rezeptfilter"
-              as="section"
-              borderTopWidth="1px"
-              hidden={!filtersOpen}
-              id="recipe-filters"
-              p={4}
-              pt={6}
-            >
-              {activeFilterCount > 0 && (
-                <Button
-                  justifyContent="center"
-                  mb={4}
-                  onClick={resetFilters}
-                  variant="outline"
-                  w="full"
-                >
-                  Filter zurücksetzen
-                </Button>
-              )}
-              <SimpleGrid columns={{ base: 1, md: 2, xl: 4 }} gap={4}>
-                <Box as="fieldset" minW={0}>
-                  <Text as="legend" fontWeight="medium" mb={2}>
-                    Kategorie
-                  </Text>
-                  <Stack gap={3} pt={2}>
-                    {recipeCategories.map((category) => (
-                      <Checkbox.Root
-                        checked={categoryFilter.includes(category.id)}
-                        key={category.id}
-                        onCheckedChange={({ checked }) =>
-                          setCategoryFilter((current) =>
-                            checked === true
-                              ? [...current, category.id]
-                              : current.filter((id) => id !== category.id),
-                          )
-                        }
-                        size="sm"
-                        value={category.id}
-                        variant="outline"
-                      >
-                        <Checkbox.HiddenInput />
-                        <Checkbox.Control />
-                        <Checkbox.Label
-                          color="fg.muted"
-                          fontWeight="normal"
-                          lineHeight="1.5"
-                        >
-                          {category.name}
-                        </Checkbox.Label>
-                      </Checkbox.Root>
-                    ))}
-                  </Stack>
-                </Box>
-                <Box as="fieldset" minW={0}>
-                  <Text as="legend" fontWeight="medium" mb={2}>
-                    Schwierigkeit
-                  </Text>
-                  <Stack gap={3} pt={2}>
-                    {Object.entries(difficultyLabels).map(([value, label]) => (
-                      <Checkbox.Root
-                        checked={difficultyFilter.includes(value)}
-                        key={value}
-                        onCheckedChange={({ checked }) =>
-                          setDifficultyFilter((current) =>
-                            checked === true
-                              ? [...current, value]
-                              : current.filter((item) => item !== value),
-                          )
-                        }
-                        size="sm"
-                        value={value}
-                        variant="outline"
-                      >
-                        <Checkbox.HiddenInput />
-                        <Checkbox.Control />
-                        <Checkbox.Label
-                          color="fg.muted"
-                          fontWeight="normal"
-                          lineHeight="1.5"
-                        >
-                          {label}
-                        </Checkbox.Label>
-                      </Checkbox.Root>
-                    ))}
-                  </Stack>
-                </Box>
-                <RadioGroup.Root
-                  onValueChange={({ value }) => {
-                    if (value !== null) setMinimumRatingFilter(value)
-                  }}
-                  size="sm"
-                  value={minimumRatingFilter || null}
-                  variant="outline"
-                >
-                  <RadioGroup.Label
-                    display="block"
-                    fontWeight="medium"
-                    mb={2}
-                    textStyle="md"
-                  >
-                    Bewertung
-                  </RadioGroup.Label>
-                  <Stack gap={3} pt={2}>
-                    {[1, 2, 3, 4, 5].map((rating) => (
-                      <RadioGroup.Item key={rating} value={String(rating)}>
-                        <RadioGroup.ItemHiddenInput />
-                        <RadioGroup.ItemControl />
-                        <RadioGroup.ItemText
-                          color="fg.muted"
-                          fontWeight="normal"
-                          lineHeight="1.5"
-                        >
-                          {rating} {rating === 1 ? 'Stern' : 'Sterne'} oder
-                          höher
-                        </RadioGroup.ItemText>
-                      </RadioGroup.Item>
-                    ))}
-                  </Stack>
-                </RadioGroup.Root>
-                <Box as="fieldset" minW={0}>
-                  <Text as="legend" fontWeight="medium" mb={2}>
-                    Tags
-                  </Text>
-                  {availableTags.length > 0 ? (
-                    <Stack gap={3}>
-                      {availableTags.map((tag) => (
-                        <Checkbox.Root
-                          checked={selectedTags.includes(tag)}
-                          key={tag}
-                          onCheckedChange={({ checked }) =>
-                            setSelectedTags((currentTags) =>
-                              checked === true
-                                ? [...currentTags, tag]
-                                : currentTags.filter(
-                                    (selectedTag) => selectedTag !== tag,
-                                  ),
-                            )
-                          }
-                          size="sm"
-                          value={tag}
-                          variant="outline"
-                        >
-                          <Checkbox.HiddenInput />
-                          <Checkbox.Control />
-                          <Checkbox.Label
-                            color="fg.muted"
-                            fontWeight="normal"
-                            lineHeight="1.5"
-                          >
-                            {tag}
-                          </Checkbox.Label>
-                        </Checkbox.Root>
-                      ))}
-                    </Stack>
-                  ) : (
-                    <Text color="fg.muted" fontSize="sm">
-                      Keine Tags vorhanden.
-                    </Text>
-                  )}
-                </Box>
-              </SimpleGrid>
-            </Box>
           </Stack>
           {isLoading && !syncFailed && <Text>Rezepte werden geladen …</Text>}
           {showStaleRecipes && (
