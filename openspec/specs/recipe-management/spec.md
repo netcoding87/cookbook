@@ -87,13 +87,45 @@ difficulty.
 #### Scenario: Expand recipe filters
 
 - **WHEN** a signed-in user opens the recipe list
-- **THEN** the filter controls are collapsed by default
-- **AND** the user can expand or collapse them
-- **AND** the expanded filter panel has top and bottom borders without a contrasting background
-- **AND** the filter control shows the number of active selections only when at least one filter is active
-- **AND** the user can clear all active filters using a reset action shown only when filters are active
+- **THEN** the filter drawer is closed by default
+- **AND** the filter control shows the number of applied selections only when at least one filter is active
+- **WHEN** the user opens the filter drawer
+- **THEN** it opens from the right and fills the screen on narrow displays
+- **AND** category, difficulty, rating, and tag groups are displayed vertically with separators
 - **AND** filter headings have consistent styling and the minimum rating group is labeled "Bewertung"
 - **AND** filter checkboxes and radio controls use the outline variant
+- **AND** cancel and apply actions remain visible at the bottom while the filter content scrolls
+
+#### Scenario: Apply filter changes
+
+- **WHEN** a user changes filter selections in the drawer
+- **THEN** the displayed recipes and applied filter count remain unchanged
+- **WHEN** the user selects "Filter anwenden"
+- **THEN** all selections take effect together and the drawer closes
+- **AND** reopening the drawer shows the applied selections
+
+#### Scenario: Discard filter changes
+
+- **WHEN** a user dismisses the drawer using "Abbrechen", the close button, Escape, or the backdrop
+- **THEN** unconfirmed changes are discarded and the applied filters remain unchanged
+- **AND** reopening the drawer shows the applied selections
+
+#### Scenario: Reset filter selections in the drawer
+
+- **WHEN** a user resets filters in the drawer
+- **THEN** all drawer selections are cleared without changing the applied filters
+- **AND** the cleared selections take effect only when the user applies them
+- **AND** the reset action is shown only when the drawer has selections
+
+#### Scenario: Expand long filter groups
+
+- **WHEN** the category or tag group contains more than five options
+- **THEN** the collapsed group shows its first five options and any additional selected options
+- **AND** the user can reveal all options using "Weitere anzeigen" and collapse them using "Weniger anzeigen"
+- **AND** selected options remain visible when the group is collapsed
+- **WHEN** the group contains five or fewer options
+- **THEN** all options are shown without an expand action
+- **AND** difficulty and rating options are always shown in full
 
 #### Scenario: Create a recipe from the overview
 
@@ -114,7 +146,7 @@ difficulty.
 
 #### Scenario: Filter recipes
 
-- **WHEN** a user selects one or more category, difficulty, minimum-rating, or tag filters
+- **WHEN** a user applies one or more category, difficulty, minimum-rating, or tag filters
 - **THEN** only recipes matching every active filter group are displayed
 - **AND** a recipe matches a category or difficulty group when it matches any selected value in that group
 - **AND** a recipe matches multiple selected tags only when it has every selected tag
