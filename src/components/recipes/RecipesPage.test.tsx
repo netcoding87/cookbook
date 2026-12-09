@@ -832,6 +832,81 @@ describe('RecipesPage', () => {
     expect(within(sortedRecipes[2]).getByText('Apple')).toBeVisible()
   })
 
+  it('sorts categories and difficulties in both directions with missing values last', async () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    )
+    mocks.recipes = [
+      recipeWithDetails('a0000000-0000-4000-8000-000000000001', 'Zulu', {
+        category: '2',
+        difficulty: 'hard',
+      }),
+      recipeWithDetails('a0000000-0000-4000-8000-000000000002', 'Beta', {
+        category: '1',
+        difficulty: 'easy',
+      }),
+      recipeWithDetails('a0000000-0000-4000-8000-000000000003', 'Alpha', {
+        category: '1',
+        difficulty: 'easy',
+      }),
+      recipeWithDetails('a0000000-0000-4000-8000-000000000004', 'Missing', {
+        category: null,
+        difficulty: null,
+      }),
+    ]
+
+    renderListPage()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Sortieren' }))
+    await userEvent.click(
+      screen.getByRole('menuitemradio', { name: 'Kategorie (A-Z)' }),
+    )
+    let sortedRecipes = screen.getAllByRole('listitem')
+    expect(within(sortedRecipes[0]).getByText('Alpha')).toBeVisible()
+    expect(within(sortedRecipes[1]).getByText('Beta')).toBeVisible()
+    expect(within(sortedRecipes[2]).getByText('Zulu')).toBeVisible()
+    expect(within(sortedRecipes[3]).getByText('Missing')).toBeVisible()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Sortieren' }))
+    await userEvent.click(
+      screen.getByRole('menuitemradio', { name: 'Kategorie (Z-A)' }),
+    )
+    sortedRecipes = screen.getAllByRole('listitem')
+    expect(within(sortedRecipes[0]).getByText('Zulu')).toBeVisible()
+    expect(within(sortedRecipes[1]).getByText('Alpha')).toBeVisible()
+    expect(within(sortedRecipes[2]).getByText('Beta')).toBeVisible()
+    expect(within(sortedRecipes[3]).getByText('Missing')).toBeVisible()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Sortieren' }))
+    await userEvent.click(
+      screen.getByRole('menuitemradio', {
+        name: 'Schwierigkeit (leicht zuerst)',
+      }),
+    )
+    sortedRecipes = screen.getAllByRole('listitem')
+    expect(within(sortedRecipes[0]).getByText('Alpha')).toBeVisible()
+    expect(within(sortedRecipes[1]).getByText('Beta')).toBeVisible()
+    expect(within(sortedRecipes[2]).getByText('Zulu')).toBeVisible()
+    expect(within(sortedRecipes[3]).getByText('Missing')).toBeVisible()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Sortieren' }))
+    await userEvent.click(
+      screen.getByRole('menuitemradio', {
+        name: 'Schwierigkeit (schwer zuerst)',
+      }),
+    )
+    sortedRecipes = screen.getAllByRole('listitem')
+    expect(within(sortedRecipes[0]).getByText('Zulu')).toBeVisible()
+    expect(within(sortedRecipes[1]).getByText('Alpha')).toBeVisible()
+    expect(within(sortedRecipes[2]).getByText('Beta')).toBeVisible()
+    expect(within(sortedRecipes[3]).getByText('Missing')).toBeVisible()
+  })
+
   it('places recipe creation after filtering and clears feedback on click', async () => {
     renderListPage('Previous save feedback')
 

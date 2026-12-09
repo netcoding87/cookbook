@@ -59,15 +59,31 @@ function getCategoryAndDescendantIds(categoryId: string) {
 const sortOptions = [
   { value: 'title-asc', label: 'Titel (A-Z)' },
   { value: 'title-desc', label: 'Titel (Z-A)' },
+  { value: 'category-asc', label: 'Kategorie (A-Z)' },
+  { value: 'category-desc', label: 'Kategorie (Z-A)' },
   { value: 'rating-desc', label: 'Bewertung (höchste zuerst)' },
   { value: 'rating-asc', label: 'Bewertung (niedrigste zuerst)' },
+  { value: 'difficulty-asc', label: 'Schwierigkeit (leicht zuerst)' },
+  { value: 'difficulty-desc', label: 'Schwierigkeit (schwer zuerst)' },
 ] as const
 
 type SortOrder = (typeof sortOptions)[number]['value']
 
 function compareRecipes(
-  first: { id: string; name: string; rating?: number | null },
-  second: { id: string; name: string; rating?: number | null },
+  first: {
+    id: string
+    name: string
+    category?: string | null
+    rating?: number | null
+    difficulty?: 'easy' | 'medium' | 'hard' | null
+  },
+  second: {
+    id: string
+    name: string
+    category?: string | null
+    rating?: number | null
+    difficulty?: 'easy' | 'medium' | 'hard' | null
+  },
   sortOrder: SortOrder,
 ) {
   if (sortOrder === 'rating-asc' || sortOrder === 'rating-desc') {
@@ -77,6 +93,40 @@ function compareRecipes(
       ((first.rating ?? 0) - (second.rating ?? 0)) *
       (sortOrder === 'rating-asc' ? 1 : -1)
     if (ratingDifference !== 0) return ratingDifference
+  }
+
+  if (sortOrder === 'category-asc' || sortOrder === 'category-desc') {
+    if (first.category == null && second.category != null) return 1
+    if (first.category != null && second.category == null) return -1
+    if (first.category != null && second.category != null) {
+      const firstCategory =
+        recipeCategories.find((category) => category.id === first.category)
+          ?.name ?? ''
+      const secondCategory =
+        recipeCategories.find((category) => category.id === second.category)
+          ?.name ?? ''
+      const categoryDifference = firstCategory.localeCompare(
+        secondCategory,
+        undefined,
+        { sensitivity: 'base' },
+      )
+      if (categoryDifference !== 0) {
+        return categoryDifference * (sortOrder === 'category-desc' ? -1 : 1)
+      }
+    }
+  }
+
+  if (sortOrder === 'difficulty-asc' || sortOrder === 'difficulty-desc') {
+    if (first.difficulty == null && second.difficulty != null) return 1
+    if (first.difficulty != null && second.difficulty == null) return -1
+    if (first.difficulty != null && second.difficulty != null) {
+      const difficultyOrder = { easy: 0, medium: 1, hard: 2 }
+      const difficultyDifference =
+        difficultyOrder[first.difficulty] - difficultyOrder[second.difficulty]
+      if (difficultyDifference !== 0) {
+        return difficultyDifference * (sortOrder === 'difficulty-desc' ? -1 : 1)
+      }
+    }
   }
 
   const titleDifference = first.name.localeCompare(second.name, undefined, {

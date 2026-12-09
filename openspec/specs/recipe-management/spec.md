@@ -14,7 +14,8 @@ names, categories, ratings, difficulty, and optional images, and synchronize
 changes from that user's other clients. Recipe synchronization SHALL follow
 the current authenticated session across account changes. Users SHALL be able
 to browse recipes in a tile view and filter them by category, difficulty,
-minimum rating, and tags, and sort them by title or rating.
+minimum rating, and tags, and sort them by title, rating, category, or
+difficulty.
 
 #### Scenario: Saved recipes
 
@@ -59,10 +60,29 @@ minimum rating, and tags, and sort them by title or rating.
 
 - **WHEN** a signed-in user opens the recipe list
 - **THEN** recipes are sorted by title in ascending order by default
-- **AND** the user can sort by title or rating in ascending or descending order
+- **AND** the user can sort by title, rating, category, or difficulty in ascending or descending order
 - **AND** recipes without a rating appear after rated recipes in either rating order
 - **AND** sorting is selected using a radio menu with a dropdown indicator
 - **AND** the sort control appears before the filter controls
+
+#### Scenario: Sort recipes by category
+
+- **WHEN** a user sorts recipes by category
+- **THEN** categories are ordered alphabetically by their displayed names
+- **AND** the user can choose ascending or descending order
+- **AND** recipes with the same category are ordered by title ascending
+
+#### Scenario: Sort recipes by difficulty
+
+- **WHEN** a user sorts recipes by difficulty
+- **THEN** difficulties are ordered Easy, Medium, Hard in ascending order
+- **AND** the user can choose descending order, which orders difficulties Hard, Medium, Easy
+- **AND** recipes with the same difficulty are ordered by title ascending
+
+#### Scenario: Sort recipes without category or difficulty
+
+- **WHEN** recipes are sorted by category or difficulty
+- **THEN** recipes without the selected sort value appear after recipes that have a value in both sort directions
 
 #### Scenario: Expand recipe filters
 
