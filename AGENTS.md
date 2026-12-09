@@ -48,6 +48,11 @@ dependencies, commands, or conventions change.
   shape responses from being stored in browser or intermediary caches.
 - Keep share tokens out of synchronization and logs, serve shared content with
   no-store and no-referrer policies, and strip metadata from public images.
+- Keep the PWA service worker limited to precaching static build assets: no
+  runtime caching and no navigation fallback, so authenticated APIs,
+  synchronization, and shared-recipe responses are never cached. Regenerate
+  the committed icon set with `npm run generate:pwa-assets` after changing
+  `public/cookbook.svg`.
 - Save recipe and image changes atomically and reject stale edits using the
   recipe revision. Keep original recipe images out of synchronized shapes.
 - Use strict TypeScript and `@/*` aliases for application imports. Follow the

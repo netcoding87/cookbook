@@ -6,7 +6,7 @@
     "jsx": "react-jsx",
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "types": ["node", "vite/client"],
+    "types": ["node", "vite/client", "@unplugin-pwa/core/client"],
     "paths": { "@/*": ["./src/*"] },
     "strict": true,
     "noEmit": true,

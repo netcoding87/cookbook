@@ -164,6 +164,28 @@ production build with release metadata:
 BUILD_DATE=2026-12-08 BUILD_SHA=0123456789abcdef npm run build
 ```
 
+### Installing as an app (PWA)
+
+Production builds ship as an installable progressive web app. Open the
+deployed application in the browser and choose **Add to Home Screen** (iOS
+Safari share menu) or accept the install prompt (Android Chrome and desktop
+browsers). The installed app opens in a standalone window with the Cookbook
+icon.
+
+The service worker precaches static build assets for faster repeat loads and
+updates itself automatically on new deployments. It never caches
+authenticated APIs, recipe synchronization, or shared-recipe content, so the
+app requires a network connection for recipe data; there is no offline mode.
+The service worker is not registered in development.
+
+The icon set in `public/` (favicon, apple-touch-icon, standard and maskable
+PWA icons) is generated from `public/cookbook.svg`. After changing the brand
+mark, regenerate and commit the icons:
+
+```bash
+npm run generate:pwa-assets
+```
+
 ## Getting Started
 
 ### Requirements

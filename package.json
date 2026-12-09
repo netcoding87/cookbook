@@ -8,6 +8,7 @@
     "dev": "vite dev",
     "build": "vite build",
     "generate:about": "node scripts/generate-about-assets.ts",
+    "generate:pwa-assets": "pwa-assets-generator",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
@@ -55,16 +56,22 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@types/sanitize-html": "^2.16.2",
+    "@vite-pwa/assets-generator": "^2.0.0",
+    "@vite-pwa/tanstack": "^0.0.6",
     "@vitejs/plugin-react": "^6.3.0",
     "dotenv": "^17.2.3",
     "drizzle-kit": "^0.31.8",
     "eslint": "^9.0.0",
     "jsdom": "^27.0.0",
+    "magicast": "^0.5.5",
     "nitro": "npm:nitro-nightly@latest",
     "prettier": "^3.5.3",
     "typescript": "^5.7.2",
     "vite": "^8.4.0",
     "vitest": "^4.0.16"
+  },
+  "overrides": {
+    "nitro": "$nitro"
   },
   "volta": {
     "node": "24.12.0"
