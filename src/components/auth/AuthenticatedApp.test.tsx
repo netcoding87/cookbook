@@ -1204,6 +1204,35 @@ describe('AuthenticatedApp', () => {
     )
   })
 
+  it('reports unavailable transparency data and retries it in place', async () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined)
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(null, { status: 503 }))
+    renderAboutPage()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Die Transparenzdaten sind nicht verfügbar.',
+    )
+    expect(consoleError).toHaveBeenCalledWith(
+      'Cookbook About page data could not be loaded:',
+      expect.any(Error),
+    )
+
+    fetchMock.mockRestore()
+    stubAboutAssets([])
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Erneut versuchen' }),
+    )
+
+    expect(
+      await screen.findByRole('heading', { name: 'Version' }),
+    ).toBeVisible()
+    expect(screen.getByText('2026-12-08 (abcdef0)')).toBeVisible()
+  })
+
   it('confirms before signing out with an unsaved recipe draft', async () => {
     authMocks.useSession.mockReturnValue({
       data: {
@@ -1694,6 +1723,30 @@ describe('AuthenticatedApp', () => {
     renderApp()
 
     expect(screen.queryByText('Private recipes')).not.toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Die Sitzung konnte nicht geladen werden',
+    )
+  })
+
+  it('retries the session check from the error state without reloading the page', async () => {
+    const refetch = vi.fn().mockResolvedValue(undefined)
+    authMocks.useSession.mockReturnValue({
+      data: null,
+      isPending: false,
+      isRefetching: false,
+      error: { message: 'unavailable' },
+      refetch,
+    })
+    renderApp()
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Die Sitzung konnte nicht geladen werden',
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Erneut versuchen' }),
+    )
+
+    await waitFor(() => expect(refetch).toHaveBeenCalled())
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Die Sitzung konnte nicht geladen werden',
     )

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Box, Button, Field, Heading, Stack, Text } from '@chakra-ui/react'
 import { z } from 'zod'
 import type { FormEvent } from 'react'
+import { ErrorState } from '@/components/ErrorState'
 import { PasswordInput } from '@/components/ui/password-input'
 import { authClient } from '@/lib/auth-client'
 import { getAuthErrorMessage } from '@/lib/auth-errors'
@@ -25,10 +26,12 @@ export function PasswordSettings({
   const [confirmPassword, setConfirmPassword] = useState('')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
+  const [loadAttempt, setLoadAttempt] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
     let active = true
+    setError('')
     async function load() {
       try {
         const response = await fetch('/api/account/password', {
@@ -51,7 +54,7 @@ export function PasswordSettings({
       active = false
       controller.abort()
     }
-  }, [sessionId])
+  }, [sessionId, loadAttempt])
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -102,9 +105,21 @@ export function PasswordSettings({
 
   if (error && hasPassword === null) {
     return (
-      <Text color="fg.error" role="alert">
-        {error}
-      </Text>
+      <ErrorState
+        action={
+          <Button
+            onClick={() => setLoadAttempt((attempt) => attempt + 1)}
+            size="sm"
+          >
+            Erneut versuchen
+          </Button>
+        }
+        category="unexpected"
+        description={error}
+        headingAs="h2"
+        title="Passworteinstellungen nicht verfügbar."
+        variant="section"
+      />
     )
   }
   if (!hasPassword) return null

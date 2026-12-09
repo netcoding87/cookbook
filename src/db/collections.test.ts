@@ -193,11 +193,12 @@ describe('session recipe scopes', () => {
     await ready
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(oldScope.collection.size).toBe(0)
+    expect(oldScope.getSyncStatus()).toEqual({ failed: false, synced: false })
     expect(nextScope.collection.size).toBe(0)
     await nextScope.dispose()
   })
 
-  it('clears a synchronization error only after the stream recovers', async () => {
+  it('tracks a confirmed synchronization and clears a failure only after the stream recovers', async () => {
     let recover: ((response: Response) => void) | undefined
     const fetchMock = vi
       .fn()
@@ -211,11 +212,14 @@ describe('session recipe scopes', () => {
     vi.stubGlobal('fetch', fetchMock)
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const scope = createRecipeScope('session-a')
+    expect(scope.getSyncStatus()).toEqual({ failed: false, synced: false })
     const ready = scope.collection.preload()
 
-    await vi.waitFor(() => expect(scope.getSyncError()).not.toBeNull())
+    await vi.waitFor(() =>
+      expect(scope.getSyncStatus()).toEqual({ failed: true, synced: false }),
+    )
     const nextScope = createRecipeScope('session-b')
-    expect(nextScope.getSyncError()).toBeNull()
+    expect(nextScope.getSyncStatus()).toEqual({ failed: false, synced: false })
     await nextScope.dispose()
     await vi.waitFor(() => expect(recover).toBeDefined(), { timeout: 10000 })
     if (!recover) throw new Error('Retry did not start')
@@ -230,7 +234,71 @@ describe('session recipe scopes', () => {
         },
       }),
     )
-    await vi.waitFor(() => expect(scope.getSyncError()).toBeNull())
+    await vi.waitFor(() =>
+      expect(scope.getSyncStatus()).toEqual({ failed: false, synced: true }),
+    )
+    await scope.dispose()
+    await ready
+  })
+
+  it('marks a successful empty synchronization as confirmed', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify([{ headers: { control: 'up-to-date' } }]), {
+          headers: {
+            'content-type': 'application/json',
+            'electric-handle': 'test-handle',
+            'electric-offset': '0_0',
+            'electric-schema': '{}',
+            'electric-up-to-date': 'true',
+          },
+        }),
+      )
+      .mockImplementation(
+        () =>
+          new Promise<Response>(() => {
+            // The live request remains open until the test disposes the scope.
+          }),
+      )
+    vi.stubGlobal('fetch', fetchMock)
+    const scope = createRecipeScope('session-a')
+    await scope.collection.preload()
+
+    expect(scope.collection.size).toBe(0)
+    expect(scope.getSyncStatus()).toEqual({ failed: false, synced: true })
+    await scope.dispose()
+  })
+
+  it('rejects new mutations and sharing changes while synchronization is failing', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response('unavailable', { status: 401 }))
+      .mockImplementation(
+        () =>
+          new Promise<Response>(() => {
+            // The retry request remains open until the test disposes the scope.
+          }),
+      )
+    vi.stubGlobal('fetch', fetchMock)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const scope = createRecipeScope('session-a')
+    const ready = scope.collection.preload()
+    await vi.waitFor(() => expect(scope.getSyncStatus().failed).toBe(true))
+    const mutationCalls = fetchMock.mock.calls.length
+
+    const transaction = scope.collection.insert({
+      id: '98bfbf4a-5d4a-4771-8dce-e68f949c688f',
+      name: 'Blocked recipe',
+    })
+    await expect(transaction.isPersisted.promise).rejects.toThrow(
+      'Rezepte werden gerade nicht synchronisiert.',
+    )
+    expect(scope.collection.size).toBe(0)
+    await expect(
+      scope.setRecipeShare('98bfbf4a-5d4a-4771-8dce-e68f949c688f', true),
+    ).rejects.toThrow('Rezepte werden gerade nicht synchronisiert.')
+    expect(fetchMock.mock.calls.length).toBe(mutationCalls)
     await scope.dispose()
     await ready
   })
@@ -270,7 +338,7 @@ describe('session recipe scopes', () => {
     expect(
       new URL(fetchMock.mock.calls[1][0]).searchParams.has('cache-buster'),
     ).toBe(true)
-    expect(scope.getSyncError()).toBeNull()
+    expect(scope.getSyncStatus().failed).toBe(false)
     expect(log).not.toHaveBeenCalled()
     await scope.dispose()
   })

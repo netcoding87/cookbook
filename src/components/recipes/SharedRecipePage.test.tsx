@@ -104,9 +104,16 @@ describe('shared recipe reading view', () => {
     )
     expect(screen.queryByText('alert(1)')).toBeNull()
     fireEvent.error(screen.getByRole('img', { name: 'Suppe' }))
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Das Rezeptbild konnte nicht geladen werden.',
-    )
+    expect(
+      screen.getByRole('img', {
+        name: 'Suppe: Bild konnte nicht geladen werden',
+      }),
+    ).toBeVisible()
+    expect(
+      screen.getByText('Das Rezeptbild konnte nicht geladen werden.'),
+    ).toBeVisible()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByText('Kochen')).toBeVisible()
 
     view.unmount()
     fetchMock.mockResolvedValue(Response.json({ ...recipe, name: 'Neu' }))
@@ -161,12 +168,12 @@ describe('shared recipe reading view', () => {
     )
   })
 
-  it('reports server failures instead of showing the unavailable state', async () => {
+  it('reports server failures instead of showing the unavailable state and retries in place', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(new Response(null, { status: 500 })),
-    )
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(null, { status: 500 }))
+    vi.stubGlobal('fetch', fetchMock)
     render(
       <ChakraProvider value={defaultSystem}>
         <SharedRecipePage token="invalid" />
@@ -178,5 +185,12 @@ describe('shared recipe reading view', () => {
     expect(
       screen.queryByText('Das geteilte Rezept ist nicht verfügbar.'),
     ).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Das geteilte Rezept konnte nicht geladen werden.',
+    )
+    expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 })

@@ -1,5 +1,6 @@
 import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
 import { Provider } from '@/components/ui/provider'
+import { ShellErrorBoundary } from '@/components/ShellErrorBoundary'
 
 function RootDocument({ children }: { children: React.ReactNode }) {
   return (
@@ -8,7 +9,9 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <HeadContent />
       </head>
       <body>
-        <Provider>{children}</Provider>
+        <ShellErrorBoundary>
+          <Provider>{children}</Provider>
+        </ShellErrorBoundary>
         <Scripts />
       </body>
     </html>

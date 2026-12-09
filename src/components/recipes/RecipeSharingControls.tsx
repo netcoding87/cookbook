@@ -1,4 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import {
   Button,
   Input,
@@ -12,6 +18,7 @@ import {
   createToaster,
 } from '@chakra-ui/react'
 import type { RecipeScope } from '@/db/collections'
+import { initialRecipeSyncStatus, syncBlockedMessage } from '@/db/collections'
 
 type ShareState = Awaited<ReturnType<RecipeScope['getRecipeShare']>>
 
@@ -25,6 +32,11 @@ export function RecipeSharingControls({
   const [share, setShare] = useState<ShareState | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const syncStatus = useSyncExternalStore(
+    scope.subscribeToSync,
+    scope.getSyncStatus,
+    () => initialRecipeSyncStatus,
+  )
   const [toaster] = useState(() =>
     createToaster({ placement: 'bottom-end', duration: 3000, max: 1 }),
   )
@@ -65,6 +77,10 @@ export function RecipeSharingControls({
       identity.current.recipeId === recipeId && identity.current.scope === scope
     copyRequest.current += 1
     toaster.dismiss()
+    if (scope.getSyncStatus().failed) {
+      setError(syncBlockedMessage)
+      return
+    }
     setBusy(true)
     setError('')
     try {
@@ -109,7 +125,7 @@ export function RecipeSharingControls({
     <Stack gap={2}>
       <Switch.Root
         checked={share?.enabled ?? false}
-        disabled={!share || busy}
+        disabled={!share || busy || syncStatus.failed}
         onCheckedChange={({ checked }) => void changeSharing(checked)}
       >
         <Switch.HiddenInput ref={switchInput} />

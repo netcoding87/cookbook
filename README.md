@@ -43,6 +43,13 @@ TanStack Start API             ElectricSQL
   share link opens a separate read-only view at `/share/:token`.
 - **Ingredient sorting:** dnd-kit provides pointer, touch, and keyboard
   drag-and-drop for recipe ingredients.
+- **Error handling:** A shared `ErrorState` presentation (illustration,
+  heading, description, optional action) covers page and section failures with
+  three local illustration categories: connection/synchronization, unavailable
+  content, and unexpected errors. TanStack Router renders configured error and
+  not-found fallbacks, and a Chakra-independent boundary protects the outer
+  provider. Recovery actions prefer targeted retries and warn before
+  discarding an unsaved recipe draft.
 
 ## Project structure
 
@@ -402,6 +409,16 @@ clients may still use previously cached responses and do not send the
 session-consistency precondition. Configure any external proxy or CDN to honor
 `Cache-Control: no-store`; a server response cannot remove entries that were
 already cached.
+
+While the synchronization stream is failing, recipes that were already
+synchronized in the current verified session stay readable with a visible
+stale-data warning. Creating, editing, deleting, and sharing changes are
+blocked at both the controls and the mutation entry points until the stream
+recovers automatically; an already open recipe form keeps its draft locally
+editable and only re-enables saving (with the usual revision conflict check)
+after recovery. A failure before the first completed synchronization shows an
+error instead of an empty list, and a failed session verification continues to
+hide private content entirely.
 
 Better Auth does not disclose whether a registration email already exists. If a
 verification message does not arrive, users can request another link from the

@@ -33,7 +33,8 @@ const mocks = vi.hoisted(() => ({
   isLoading: false,
   isError: false,
   joditConfig: null as { buttons?: Array<string>; width?: string } | null,
-  syncError: null as string | null,
+  syncStatus: { failed: false, synced: false },
+  syncListeners: new Set<() => void>(),
   recipes: [
     {
       id: 'c0ad6b0a-a003-40b5-b9a2-65a832f0be82',
@@ -102,6 +103,9 @@ vi.mock('@tanstack/react-db', () => ({
 }))
 vi.mock('@/db/collections', () => ({
   RecipeConflictError: class extends Error {},
+  initialRecipeSyncStatus: { failed: false, synced: false },
+  syncBlockedMessage:
+    'Rezepte werden gerade nicht synchronisiert. Änderungen sind vorübergehend nicht möglich.',
   createRecipeScope: () => ({
     collection: { delete: mocks.delete },
     createRecipe: mocks.create,
@@ -109,10 +113,18 @@ vi.mock('@/db/collections', () => ({
     loadRecipe: mocks.load,
     getRecipeShare: mocks.getRecipeShare,
     setRecipeShare: mocks.setRecipeShare,
-    getSyncError: () => mocks.syncError,
-    subscribeToSync: () => () => {},
+    getSyncStatus: () => mocks.syncStatus,
+    subscribeToSync: (listener: () => void) => {
+      mocks.syncListeners.add(listener)
+      return () => mocks.syncListeners.delete(listener)
+    },
   }),
 }))
+
+function setSyncStatus(status: { failed: boolean; synced: boolean }) {
+  mocks.syncStatus = status
+  mocks.syncListeners.forEach((listener) => listener())
+}
 
 afterEach(() => {
   cleanup()
@@ -122,7 +134,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
   mocks.isLoading = false
   mocks.isError = false
-  mocks.syncError = null
+  mocks.syncStatus = { failed: false, synced: false }
+  mocks.syncListeners.clear()
 })
 
 beforeEach(() => {
@@ -149,10 +162,10 @@ function renderListPage(feedbackMessage = '') {
   )
 }
 
-function renderEditorPage(recipeId?: string) {
+function renderEditorPage(recipeId?: string, draft: RecipeDraft | null = null) {
   return render(
     <ChakraProvider value={defaultSystem}>
-      <RecipeDraftContext.Provider value={{ current: null }}>
+      <RecipeDraftContext.Provider value={{ current: draft }}>
         <RecipeFeedbackContext.Provider
           value={{ message: '', setMessage: mocks.setFeedback }}
         >
@@ -875,7 +888,7 @@ describe('RecipesPage', () => {
     [
       'synchronization errors',
       () => {
-        mocks.syncError = 'Sync failed'
+        mocks.syncStatus = { failed: true, synced: true }
       },
     ],
   ] as const)('disables recipe creation during %s', (_state, configure) => {
@@ -1230,13 +1243,86 @@ describe('RecipesPage', () => {
     expect(await screen.findByRole('heading', { name: 'Suppe' })).toBeVisible()
   })
 
-  it('reports synchronization errors instead of showing the recipe', () => {
-    mocks.syncError = 'Sync failed'
+  it('reports an initial synchronization failure instead of showing the recipe', () => {
+    mocks.syncStatus = { failed: true, synced: false }
     renderViewPage()
-    expect(screen.getByRole('alert')).toHaveTextContent('Sync failed')
+    expect(
+      screen.getByText('Das Rezept kann nicht geladen werden.'),
+    ).toBeVisible()
     expect(
       screen.queryByRole('heading', { name: 'Suppe' }),
     ).not.toBeInTheDocument()
+  })
+
+  it('shows a synchronized recipe with a stale warning during a stream failure', async () => {
+    mocks.syncStatus = { failed: true, synced: true }
+    mocks.load.mockRejectedValue(new Error('Request failed'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    renderViewPage()
+
+    expect(await screen.findByRole('heading', { name: 'Suppe' })).toBeVisible()
+    expect(
+      screen.getByText('Dieses Rezept ist möglicherweise nicht aktuell.'),
+    ).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Löschen' })).toBeDisabled()
+    expect(screen.getByRole('link', { name: 'Bearbeiten' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
+    expect(
+      screen.getByRole('checkbox', { name: 'Rezept über Link teilen' }),
+    ).toBeDisabled()
+  })
+
+  it('reports a missing recipe during a stream failure without claiming deletion', () => {
+    mocks.syncStatus = { failed: true, synced: true }
+    const missingId = mocks.recipes[0].id
+    mocks.recipes = []
+    mocks.load.mockRejectedValue(new Error('Request failed'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    renderViewPage(missingId)
+
+    expect(
+      screen.getByText('Das Rezept kann nicht geladen werden.'),
+    ).toBeVisible()
+    expect(
+      screen.queryByText(
+        'Das Rezept wurde gelöscht oder ist nicht mehr verfügbar.',
+      ),
+    ).not.toBeInTheDocument()
+  })
+
+  it('clears the stale warning automatically when synchronization recovers', async () => {
+    mocks.syncStatus = { failed: true, synced: true }
+    renderViewPage()
+    expect(await screen.findByRole('heading', { name: 'Suppe' })).toBeVisible()
+    expect(
+      screen.getByText('Dieses Rezept ist möglicherweise nicht aktuell.'),
+    ).toBeVisible()
+
+    act(() => setSyncStatus({ failed: false, synced: true }))
+
+    expect(
+      screen.queryByText('Dieses Rezept ist möglicherweise nicht aktuell.'),
+    ).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Löschen' })).toBeEnabled()
+    await waitFor(() =>
+      expect(
+        screen.getByRole('checkbox', { name: 'Rezept über Link teilen' }),
+      ).toBeEnabled(),
+    )
+  })
+
+  it('offers a retry when a recipe request fails without a stream failure', async () => {
+    mocks.load.mockRejectedValueOnce(new Error('Request failed'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    renderViewPage()
+
+    expect(
+      await screen.findByText('Das Rezept konnte nicht geladen werden.'),
+    ).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+    expect(await screen.findByRole('heading', { name: 'Suppe' })).toBeVisible()
   })
 
   it('confirms deletion of only the selected recipe when names are identical', async () => {
@@ -2005,17 +2091,171 @@ describe('RecipesPage', () => {
 
   it('shows a synchronization failure instead of an empty-list success', () => {
     mocks.recipes = []
-    mocks.syncError = 'Synchronisierung fehlgeschlagen'
+    mocks.syncStatus = { failed: true, synced: false }
     renderListPage()
     expect(
-      screen.getByText('Synchronisierung fehlgeschlagen'),
-    ).toBeInTheDocument()
+      screen.getByText('Rezepte können nicht geladen werden.'),
+    ).toBeVisible()
     expect(
       screen.queryByText('Noch keine Rezepte vorhanden.'),
     ).not.toBeInTheDocument()
     expect(
       screen.queryByText('Keine Rezepte entsprechen den Filtern.'),
     ).not.toBeInTheDocument()
+  })
+
+  it('keeps synchronized recipes readable with a warning during a stream failure', () => {
+    mocks.syncStatus = { failed: true, synced: true }
+    renderListPage()
+
+    expect(
+      screen.getByText('Rezepte werden gerade nicht synchronisiert.'),
+    ).toBeVisible()
+    expect(screen.getAllByRole('link', { name: 'Suppe' })).toHaveLength(2)
+    expect(
+      screen.getByRole('link', { name: 'Rezept anlegen' }),
+    ).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it('restores normal recipe actions when synchronization recovers', () => {
+    mocks.syncStatus = { failed: true, synced: true }
+    renderListPage()
+    expect(
+      screen.getByText('Rezepte werden gerade nicht synchronisiert.'),
+    ).toBeVisible()
+
+    act(() => setSyncStatus({ failed: false, synced: true }))
+
+    expect(
+      screen.queryByText('Rezepte werden gerade nicht synchronisiert.'),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'Rezept anlegen' }),
+    ).toHaveAttribute('aria-disabled', 'false')
+  })
+
+  it('replaces a failed list image with a compact fallback', () => {
+    mocks.recipes[0] = { ...mocks.recipes[0], hasImage: true }
+    renderListPage()
+
+    const image = screen.getByRole('img', { name: 'Suppe' })
+    fireEvent.error(image)
+
+    expect(
+      screen.getByRole('img', {
+        name: 'Suppe: Bild konnte nicht geladen werden',
+      }),
+    ).toBeVisible()
+    expect(
+      screen.queryByText('Das Rezeptbild konnte nicht geladen werden.'),
+    ).not.toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'Suppe' })).toHaveLength(2)
+  })
+
+  it('blocks a confirmed deletion from an already open dialog when synchronization fails', async () => {
+    renderViewPage()
+    expect(await screen.findByRole('heading', { name: 'Suppe' })).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Löschen' }))
+    expect(
+      await screen.findByRole('button', { name: 'Rezept endgültig löschen' }),
+    ).toBeVisible()
+
+    act(() => setSyncStatus({ failed: true, synced: true }))
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Rezept endgültig löschen' }),
+    )
+
+    expect(
+      await screen.findByText(
+        'Rezepte werden gerade nicht synchronisiert. Änderungen sind vorübergehend nicht möglich.',
+      ),
+    ).toBeVisible()
+    expect(mocks.delete).not.toHaveBeenCalled()
+  })
+
+  it('blocks opening a new editing session during a synchronization failure', () => {
+    mocks.syncStatus = { failed: true, synced: true }
+    renderEditorPage()
+
+    expect(
+      screen.getByText('Es kann gerade kein Rezept angelegt werden.'),
+    ).toBeVisible()
+    expect(
+      screen.queryByRole('textbox', { name: 'Rezeptname' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('blocks a new edit session via direct navigation during a synchronization failure', () => {
+    mocks.syncStatus = { failed: true, synced: true }
+    renderEditorPage(mocks.recipes[0].id)
+
+    expect(
+      screen.getByText('Das Rezept kann gerade nicht bearbeitet werden.'),
+    ).toBeVisible()
+    expect(
+      screen.queryByRole('textbox', { name: 'Rezeptname' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('keeps an open draft locally editable while saving is disabled, without saving on recovery', async () => {
+    mocks.syncStatus = { failed: true, synced: true }
+    mocks.load.mockRejectedValue(new Error('Request failed'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const recipe = { ...mocks.recipes[0] }
+    renderEditorPage(recipe.id, {
+      recipe,
+      initial: recipe,
+      draft: { ...recipe, name: 'Suppe neu' },
+      image: { action: 'keep' },
+      tag: '',
+      error: '',
+      conflict: false,
+      pending: false,
+    })
+
+    const name = await screen.findByRole('textbox', { name: 'Rezeptname' })
+    expect(name).toHaveValue('Suppe neu')
+    fireEvent.change(name, { target: { value: 'Suppe lokal' } })
+    expect(name).toHaveValue('Suppe lokal')
+    expect(
+      screen.getByRole('button', { name: 'Rezept speichern' }),
+    ).toBeDisabled()
+
+    act(() => setSyncStatus({ failed: false, synced: true }))
+
+    expect(
+      screen.getByRole('button', { name: 'Rezept speichern' }),
+    ).toBeEnabled()
+    expect(mocks.update).not.toHaveBeenCalled()
+    expect(mocks.create).not.toHaveBeenCalled()
+  })
+
+  it('prevents direct form submission during a synchronization failure', async () => {
+    const recipe = recipeWithDetails(crypto.randomUUID(), '', {})
+    renderEditorPage(undefined, {
+      recipe: undefined,
+      initial: recipe,
+      draft: { ...recipe, name: 'Entwurf' },
+      image: { action: 'keep' },
+      tag: '',
+      error: '',
+      conflict: false,
+      pending: false,
+    })
+    const name = await screen.findByRole('textbox', { name: 'Rezeptname' })
+    act(() => setSyncStatus({ failed: true, synced: true }))
+
+    const form = name.closest('form')
+    if (!form) throw new Error('Form not found')
+    fireEvent.submit(form)
+
+    expect(
+      await screen.findByText(
+        'Rezepte werden gerade nicht synchronisiert. Änderungen sind vorübergehend nicht möglich.',
+      ),
+    ).toBeVisible()
+    expect(mocks.create).not.toHaveBeenCalled()
+    expect(name).toHaveValue('Entwurf')
   })
 
   it('does not present an empty state while recipes are loading', () => {

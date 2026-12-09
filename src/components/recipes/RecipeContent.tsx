@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Badge, Box, Grid, Heading, Image, Stack, Text } from '@chakra-ui/react'
-import { LuImage, LuStar } from 'react-icons/lu'
+import { LuImage, LuImageOff, LuStar } from 'react-icons/lu'
 import type { Recipe } from '@/lib/recipe'
 import {
   difficultyColorPalettes,
@@ -112,7 +112,28 @@ export function RecipeContent({
             </Stack>
           )}
           {recipe.hasImage ? (
-            <>
+            failedImage === imageSrc ? (
+              <Box
+                alignItems="center"
+                aria-label={`${recipe.name}: Bild konnte nicht geladen werden`}
+                aspectRatio="3 / 2"
+                bg="bg.subtle"
+                color="fg.muted"
+                data-print-hide
+                display="flex"
+                flexDirection="column"
+                gap={2}
+                justifyContent="center"
+                role="img"
+                rounded="md"
+                w="full"
+              >
+                <LuImageOff aria-hidden="true" size={40} />
+                <Text fontSize="sm">
+                  Das Rezeptbild konnte nicht geladen werden.
+                </Text>
+              </Box>
+            ) : (
               <Image
                 alt={recipe.name}
                 data-print-image
@@ -121,12 +142,7 @@ export function RecipeContent({
                 src={imageSrc}
                 w="full"
               />
-              {failedImage === imageSrc && (
-                <Text color="fg.error" role="alert">
-                  Das Rezeptbild konnte nicht geladen werden.
-                </Text>
-              )}
-            </>
+            )
           ) : (
             <Box
               alignItems="center"

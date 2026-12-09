@@ -1,5 +1,13 @@
-import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
+import {
+  Alert,
   Box,
   Button,
   Field,
@@ -27,7 +35,11 @@ import {
   UnsavedChangesContext,
   discardChangesMessage,
 } from '@/components/auth/UnsavedChangesContext'
-import { RecipeConflictError } from '@/db/collections'
+import {
+  RecipeConflictError,
+  initialRecipeSyncStatus,
+  syncBlockedMessage,
+} from '@/db/collections'
 import { recipeSchema } from '@/lib/recipe'
 import { recipeCategories } from '@/lib/recipe-options'
 
@@ -99,6 +111,11 @@ export function RecipeForm({
   const tagInputRef = useRef<HTMLInputElement>(null)
   const focusTagInputAfterReset = useRef(false)
   const setUnsaved = useContext(UnsavedChangesContext)
+  const syncStatus = useSyncExternalStore(
+    scope.subscribeToSync,
+    scope.getSyncStatus,
+    () => initialRecipeSyncStatus,
+  )
   const dirty = isRecipeDraftDirty({ initial, draft, image, tag })
 
   useEffect(() => {
@@ -170,6 +187,10 @@ export function RecipeForm({
   }
   async function save(event: React.FormEvent) {
     event.preventDefault()
+    if (scope.getSyncStatus().failed) {
+      setError(syncBlockedMessage)
+      return
+    }
     const withTag = tag.trim()
       ? {
           ...draft,
@@ -520,6 +541,21 @@ export function RecipeForm({
               value={draft.source ?? ''}
             />
           </Field.Root>
+          {syncStatus.failed && (
+            <Alert.Root role="alert" status="warning">
+              <Alert.Indicator />
+              <Alert.Content>
+                <Alert.Title>
+                  Rezepte werden gerade nicht synchronisiert.
+                </Alert.Title>
+                <Alert.Description>
+                  Du kannst weiter an deinem Entwurf arbeiten. Speichern ist
+                  erst wieder möglich, wenn die Synchronisierung automatisch
+                  fortgesetzt wurde.
+                </Alert.Description>
+              </Alert.Content>
+            </Alert.Root>
+          )}
           {error && (
             <Text color="fg.error" role="alert">
               {error}
@@ -537,7 +573,7 @@ export function RecipeForm({
             </Button>
           )}
           <HStack flexWrap="wrap">
-            <Button disabled={pending} type="submit">
+            <Button disabled={pending || syncStatus.failed} type="submit">
               {pending ? 'Speichern …' : 'Rezept speichern'}
             </Button>
             <Button
