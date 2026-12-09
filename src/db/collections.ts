@@ -10,6 +10,21 @@ export type RecipeImageChange =
 
 export class RecipeConflictError extends Error {}
 
+export type RecipeSyncStatus = {
+  /** The synchronization stream is currently failing. */
+  failed: boolean
+  /** The scope has confirmed a fully synchronized state at least once. */
+  synced: boolean
+}
+
+export const initialRecipeSyncStatus: RecipeSyncStatus = {
+  failed: false,
+  synced: false,
+}
+
+export const syncBlockedMessage =
+  'Rezepte werden gerade nicht synchronisiert. Änderungen sind vorübergehend nicht möglich.'
+
 const shareStateSchema = z.discriminatedUnion('enabled', [
   z.object({ enabled: z.literal(false), token: z.null() }),
   z.object({ enabled: z.literal(true), token: z.string().min(1) }),
@@ -45,7 +60,7 @@ function saveMetadata(value: unknown): {
 }
 
 export function createRecipeScope(sessionId: string) {
-  let syncError: string | null = null
+  let syncStatus = initialRecipeSyncStatus
   let disposed = false
   const listeners = new Set<() => void>()
   const abortController = new AbortController()
@@ -57,9 +72,14 @@ export function createRecipeScope(sessionId: string) {
   )
   url.searchParams.set('scope', crypto.randomUUID())
 
-  function setSyncError(value: string | null) {
-    if (disposed || syncError === value) return
-    syncError = value
+  function updateSyncStatus(partial: Partial<RecipeSyncStatus>) {
+    const next = { ...syncStatus, ...partial }
+    if (
+      disposed ||
+      (next.failed === syncStatus.failed && next.synced === syncStatus.synced)
+    )
+      return
+    syncStatus = next
     listeners.forEach((listener) => listener())
   }
 
@@ -68,6 +88,7 @@ export function createRecipeScope(sessionId: string) {
     recipe: Recipe | { id: string },
     metadata?: unknown,
   ) {
+    if (syncStatus.failed) throw new Error(syncBlockedMessage)
     let body: BodyInit
     const headers: Record<string, string> = { 'X-Cookbook-Session': sessionId }
     if (method === 'DELETE') {
@@ -130,16 +151,14 @@ export function createRecipeScope(sessionId: string) {
         fetchClient: async (input, init) => {
           const response = await fetch(input, { ...init, cache: 'no-store' })
           if (response.ok && response.headers.has('electric-up-to-date')) {
-            setSyncError(null)
+            updateSyncStatus({ failed: false, synced: true })
           }
           return response
         },
         onError: (error) => {
           if (disposed) return
           console.error('Rezept-Synchronisierung fehlgeschlagen:', error)
-          setSyncError(
-            'Rezepte konnten nicht synchronisiert werden. Bitte die Seite neu laden.',
-          )
+          updateSyncStatus({ failed: true })
           return {}
         },
       },
@@ -174,6 +193,7 @@ export function createRecipeScope(sessionId: string) {
       return shareStateSchema.parse(data)
     },
     setRecipeShare: async (id: string, enabled: boolean) => {
+      if (syncStatus.failed) throw new Error(syncBlockedMessage)
       const response = await fetch('/api/recipe-share', {
         method: 'PUT',
         headers: {
@@ -230,7 +250,7 @@ export function createRecipeScope(sessionId: string) {
           })
         },
       ).isPersisted.promise,
-    getSyncError: () => syncError,
+    getSyncStatus: () => syncStatus,
     subscribeToSync: (listener: () => void) => {
       listeners.add(listener)
       return () => listeners.delete(listener)

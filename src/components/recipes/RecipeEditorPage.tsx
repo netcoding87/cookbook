@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react'
+import { useContext, useEffect, useState, useSyncExternalStore } from 'react'
 import { Button, Container, Stack, Text } from '@chakra-ui/react'
 import { useLiveQuery } from '@tanstack/react-db'
 import { Link as RouterLink, useNavigate } from '@tanstack/react-router'
@@ -7,6 +7,8 @@ import { RecipeDraftContext } from './RecipeDraftContext'
 import { RecipeFeedbackContext } from './RecipeFeedbackContext'
 import type { RecipeScope } from '@/db/collections'
 import type { Recipe } from '@/lib/recipe'
+import { ErrorState } from '@/components/ErrorState'
+import { initialRecipeSyncStatus } from '@/db/collections'
 
 export function RecipeEditorPage({
   recipeId,
@@ -20,12 +22,18 @@ export function RecipeEditorPage({
   if (!cache) throw new Error('Recipe draft context is unavailable')
   if (!feedback) throw new Error('Recipe feedback context is unavailable')
   const navigate = useNavigate()
-  const { data: recipes } = useLiveQuery(scope.collection)
+  const { data: recipes, isError } = useLiveQuery(scope.collection)
+  const syncStatus = useSyncExternalStore(
+    scope.subscribeToSync,
+    scope.getSyncStatus,
+    () => initialRecipeSyncStatus,
+  )
   const [loadResult, setLoadResult] = useState<{
     id: string
     recipe?: Recipe
     error?: string
   } | null>(null)
+  const [loadAttempt, setLoadAttempt] = useState(0)
 
   useEffect(() => {
     if (!recipeId) {
@@ -51,12 +59,40 @@ export function RecipeEditorPage({
     return () => {
       active = false
     }
-  }, [recipeId, scope])
+  }, [recipeId, scope, loadAttempt])
 
+  const syncFailed = syncStatus.failed || isError
+  const savedDraft = cache.current
+  const openDraft =
+    savedDraft != null &&
+    (recipeId ? savedDraft.recipe?.id === recipeId : !savedDraft.recipe)
+      ? savedDraft
+      : null
   const currentLoadResult =
     recipeId && loadResult?.id === recipeId ? loadResult : null
-  const recipe = currentLoadResult?.recipe
-  const loadError = currentLoadResult?.error
+  const recipe = currentLoadResult?.recipe ?? openDraft?.recipe
+  const loadError = recipe ? undefined : currentLoadResult?.error
+  const backToRecipes = (
+    <Button asChild variant="outline">
+      <RouterLink to="/">Zurück zu den Rezepten</RouterLink>
+    </Button>
+  )
+
+  if (syncFailed && !openDraft)
+    return (
+      <Container maxW="full" px={0}>
+        <ErrorState
+          action={backToRecipes}
+          category="connection"
+          description="Rezepte werden gerade nicht synchronisiert. Solange können keine Änderungen begonnen werden."
+          title={
+            recipeId
+              ? 'Das Rezept kann gerade nicht bearbeitet werden.'
+              : 'Es kann gerade kein Rezept angelegt werden.'
+          }
+        />
+      </Container>
+    )
 
   if (recipeId && !recipe && !loadError)
     return (
@@ -68,14 +104,24 @@ export function RecipeEditorPage({
   if (loadError)
     return (
       <Container maxW="full" px={0}>
-        <Stack alignItems="start" gap={4}>
-          <Text color="fg.error" role="alert">
-            {loadError}
-          </Text>
-          <Button asChild variant="outline">
-            <RouterLink to="/">Zurück zu den Rezepten</RouterLink>
-          </Button>
-        </Stack>
+        <ErrorState
+          action={
+            <Stack direction={{ base: 'column', md: 'row' }} gap={2}>
+              <Button
+                onClick={() => {
+                  setLoadResult(null)
+                  setLoadAttempt((attempt) => attempt + 1)
+                }}
+              >
+                Erneut versuchen
+              </Button>
+              {backToRecipes}
+            </Stack>
+          }
+          category="unexpected"
+          description="Beim Laden des Rezepts ist ein Fehler aufgetreten."
+          title="Das Rezept konnte nicht geladen werden."
+        />
       </Container>
     )
 

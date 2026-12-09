@@ -4,6 +4,7 @@ import { getGlobalBroadcastChannel } from 'better-auth/client'
 import { AuthPage } from './AuthPage'
 import { SignedInContent } from './SignedInContent'
 import { Loading } from './Loading'
+import { ErrorState } from '@/components/ErrorState'
 import { authClient } from '@/lib/auth-client'
 
 export function AuthenticatedApp({ children }: { children: React.ReactNode }) {
@@ -30,6 +31,7 @@ export function AuthenticatedApp({ children }: { children: React.ReactNode }) {
   } | null>(null)
   const latestSessionId = useRef<string | null>(null)
   if (session?.session.id) latestSessionId.current = session.session.id
+  const revalidateRef = useRef<() => void>(() => {})
 
   useEffect(() => {
     let revision = 0
@@ -49,12 +51,14 @@ export function AuthenticatedApp({ children }: { children: React.ReactNode }) {
         },
       )
     }
+    revalidateRef.current = revalidate
 
     document.addEventListener('visibilitychange', revalidate)
     window.addEventListener('offline', revalidate)
     window.addEventListener('online', revalidate)
     return () => {
       mounted = false
+      revalidateRef.current = () => {}
       document.removeEventListener('visibilitychange', revalidate)
       window.removeEventListener('offline', revalidate)
       window.removeEventListener('online', revalidate)
@@ -98,12 +102,24 @@ export function AuthenticatedApp({ children }: { children: React.ReactNode }) {
   const visibleSession = busy ? lastVerifiedSession.current : session
   const statusContent =
     offline || sessionError ? (
-      <Container maxW="md" py={{ base: 8, md: 16 }}>
-        <Text color="fg.error" role="alert">
-          {offline
-            ? 'Die Sitzung konnte nicht überprüft werden. Bitte überprüfe deine Internetverbindung.'
-            : 'Die Sitzung konnte nicht geladen werden. Bitte lade die Seite erneut.'}
-        </Text>
+      <Container maxW="2xl" py={{ base: 8, md: 16 }}>
+        <ErrorState
+          action={
+            <Button onClick={() => revalidateRef.current()}>
+              Erneut versuchen
+            </Button>
+          }
+          category={offline ? 'connection' : 'unexpected'}
+          description={
+            offline
+              ? 'Die Sitzung konnte nicht überprüft werden. Bitte überprüfe deine Internetverbindung.'
+              : 'Die Sitzung konnte nicht geladen werden. Bitte versuche es erneut.'
+          }
+          headingAs="h1"
+          title={
+            offline ? 'Keine Verbindung.' : 'Die Sitzung ist nicht verfügbar.'
+          }
+        />
       </Container>
     ) : undefined
 

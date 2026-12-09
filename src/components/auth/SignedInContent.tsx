@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Box,
   Container,
@@ -19,6 +19,7 @@ import type { RecipeDraft } from '@/components/recipes/RecipeDraftContext'
 import {
   RecipeDraftContext,
   isRecipeDraftDirty,
+  trackRecipeDraft,
 } from '@/components/recipes/RecipeDraftContext'
 import { RecipeFeedbackContext } from '@/components/recipes/RecipeFeedbackContext'
 import { UserAvatar } from '@/components/settings/UserAvatar'
@@ -57,6 +58,7 @@ export function SignedInContent({
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
   const [recipeFeedback, setRecipeFeedback] = useState('')
   const recipeDraft = useRef<RecipeDraft | null>(null)
+  useEffect(() => trackRecipeDraft(recipeDraft), [])
   const hidePrivateContent = busy || signingOut || Boolean(statusContent)
   const pageTitle =
     pathname === '/about'

@@ -222,11 +222,23 @@ describe('PasswordSettings', () => {
     expect(log).toHaveBeenCalledOnce()
   })
 
-  it('reports unavailable password status', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
+  it('reports unavailable password status and retries the request in place', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue(Response.json({ hasPassword: true }))
+    vi.stubGlobal('fetch', fetchMock)
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
     renderSettings()
     expect(await screen.findByRole('alert')).toHaveTextContent('nicht geladen')
     expect(log).toHaveBeenCalledOnce()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Erneut versuchen' }),
+    )
+
+    expect(
+      await screen.findByRole('heading', { name: 'Passwort ändern' }),
+    ).toBeVisible()
   })
 })

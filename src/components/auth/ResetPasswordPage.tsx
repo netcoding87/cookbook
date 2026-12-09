@@ -11,6 +11,7 @@ import {
 import { AuthLayout } from './AuthPage'
 import { PasswordRequirements } from './PasswordRequirements'
 import type { FormEvent } from 'react'
+import { ErrorState } from '@/components/ErrorState'
 import { PasswordInput } from '@/components/ui/password-input'
 import { authClient } from '@/lib/auth-client'
 import { isValidPassword, passwordMaxLength } from '@/lib/password-policy'
@@ -77,14 +78,17 @@ export function ResetPasswordPage({ token }: { token: string | null }) {
           Passwort zurücksetzen
         </Heading>
         {invalidLink ? (
-          <>
-            <Text role="alert">
-              Dieser Link ist ungültig, abgelaufen oder wurde bereits verwendet.
-            </Text>
-            <Link asChild color="fg.info" textDecoration="underline">
-              <a href="/forgot-password">Neuen Link anfordern</a>
-            </Link>
-          </>
+          <ErrorState
+            action={
+              <Button asChild>
+                <a href="/forgot-password">Neuen Link anfordern</a>
+              </Button>
+            }
+            category="unavailable"
+            description="Dieser Link ist ungültig, abgelaufen oder wurde bereits verwendet."
+            title="Der Link ist nicht mehr gültig."
+            variant="section"
+          />
         ) : complete ? (
           <>
             <Text role="status">

@@ -6,6 +6,7 @@ import {
   useSyncExternalStore,
 } from 'react'
 import {
+  Alert,
   Button,
   Container,
   Dialog,
@@ -21,6 +22,8 @@ import { RecipeFeedbackContext } from './RecipeFeedbackContext'
 import { RecipeSharingControls } from './RecipeSharingControls'
 import type { RecipeScope } from '@/db/collections'
 import type { Recipe } from '@/lib/recipe'
+import { ErrorState } from '@/components/ErrorState'
+import { initialRecipeSyncStatus, syncBlockedMessage } from '@/db/collections'
 
 export function RecipeViewPage({
   recipeId,
@@ -34,16 +37,17 @@ export function RecipeViewPage({
   if (!feedback) throw new Error('Recipe feedback context is unavailable')
   const { message, setMessage } = feedback
   const { data: recipes, isLoading, isError } = useLiveQuery(scope.collection)
-  const syncError = useSyncExternalStore(
+  const syncStatus = useSyncExternalStore(
     scope.subscribeToSync,
-    scope.getSyncError,
-    () => null,
+    scope.getSyncStatus,
+    () => initialRecipeSyncStatus,
   )
   const [loadResult, setLoadResult] = useState<{
     id: string
     scope: RecipeScope
     error?: string
   } | null>(null)
+  const [loadAttempt, setLoadAttempt] = useState(0)
   const [deleteError, setDeleteError] = useState('')
   const [deletingRecipe, setDeletingRecipe] = useState<Recipe | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -69,7 +73,7 @@ export function RecipeViewPage({
     return () => {
       active = false
     }
-  }, [recipeId, scope])
+  }, [recipeId, scope, loadAttempt])
 
   useEffect(() => {
     if (!dialogOpen) return
@@ -85,10 +89,8 @@ export function RecipeViewPage({
     deletingRecipe?.id === recipeId
       ? deletingRecipe
       : recipes.find((item) => item.id === recipeId)
-  const loadError =
-    currentLoad?.error ??
-    syncError ??
-    (isError ? 'Das Rezept konnte nicht synchronisiert werden.' : null)
+  const syncFailed = syncStatus.failed || isError
+  const staleReadable = syncFailed && syncStatus.synced
   const backToRecipes = (
     <Button asChild variant="outline">
       <RouterLink onClick={() => setMessage('')} to="/">
@@ -97,18 +99,59 @@ export function RecipeViewPage({
     </Button>
   )
 
-  if (loadError || (currentLoad && !isLoading && !recipe)) {
+  if (syncFailed && !(staleReadable && recipe)) {
+    if (staleReadable && isLoading)
+      return (
+        <Stack alignItems="start" gap={4}>
+          {backToRecipes}
+          <Text>Rezept wird geladen …</Text>
+        </Stack>
+      )
     return (
-      <Stack alignItems="start" gap={4}>
-        <Text color="fg.error" role="alert">
-          {loadError ?? 'Das Rezept ist nicht mehr verfügbar.'}
-        </Text>
-        {backToRecipes}
-      </Stack>
+      <ErrorState
+        action={backToRecipes}
+        category="connection"
+        description="Das Rezept kann gerade nicht synchronisiert werden. Die Verbindung wird automatisch erneut versucht."
+        title="Das Rezept kann nicht geladen werden."
+      />
     )
   }
 
-  if (!currentLoad || isLoading || !recipe)
+  if (!staleReadable && currentLoad?.error) {
+    return (
+      <ErrorState
+        action={
+          <Stack direction={{ base: 'column', md: 'row' }} gap={2}>
+            <Button
+              onClick={() => {
+                setLoadResult(null)
+                setLoadAttempt((attempt) => attempt + 1)
+              }}
+            >
+              Erneut versuchen
+            </Button>
+            {backToRecipes}
+          </Stack>
+        }
+        category="unexpected"
+        description="Beim Laden des Rezepts ist ein Fehler aufgetreten."
+        title="Das Rezept konnte nicht geladen werden."
+      />
+    )
+  }
+
+  if (!staleReadable && currentLoad && !isLoading && !recipe) {
+    return (
+      <ErrorState
+        action={backToRecipes}
+        category="unavailable"
+        description="Das Rezept wurde gelöscht oder ist nicht mehr verfügbar."
+        title="Das Rezept ist nicht mehr verfügbar."
+      />
+    )
+  }
+
+  if ((!staleReadable && (!currentLoad || isLoading)) || !recipe)
     return (
       <Stack alignItems="start" gap={4}>
         {backToRecipes}
@@ -119,6 +162,11 @@ export function RecipeViewPage({
   async function deleteRecipe() {
     if (!recipe) return
     setDeleteError('')
+    if (scope.getSyncStatus().failed) {
+      setDeleteError(syncBlockedMessage)
+      setDialogOpen(false)
+      return
+    }
     setDeletingRecipe(recipe)
     try {
       await scope.collection.delete(recipe.id).isPersisted.promise
@@ -195,6 +243,20 @@ export function RecipeViewPage({
             {message}
           </Text>
         )}
+        {syncFailed && (
+          <Alert.Root data-print-hide role="alert" status="warning">
+            <Alert.Indicator />
+            <Alert.Content>
+              <Alert.Title>
+                Dieses Rezept ist möglicherweise nicht aktuell.
+              </Alert.Title>
+              <Alert.Description>
+                Die Synchronisierung ist unterbrochen und wird automatisch
+                fortgesetzt; solange sind keine Änderungen möglich.
+              </Alert.Description>
+            </Alert.Content>
+          </Alert.Root>
+        )}
         {deleteError && (
           <Text color="fg.error" data-print-hide role="alert">
             {deleteError}
@@ -228,8 +290,17 @@ export function RecipeViewPage({
             </Button>
             <Button asChild>
               <RouterLink
-                onClick={() => setMessage('')}
+                aria-disabled={syncFailed}
+                data-disabled={syncFailed ? '' : undefined}
+                onClick={(event) => {
+                  if (syncFailed) {
+                    event.preventDefault()
+                    return
+                  }
+                  setMessage('')
+                }}
                 params={{ id: recipe.id }}
+                tabIndex={syncFailed ? -1 : undefined}
                 to="/$id/edit"
               >
                 Bearbeiten
@@ -246,7 +317,9 @@ export function RecipeViewPage({
               role="alertdialog"
             >
               <Dialog.Trigger asChild>
-                <Button variant="outline">Löschen</Button>
+                <Button disabled={syncFailed} variant="outline">
+                  Löschen
+                </Button>
               </Dialog.Trigger>
               <Portal>
                 <Dialog.Backdrop />

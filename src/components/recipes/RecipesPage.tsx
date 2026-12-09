@@ -1,5 +1,6 @@
 import { useContext, useState, useSyncExternalStore } from 'react'
 import {
+  Alert,
   Badge,
   Box,
   Button,
@@ -19,12 +20,15 @@ import {
   LuChevronDown,
   LuFilter,
   LuImage,
+  LuImageOff,
   LuPlus,
   LuStar,
 } from 'react-icons/lu'
 import { RecipeEmptyState } from './RecipeEmptyState'
 import { RecipeFeedbackContext } from './RecipeFeedbackContext'
 import type { RecipeScope } from '@/db/collections'
+import { ErrorState } from '@/components/ErrorState'
+import { initialRecipeSyncStatus } from '@/db/collections'
 import {
   difficultyColorPalettes,
   difficultyLabels,
@@ -87,14 +91,18 @@ function compareRecipes(
 export function RecipesPage({ scope }: { scope: RecipeScope }) {
   const recipesCollection = scope.collection
   const { data: recipes, isLoading, isError } = useLiveQuery(recipesCollection)
-  const syncError = useSyncExternalStore(
+  const syncStatus = useSyncExternalStore(
     scope.subscribeToSync,
-    scope.getSyncError,
-    () => null,
+    scope.getSyncStatus,
+    () => initialRecipeSyncStatus,
   )
-  const createDisabled = isLoading || isError || Boolean(syncError)
+  const syncFailed = syncStatus.failed || isError
+  const showStaleRecipes = syncFailed && syncStatus.synced
+  const showSyncFailure = syncFailed && !syncStatus.synced
+  const createDisabled = isLoading || syncFailed
   const feedback = useContext(RecipeFeedbackContext)
   if (!feedback) throw new Error('Recipe feedback context is unavailable')
+  const [failedImages, setFailedImages] = useState<Array<string>>([])
   const [sortOrder, setSortOrder] = useState<SortOrder>('title-asc')
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [categoryFilter, setCategoryFilter] = useState<Array<string>>([])
@@ -385,13 +393,30 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
               </SimpleGrid>
             </Box>
           </Stack>
-          {isLoading && !syncError && <Text>Rezepte werden geladen …</Text>}
-          {(isError || syncError) && (
-            <Text color="fg.error" role="alert">
-              {syncError ?? 'Rezepte konnten nicht geladen werden.'}
-            </Text>
+          {isLoading && !syncFailed && <Text>Rezepte werden geladen …</Text>}
+          {showStaleRecipes && (
+            <Alert.Root role="alert" status="warning">
+              <Alert.Indicator />
+              <Alert.Content>
+                <Alert.Title>
+                  Rezepte werden gerade nicht synchronisiert.
+                </Alert.Title>
+                <Alert.Description>
+                  Die angezeigten Rezepte können veraltet sein. Die
+                  Synchronisierung wird automatisch fortgesetzt; solange sind
+                  keine Änderungen möglich.
+                </Alert.Description>
+              </Alert.Content>
+            </Alert.Root>
           )}
-          {!isLoading && !isError && !syncError && recipes.length === 0 && (
+          {showSyncFailure && (
+            <ErrorState
+              category="connection"
+              description="Die Rezepte konnten nicht synchronisiert werden. Die Verbindung wird automatisch erneut versucht."
+              title="Rezepte können nicht geladen werden."
+            />
+          )}
+          {!isLoading && !syncFailed && recipes.length === 0 && (
             <RecipeEmptyState
               action={
                 <Button asChild>
@@ -407,8 +432,7 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
             />
           )}
           {!isLoading &&
-            !isError &&
-            !syncError &&
+            !showSyncFailure &&
             recipes.length > 0 &&
             visibleRecipes.length === 0 && (
               <RecipeEmptyState
@@ -428,36 +452,62 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
             gap={3}
             listStyleType="none"
           >
-            {!isError &&
-              !syncError &&
+            {!showSyncFailure &&
               sortedRecipes.map((recipe) => {
                 const rating = recipe.rating
-                const recipeImage = recipe.hasImage ? (
-                  <Image
-                    alt={recipe.name}
-                    h="40"
-                    loading="lazy"
-                    objectFit="cover"
-                    rounded="md"
-                    src={`/api/recipe-image?id=${encodeURIComponent(recipe.id)}&revision=${recipe.revision}`}
-                    w="full"
-                  />
-                ) : (
-                  <Box
-                    alignItems="center"
-                    aria-label={`${recipe.name}: kein Bild`}
-                    bg="bg.subtle"
-                    color="fg.muted"
-                    display="flex"
-                    h="40"
-                    justifyContent="center"
-                    rounded="md"
-                    role="img"
-                    w="full"
-                  >
-                    <LuImage aria-hidden="true" size={40} />
-                  </Box>
-                )
+                const imageSrc = `/api/recipe-image?id=${encodeURIComponent(recipe.id)}&revision=${recipe.revision}`
+                const recipeImage =
+                  recipe.hasImage && failedImages.includes(imageSrc) ? (
+                    <Box
+                      alignItems="center"
+                      aria-label={`${recipe.name}: Bild konnte nicht geladen werden`}
+                      bg="bg.subtle"
+                      color="fg.muted"
+                      display="flex"
+                      flexDirection="column"
+                      gap={1}
+                      h="40"
+                      justifyContent="center"
+                      role="img"
+                      rounded="md"
+                      w="full"
+                    >
+                      <LuImageOff aria-hidden="true" size={40} />
+                      <Text fontSize="sm">Bild nicht verfügbar</Text>
+                    </Box>
+                  ) : recipe.hasImage ? (
+                    <Image
+                      alt={recipe.name}
+                      h="40"
+                      loading="lazy"
+                      objectFit="cover"
+                      onError={() =>
+                        setFailedImages((current) =>
+                          current.includes(imageSrc)
+                            ? current
+                            : [...current, imageSrc],
+                        )
+                      }
+                      rounded="md"
+                      src={imageSrc}
+                      w="full"
+                    />
+                  ) : (
+                    <Box
+                      alignItems="center"
+                      aria-label={`${recipe.name}: kein Bild`}
+                      bg="bg.subtle"
+                      color="fg.muted"
+                      display="flex"
+                      h="40"
+                      justifyContent="center"
+                      role="img"
+                      rounded="md"
+                      w="full"
+                    >
+                      <LuImage aria-hidden="true" size={40} />
+                    </Box>
+                  )
 
                 return (
                   <Box as="li" key={recipe.id}>

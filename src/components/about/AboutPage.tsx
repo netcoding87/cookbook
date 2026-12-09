@@ -9,6 +9,7 @@ import {
   Text,
 } from '@chakra-ui/react'
 import { z } from 'zod'
+import { ErrorState } from '@/components/ErrorState'
 
 const CHANGELOG_BATCH_SIZE = 10
 
@@ -138,6 +139,7 @@ export function AboutPage() {
   const [inventoryExpanded, setInventoryExpanded] = useState(false)
   const [visibleChangelogCount, setVisibleChangelogCount] =
     useState(CHANGELOG_BATCH_SIZE)
+  const [loadAttempt, setLoadAttempt] = useState(0)
 
   async function requestInventory() {
     setInventoryState({ status: 'loading' })
@@ -172,6 +174,7 @@ export function AboutPage() {
 
   useEffect(() => {
     let active = true
+    setState({ status: 'loading' })
     void loadAboutData().then(
       (data) => {
         if (active) setState({ data, status: 'loaded' })
@@ -185,7 +188,7 @@ export function AboutPage() {
     return () => {
       active = false
     }
-  }, [])
+  }, [loadAttempt])
 
   return (
     <Stack gap={8}>
@@ -193,10 +196,16 @@ export function AboutPage() {
         <Text role="status">Transparenzdaten werden geladen …</Text>
       )}
       {state.status === 'error' && (
-        <Text color="fg.error" role="alert">
-          Version und Änderungen konnten nicht geladen werden. Bitte lade die
-          Seite erneut.
-        </Text>
+        <ErrorState
+          action={
+            <Button onClick={() => setLoadAttempt((attempt) => attempt + 1)}>
+              Erneut versuchen
+            </Button>
+          }
+          category="unexpected"
+          description="Version und Änderungen konnten nicht geladen werden."
+          title="Die Transparenzdaten sind nicht verfügbar."
+        />
       )}
       {state.status === 'loaded' && (
         <>
@@ -300,14 +309,18 @@ export function AboutPage() {
                   <Text role="status">Abhängigkeiten werden geladen …</Text>
                 )}
                 {inventoryState.status === 'error' && (
-                  <Stack align="start" gap={2}>
-                    <Text color="fg.error" role="alert">
-                      Die Abhängigkeitsliste ist nicht verfügbar.
-                    </Text>
-                    <Button onClick={() => void requestInventory()} size="sm">
-                      Erneut versuchen
-                    </Button>
-                  </Stack>
+                  <ErrorState
+                    action={
+                      <Button onClick={() => void requestInventory()} size="sm">
+                        Erneut versuchen
+                      </Button>
+                    }
+                    category="unexpected"
+                    description="Die Abhängigkeitsliste konnte nicht geladen werden."
+                    headingAs="h3"
+                    title="Die Abhängigkeitsliste ist nicht verfügbar."
+                    variant="section"
+                  />
                 )}
                 {inventoryState.status === 'loaded' &&
                   (inventoryState.components.length === 0 ? (

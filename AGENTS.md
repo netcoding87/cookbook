@@ -35,6 +35,15 @@ dependencies, commands, or conventions change.
   any future email-change feature must maintain this invariant.
 - Keep recipe IDs distinct even when names are equal. Validate input on the
   server and report persistence and synchronization errors to the user.
+- Present page and section failures with the shared `ErrorState` component and
+  its three local illustration categories (connection/synchronization,
+  unavailable content, unexpected errors). Keep form and action errors inline,
+  prefer targeted retries, and warn before any recovery action discards an
+  unsaved recipe draft.
+- During a synchronization failure, keep already synchronized recipes of the
+  verified session readable with a stale warning, and block recipe and sharing
+  mutations at both the controls and the mutation entry points until the
+  stream recovers. An open recipe form keeps its draft locally editable.
 - Scope recipe synchronization to the verified session and prevent authenticated
   shape responses from being stored in browser or intermediary caches.
 - Keep share tokens out of synchronization and logs, serve shared content with

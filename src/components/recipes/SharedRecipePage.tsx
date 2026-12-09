@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Stack, Text } from '@chakra-ui/react'
+import { Button, Stack, Text } from '@chakra-ui/react'
 import { RecipeContent } from './RecipeContent'
 import { RecipeEmptyState } from './RecipeEmptyState'
 import type { Recipe } from '@/lib/recipe'
 import { AppHeader, AppPanel, AppShell } from '@/components/AppLayout'
+import { ErrorState } from '@/components/ErrorState'
 import { recipeSchema } from '@/lib/recipe'
 
 export function SharedRecipePage({ token }: { token: string }) {
@@ -13,9 +14,11 @@ export function SharedRecipePage({ token }: { token: string }) {
     | { token: string; status: 'success'; recipe: Recipe }
     | null
   >(null)
+  const [loadAttempt, setLoadAttempt] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
+    setResult(null)
     async function load() {
       try {
         const url = new URL('/api/shared-recipe', window.location.origin)
@@ -48,7 +51,7 @@ export function SharedRecipePage({ token }: { token: string }) {
     }
     void load()
     return () => controller.abort()
-  }, [token])
+  }, [token, loadAttempt])
 
   const current = result?.token === token ? result : null
   return (
@@ -65,9 +68,17 @@ export function SharedRecipePage({ token }: { token: string }) {
             title="Das geteilte Rezept ist nicht verfügbar."
           />
         ) : current.status === 'error' ? (
-          <Text color="fg.error" role="alert">
-            Das geteilte Rezept konnte nicht geladen werden.
-          </Text>
+          <ErrorState
+            action={
+              <Button onClick={() => setLoadAttempt((attempt) => attempt + 1)}>
+                Erneut versuchen
+              </Button>
+            }
+            category="unexpected"
+            description="Beim Laden des geteilten Rezepts ist ein Fehler aufgetreten."
+            headingAs="h1"
+            title="Das geteilte Rezept konnte nicht geladen werden."
+          />
         ) : (
           <Stack gap={6}>
             <RecipeContent
