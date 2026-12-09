@@ -70,6 +70,12 @@ describe('shared recipe reading view', () => {
     )
     const view = render(page())
     expect(await screen.findByRole('heading', { name: 'Suppe' })).toBeVisible()
+    const accountLink = screen.getByRole('link', {
+      name: 'Erstelle ein Konto oder melde dich an.',
+    })
+    expect(accountLink).toBeVisible()
+    expect(accountLink).toHaveAttribute('href', '/')
+    expect(screen.getByRole('separator', { hidden: true })).toBeVisible()
     for (const text of [
       'Lecker',
       'vegan',
@@ -161,6 +167,9 @@ describe('shared recipe reading view', () => {
     const main = screen.getByRole('main')
     expect(within(main).queryByRole('button')).not.toBeInTheDocument()
     expect(within(main).queryByRole('link')).not.toBeInTheDocument()
+    expect(
+      within(main).queryByRole('separator', { hidden: true }),
+    ).not.toBeInTheDocument()
     expect(within(main).queryByRole('img')).not.toBeInTheDocument()
     expect(main.querySelector('img')).toHaveAttribute(
       'src',
@@ -182,6 +191,14 @@ describe('shared recipe reading view', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Das geteilte Rezept konnte nicht geladen werden.',
     )
+    expect(
+      screen.queryByRole('link', {
+        name: 'Erstelle ein Konto oder melde dich an.',
+      }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('separator', { hidden: true }),
+    ).not.toBeInTheDocument()
     expect(
       screen.queryByText('Das geteilte Rezept ist nicht verfügbar.'),
     ).not.toBeInTheDocument()

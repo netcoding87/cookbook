@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, Stack, Text } from '@chakra-ui/react'
+import { Button, Link, Separator, Stack, Text } from '@chakra-ui/react'
 import { RecipeContent } from './RecipeContent'
 import { RecipeEmptyState } from './RecipeEmptyState'
 import type { Recipe } from '@/lib/recipe'
@@ -86,6 +86,13 @@ export function SharedRecipePage({ token }: { token: string }) {
               imageSrc={`/api/shared-recipe-image?token=${encodeURIComponent(token)}`}
               recipe={current.recipe}
             />
+            <Separator aria-hidden="true" />
+            <Text color="fg.muted" fontSize="sm" textAlign="center">
+              Du möchtest eigene Rezepte verwalten?{' '}
+              <Link asChild color="fg.info" textDecoration="underline">
+                <a href="/">Erstelle ein Konto oder melde dich an.</a>
+              </Link>
+            </Text>
           </Stack>
         )}
       </AppPanel>
