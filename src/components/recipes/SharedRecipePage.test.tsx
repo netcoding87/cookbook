@@ -210,4 +210,23 @@ describe('shared recipe reading view', () => {
     )
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
+
+  it('shows metadata lookup failures as errors rather than unavailable links', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise(() => {})),
+    )
+    render(
+      <ChakraProvider value={defaultSystem}>
+        <SharedRecipePage metadataError token="invalid" />
+      </ChakraProvider>,
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Das geteilte Rezept konnte nicht geladen werden.',
+    )
+    expect(
+      screen.queryByText('Das geteilte Rezept ist nicht verfügbar.'),
+    ).not.toBeInTheDocument()
+  })
 })

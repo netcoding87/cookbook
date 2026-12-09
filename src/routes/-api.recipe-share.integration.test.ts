@@ -179,6 +179,8 @@ describe.skipIf(!process.env.SHARE_TEST_DATABASE_URL)(
       const { user, recipes, recipeShare } = await import('@/db/schema')
       const { eq } = await import('drizzle-orm')
       const { getSharedRecipe } = await import('./api.shared-recipe')
+      const { getEnabledSharedRecipeName } =
+        await import('@/lib/shared-recipe.server')
       const { getRecipe } = await import('./api.recipes')
       const { proxyRecipes } = await import('./api.electric.recipes')
       const token = randomBytes(32).toString('base64url')
@@ -193,6 +195,7 @@ describe.skipIf(!process.env.SHARE_TEST_DATABASE_URL)(
         tags: ['private tag'],
       })
       await db.insert(recipeShare).values({ recipeId, token, enabled: true })
+      expect(await getEnabledSharedRecipeName(token)).toBe('Soup')
       const read = (value: string, userId?: string) =>
         getSharedRecipe({
           request: new Request(
@@ -240,17 +243,20 @@ describe.skipIf(!process.env.SHARE_TEST_DATABASE_URL)(
         .set({ name: 'Updated' })
         .where(eq(recipes.id, recipeId))
       expect((await (await read(token)).json()).name).toBe('Updated')
+      expect(await getEnabledSharedRecipeName(token)).toBe('Updated')
       await db
         .update(recipeShare)
         .set({ enabled: false })
         .where(eq(recipeShare.recipeId, recipeId))
       expect((await read(token)).status).toBe(404)
+      expect(await getEnabledSharedRecipeName(token)).toBeNull()
       await db
         .update(recipeShare)
         .set({ enabled: true })
         .where(eq(recipeShare.recipeId, recipeId))
       await db.delete(recipes).where(eq(recipes.id, recipeId))
       expect((await read(token)).status).toBe(404)
+      expect(await getEnabledSharedRecipeName(token)).toBeNull()
     })
 
     it('serves metadata-free images, preserving animations and stored originals', async () => {
