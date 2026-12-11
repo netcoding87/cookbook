@@ -168,7 +168,8 @@ difficulty.
 
 The system SHALL provide a signed-in reading view for an owned recipe, accessible
 from its entire dashboard tile. The view SHALL show all saved recipe details
-and provide actions to edit and delete the recipe.
+and provide actions to edit, print, and delete the recipe, grouped in one split
+menu button with editing as its primary action.
 
 #### Scenario: Open a recipe
 
@@ -220,12 +221,30 @@ and provide actions to edit and delete the recipe.
 - **WHEN** a recipe is shown on a wide screen
 - **THEN** its image appears at the top right of the recipe details
 - **AND** preparation spans the full width below the two-column details
-- **AND** the back action appears at the top left, with edit and delete at the top right
+- **AND** the back action appears at the top left, with the recipe action split menu button at the top right
 - **WHEN** a recipe is shown on a narrow screen
-- **THEN** all actions appear together below the recipe, stacked vertically
-- **AND** a horizontal line with additional space on either side separates the back action from the edit action
+- **THEN** the back action and the recipe action split menu button appear together below the sharing controls, stacked vertically
+- **AND** a horizontal line with additional space on either side appears above the back action, so the sharing controls are framed by a horizontal line above and below
+- **AND** no horizontal line separates the back action from the split menu button
 - **AND** its image appears near the top of the recipe details
 - **AND** edit is visually distinguished as the primary action
+
+#### Scenario: Group recipe actions in a split menu button
+
+- **WHEN** a user reads a recipe on any screen width
+- **THEN** a split menu button shows "Bearbeiten" as its primary part, which opens the recipe editor
+- **AND** an attached menu trigger with an accessible label opens a menu containing "Drucken / PDF" and "Löschen"
+- **AND** no separate print, edit, or delete buttons are shown
+- **WHEN** the user selects "Drucken / PDF" in the menu
+- **THEN** the browser print dialog opens
+- **WHEN** the user selects "Löschen" in the menu
+- **THEN** the deletion confirmation dialog opens with the cancel action focused
+
+#### Scenario: Recipe actions during a synchronization failure
+
+- **WHEN** a user reads a recipe while synchronization is failing
+- **THEN** the "Bearbeiten" part of the split menu button and the "Löschen" menu item are unavailable
+- **AND** the menu trigger remains available and "Drucken / PDF" can still be selected
 
 #### Scenario: Return to the dashboard
 
