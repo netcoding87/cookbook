@@ -179,6 +179,26 @@ function renderEditorPage(recipeId?: string, draft: RecipeDraft | null = null) {
   )
 }
 
+async function openRecipeActions() {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  )
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Weitere Aktionen' }),
+  )
+  return screen.findByRole('menu')
+}
+
+async function selectRecipeAction(name: string) {
+  const menu = await openRecipeActions()
+  await userEvent.click(within(menu).getByRole('menuitem', { name }))
+}
+
 function renderViewPage(recipeId = mocks.recipes[0].id, feedbackMessage = '') {
   return render(
     <ChakraProvider value={defaultSystem}>
@@ -288,9 +308,10 @@ describe('RecipesPage', () => {
       hasImage: true,
     }
     renderViewPage()
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Drucken / PDF' }),
-    )
+    expect(
+      screen.queryByRole('button', { name: 'Drucken / PDF' }),
+    ).not.toBeInTheDocument()
+    await selectRecipeAction('Drucken / PDF')
     expect(print).toHaveBeenCalledOnce()
     for (const element of [
       screen.getByText('vegan'),
@@ -1331,17 +1352,28 @@ describe('RecipesPage', () => {
     expect(actions).toContainElement(
       screen.getByRole('link', { name: 'Bearbeiten' }),
     )
-    const separator = screen.getByRole('link', {
+    const backLink = screen.getByRole('link', {
       name: 'Zurück zu den Rezepten',
-    }).nextElementSibling
+    })
+    const separator = backLink.previousElementSibling
     expect(separator).toHaveAttribute('role', 'separator')
     expect(separator).toHaveAttribute('aria-hidden', 'true')
-    expect(separator?.nextElementSibling).toContainElement(
+    const splitButton = backLink.nextElementSibling
+    expect(splitButton).not.toHaveAttribute('role', 'separator')
+    expect(splitButton).toContainElement(
       screen.getByRole('link', { name: 'Bearbeiten' }),
     )
-    expect(actions).toContainElement(
-      screen.getByRole('button', { name: 'Löschen' }),
+    expect(splitButton).toContainElement(
+      screen.getByRole('button', { name: 'Weitere Aktionen' }),
     )
+    expect(screen.getByRole('link', { name: 'Bearbeiten' })).toHaveAttribute(
+      'data-first',
+    )
+    expect(
+      screen.getByRole('button', { name: 'Weitere Aktionen' }),
+    ).toHaveAttribute('data-last')
+    for (const name of ['Drucken / PDF', 'Löschen'])
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
   })
 
   it('shows a placeholder and positions available metadata above it', async () => {
@@ -1578,7 +1610,6 @@ describe('RecipesPage', () => {
     expect(
       screen.getByText('Dieses Rezept ist möglicherweise nicht aktuell.'),
     ).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Löschen' })).toBeDisabled()
     expect(screen.getByRole('link', { name: 'Bearbeiten' })).toHaveAttribute(
       'aria-disabled',
       'true',
@@ -1586,6 +1617,17 @@ describe('RecipesPage', () => {
     expect(
       screen.getByRole('checkbox', { name: 'Rezept über Link teilen' }),
     ).toBeDisabled()
+    const menu = await openRecipeActions()
+    expect(
+      within(menu).getByRole('menuitem', { name: 'Löschen' }),
+    ).toHaveAttribute('aria-disabled', 'true')
+    expect(
+      within(menu).getByRole('menuitem', { name: 'Drucken / PDF' }),
+    ).not.toHaveAttribute('aria-disabled')
+    await userEvent.click(
+      within(menu).getByRole('menuitem', { name: 'Löschen' }),
+    )
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })
 
   it('reports a missing recipe during a stream failure without claiming deletion', () => {
@@ -1619,7 +1661,10 @@ describe('RecipesPage', () => {
     expect(
       screen.queryByText('Dieses Rezept ist möglicherweise nicht aktuell.'),
     ).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Löschen' })).toBeEnabled()
+    const menu = await openRecipeActions()
+    expect(
+      within(menu).getByRole('menuitem', { name: 'Löschen' }),
+    ).not.toHaveAttribute('aria-disabled')
     await waitFor(() =>
       expect(
         screen.getByRole('checkbox', { name: 'Rezept über Link teilen' }),
@@ -1647,7 +1692,7 @@ describe('RecipesPage', () => {
     expect(
       await screen.findByRole('link', { name: 'Bearbeiten' }),
     ).toHaveAttribute('href', `/${mocks.recipes[1].id}/edit`)
-    await userEvent.click(screen.getByRole('button', { name: 'Löschen' }))
+    await selectRecipeAction('Löschen')
     const dialog = await screen.findByRole('alertdialog')
     expect(dialog).toHaveTextContent('Suppe')
     await waitFor(() =>
@@ -1669,15 +1714,18 @@ describe('RecipesPage', () => {
 
   it('does not delete a recipe when its confirmation is cancelled', async () => {
     renderViewPage()
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Löschen' }),
-    )
+    await selectRecipeAction('Löschen')
     const dialog = await screen.findByRole('alertdialog')
     await userEvent.click(
       within(dialog).getByRole('button', { name: 'Abbrechen' }),
     )
     await waitFor(() => expect(dialog).toHaveAttribute('data-state', 'closed'))
     expect(mocks.delete).not.toHaveBeenCalled()
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Weitere Aktionen' }),
+      ).toHaveFocus(),
+    )
   })
 
   it('shows an error when a confirmed recipe deletion fails', async () => {
@@ -1686,9 +1734,7 @@ describe('RecipesPage', () => {
       isPersisted: { promise: Promise.reject(new Error('Deletion failed')) },
     }))
     renderViewPage()
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Löschen' }),
-    )
+    await selectRecipeAction('Löschen')
     const dialog = await screen.findByRole('alertdialog')
     await userEvent.click(
       within(dialog).getByRole('button', {
@@ -2469,7 +2515,7 @@ describe('RecipesPage', () => {
   it('blocks a confirmed deletion from an already open dialog when synchronization fails', async () => {
     renderViewPage()
     expect(await screen.findByRole('heading', { name: 'Suppe' })).toBeVisible()
-    fireEvent.click(screen.getByRole('button', { name: 'Löschen' }))
+    await selectRecipeAction('Löschen')
     expect(
       await screen.findByRole('button', { name: 'Rezept endgültig löschen' }),
     ).toBeVisible()

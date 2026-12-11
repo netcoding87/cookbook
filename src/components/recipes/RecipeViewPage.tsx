@@ -10,6 +10,9 @@ import {
   Button,
   Container,
   Dialog,
+  Group,
+  IconButton,
+  Menu,
   Portal,
   Separator,
   Stack,
@@ -17,6 +20,7 @@ import {
 } from '@chakra-ui/react'
 import { useLiveQuery } from '@tanstack/react-db'
 import { Link as RouterLink, useNavigate } from '@tanstack/react-router'
+import { LuChevronDown, LuPrinter, LuTrash2 } from 'react-icons/lu'
 import { RecipeContent } from './RecipeContent'
 import { RecipeFeedbackContext } from './RecipeFeedbackContext'
 import { RecipeSharingControls } from './RecipeSharingControls'
@@ -52,6 +56,7 @@ export function RecipeViewPage({
   const [deletingRecipe, setDeletingRecipe] = useState<Recipe | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
   const cancelRef = useRef<HTMLButtonElement>(null)
+  const menuTriggerRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     let active = true
@@ -282,84 +287,114 @@ export function RecipeViewPage({
           justifyContent="space-between"
           order={{ base: 0, md: -1 }}
         >
-          {backToRecipes}
           <Separator aria-hidden="true" hideFrom="md" my={2} />
-          <Stack direction={{ base: 'column', md: 'row' }} gap={2}>
-            <Button onClick={() => window.print()} variant="outline">
-              Drucken / PDF
-            </Button>
-            <Button asChild>
-              <RouterLink
-                aria-disabled={syncFailed}
-                data-disabled={syncFailed ? '' : undefined}
-                onClick={(event) => {
-                  if (syncFailed) {
-                    event.preventDefault()
-                    return
-                  }
-                  setMessage('')
-                }}
-                params={{ id: recipe.id }}
-                tabIndex={syncFailed ? -1 : undefined}
-                to="/$id/edit"
-              >
-                Bearbeiten
-              </RouterLink>
-            </Button>
-            <Dialog.Root
-              closeOnEscape={!deletingRecipe}
-              closeOnInteractOutside={!deletingRecipe}
-              initialFocusEl={() => cancelRef.current}
-              onOpenChange={({ open }) => {
-                if (!deletingRecipe) setDialogOpen(open)
-              }}
-              open={dialogOpen}
-              role="alertdialog"
-            >
-              <Dialog.Trigger asChild>
-                <Button disabled={syncFailed} variant="outline">
-                  Löschen
-                </Button>
-              </Dialog.Trigger>
-              <Portal>
-                <Dialog.Backdrop />
-                <Dialog.Positioner>
-                  <Dialog.Content mx={4}>
-                    <Dialog.Header>
-                      <Dialog.Title>Rezept löschen?</Dialog.Title>
-                    </Dialog.Header>
-                    <Dialog.Body>
-                      <Dialog.Description>
-                        Möchtest du „{recipe.name}“ wirklich löschen? Diese
-                        Aktion kann nicht rückgängig gemacht werden.
-                      </Dialog.Description>
-                    </Dialog.Body>
-                    <Dialog.Footer gap={2}>
-                      <Dialog.ActionTrigger asChild>
-                        <Button
-                          data-autofocus
-                          disabled={Boolean(deletingRecipe)}
-                          ref={cancelRef}
-                          variant="outline"
-                        >
-                          Abbrechen
-                        </Button>
-                      </Dialog.ActionTrigger>
+          {backToRecipes}
+          <Menu.Root
+            onSelect={({ value }) => {
+              if (value === 'print') window.print()
+              if (value === 'delete' && !syncFailed) setDialogOpen(true)
+            }}
+            positioning={{ placement: 'bottom-end' }}
+          >
+            <Group attached width={{ base: 'full', md: 'auto' }}>
+              <Button asChild flex={{ base: '1', md: 'initial' }}>
+                <RouterLink
+                  aria-disabled={syncFailed}
+                  data-disabled={syncFailed ? '' : undefined}
+                  onClick={(event) => {
+                    if (syncFailed) {
+                      event.preventDefault()
+                      return
+                    }
+                    setMessage('')
+                  }}
+                  params={{ id: recipe.id }}
+                  tabIndex={syncFailed ? -1 : undefined}
+                  to="/$id/edit"
+                >
+                  Bearbeiten
+                </RouterLink>
+              </Button>
+              <Menu.Trigger asChild>
+                <IconButton
+                  aria-label="Weitere Aktionen"
+                  borderStartColor="whiteAlpha.500"
+                  ref={menuTriggerRef}
+                >
+                  <LuChevronDown aria-hidden="true" />
+                </IconButton>
+              </Menu.Trigger>
+            </Group>
+            <Portal>
+              <Menu.Positioner>
+                <Menu.Content>
+                  <Menu.Item value="print">
+                    <LuPrinter aria-hidden="true" />
+                    Drucken / PDF
+                  </Menu.Item>
+                  <Menu.Separator />
+                  <Menu.Item
+                    _hover={{ bg: 'bg.error', color: 'fg.error' }}
+                    color="fg.error"
+                    disabled={syncFailed}
+                    value="delete"
+                  >
+                    <LuTrash2 aria-hidden="true" />
+                    Löschen
+                  </Menu.Item>
+                </Menu.Content>
+              </Menu.Positioner>
+            </Portal>
+          </Menu.Root>
+          <Dialog.Root
+            closeOnEscape={!deletingRecipe}
+            closeOnInteractOutside={!deletingRecipe}
+            finalFocusEl={() => menuTriggerRef.current}
+            initialFocusEl={() => cancelRef.current}
+            onOpenChange={({ open }) => {
+              if (!deletingRecipe) setDialogOpen(open)
+            }}
+            open={dialogOpen}
+            role="alertdialog"
+          >
+            <Portal>
+              <Dialog.Backdrop />
+              <Dialog.Positioner>
+                <Dialog.Content mx={4}>
+                  <Dialog.Header>
+                    <Dialog.Title>Rezept löschen?</Dialog.Title>
+                  </Dialog.Header>
+                  <Dialog.Body>
+                    <Dialog.Description>
+                      Möchtest du „{recipe.name}“ wirklich löschen? Diese Aktion
+                      kann nicht rückgängig gemacht werden.
+                    </Dialog.Description>
+                  </Dialog.Body>
+                  <Dialog.Footer gap={2}>
+                    <Dialog.ActionTrigger asChild>
                       <Button
-                        colorPalette="red"
+                        data-autofocus
                         disabled={Boolean(deletingRecipe)}
-                        onClick={() => void deleteRecipe()}
+                        ref={cancelRef}
+                        variant="outline"
                       >
-                        {deletingRecipe
-                          ? 'Rezept wird gelöscht …'
-                          : 'Rezept endgültig löschen'}
+                        Abbrechen
                       </Button>
-                    </Dialog.Footer>
-                  </Dialog.Content>
-                </Dialog.Positioner>
-              </Portal>
-            </Dialog.Root>
-          </Stack>
+                    </Dialog.ActionTrigger>
+                    <Button
+                      colorPalette="red"
+                      disabled={Boolean(deletingRecipe)}
+                      onClick={() => void deleteRecipe()}
+                    >
+                      {deletingRecipe
+                        ? 'Rezept wird gelöscht …'
+                        : 'Rezept endgültig löschen'}
+                    </Button>
+                  </Dialog.Footer>
+                </Dialog.Content>
+              </Dialog.Positioner>
+            </Portal>
+          </Dialog.Root>
         </Stack>
       </Stack>
     </Container>
