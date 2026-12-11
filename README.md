@@ -80,7 +80,8 @@ dataset.
 ### Reading and managing recipes
 
 Select a recipe tile to view its saved details. From the reading view, choose
-**Bearbeiten** to edit it or **Löschen** to delete it after confirmation.
+**Bearbeiten** to edit it. The menu next to it (**Weitere Aktionen**) offers
+**Drucken / PDF** and **Löschen**, which deletes the recipe after confirmation.
 Choose **Rezept anlegen** from the recipe list to create a recipe. Only the
 recipe name is required. Add optional details, tags, ordered ingredients, and formatted
 preparation as needed; ingredient rows require a name. The ingredient table
@@ -129,9 +130,9 @@ and do not cache shared pages or API responses.
 
 ### Printing and PDF
 
-Choose **Drucken / PDF** in a recipe's reading view to open the browser's print
-dialog. The layout includes the recipe image, tags, rating, and difficulty, and
-excludes navigation, actions, and category. Where the browser offers
+In a recipe's reading view, open the actions menu next to **Bearbeiten** and
+choose **Drucken / PDF** to open the browser's print dialog. The layout
+includes the recipe image, tags, rating, and difficulty, and excludes navigation, actions, and category. Where the browser offers
 **Save as PDF**, select it in the print dialog to create a PDF. Available
 destinations and pagination depend on the browser and device.
 Mobile print workflows have not been verified on physical devices.
