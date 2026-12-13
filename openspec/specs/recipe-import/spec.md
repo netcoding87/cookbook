@@ -130,7 +130,8 @@ the rating. Importing SHALL NOT change the original recipe or its share.
 
 The system SHALL import external pages that publish schema.org `Recipe` data as
 JSON-LD and SHALL map it onto the recipe fields. Pages without such data SHALL
-be reported as unsupported. The page link SHALL become the recipe source.
+be reported as unsupported. The page link SHALL become the recipe source unless
+it is a Cookbook share link of another instance.
 
 #### Scenario: Import a page with recipe data
 
@@ -164,8 +165,20 @@ be reported as unsupported. The page link SHALL become the recipe source.
 #### Scenario: Leave unmappable fields empty
 
 - **WHEN** imported data has no reliable equivalent, such as category,
-  difficulty, rating, or keywords
+  difficulty, rating, or keywords on pages that are not Cookbook share links
 - **THEN** the corresponding fields remain empty for the user to complete
+
+#### Scenario: Import a share link of another Cookbook instance
+
+- **WHEN** a user imports a link whose path has the form of a Cookbook share
+  link but whose origin is not this instance
+- **THEN** it is imported like any other external page
+- **AND** the source field contains the web link the structured data names as
+  the recipe's basis, or remains empty
+- **AND** the share link or token is not written into any recipe field
+- **AND** the draft contains the tags published as keywords
+- **AND** the draft contains the category if its published name matches one
+  of this instance's categories, and otherwise leaves it empty
 
 ### Requirement: Map imported ingredients onto predefined units
 

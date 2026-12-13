@@ -63,3 +63,73 @@ describe('getEnabledSharedRecipeName', () => {
     expect(JSON.stringify(log.mock.calls)).not.toContain(token)
   })
 })
+
+describe('resolveSharedRecipeMetadata', () => {
+  const token = 'c'.repeat(43)
+  const recipe = {
+    name: 'Apfelkuchen',
+    subtitle: null,
+    tags: ['Herbst'],
+    category: '6',
+    servings: null,
+    preparationTime: '30 Min.',
+    cookingTime: null,
+    ingredients: [],
+    preparations: '<p>Backen.</p>',
+    source: null,
+    hasImage: true,
+  }
+
+  it('returns the name and structured data with an absolute image link', async () => {
+    limit.mockResolvedValue([recipe])
+
+    const result = await resolveSharedRecipeMetadata(
+      token,
+      'https://cookbook.test',
+    )
+
+    expect(result).toMatchObject({
+      status: 'available',
+      recipeName: 'Apfelkuchen',
+    })
+    expect(
+      result.status === 'available' && JSON.parse(result.structuredData),
+    ).toEqual({
+      '@context': 'https://schema.org',
+      '@type': 'Recipe',
+      name: 'Apfelkuchen',
+      image: `https://cookbook.test/api/shared-recipe-image?token=${token}`,
+      recipeCategory: 'Kuchen',
+      keywords: ['Herbst'],
+      prepTime: 'PT30M',
+      recipeInstructions: [{ '@type': 'HowToStep', text: 'Backen.' }],
+    })
+  })
+
+  it('leaves the image out without a public origin or image', async () => {
+    limit.mockResolvedValue([recipe])
+    const withoutOrigin = await resolveSharedRecipeMetadata(token, undefined)
+    limit.mockResolvedValue([{ ...recipe, hasImage: false }])
+    const withoutImage = await resolveSharedRecipeMetadata(
+      token,
+      'https://cookbook.test',
+    )
+
+    for (const result of [withoutOrigin, withoutImage]) {
+      expect(
+        result.status === 'available' && JSON.parse(result.structuredData),
+      ).not.toHaveProperty('image')
+    }
+  })
+
+  it('returns no recipe data for unavailable shares', async () => {
+    limit.mockResolvedValue([])
+
+    await expect(resolveSharedRecipeMetadata(token)).resolves.toEqual({
+      status: 'unavailable',
+    })
+    await expect(resolveSharedRecipeMetadata('invalid')).resolves.toEqual({
+      status: 'unavailable',
+    })
+  })
+})

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { matchLocalShareLink } from './share-link'
+import { isShareLinkPath, matchLocalShareLink } from './share-link'
 
 const origin = 'https://cookbook.example.com'
 const token = 'a'.repeat(21) + '_-' + 'B9'.repeat(10)
@@ -38,5 +38,23 @@ describe('matchLocalShareLink', () => {
       matchLocalShareLink(new URL(`${origin}/share/${token}`), undefined),
     ).toBeNull()
     expect(match(`${origin}/share/${token}`, 'not a url')).toBeNull()
+  })
+})
+
+describe('isShareLinkPath', () => {
+  it('recognizes share links of any origin', () => {
+    expect(
+      isShareLinkPath(new URL(`https://other.example/share/${token}`)),
+    ).toBe(true)
+    expect(isShareLinkPath(new URL(`${origin}/share/${token}/`))).toBe(true)
+  })
+
+  it('ignores other paths and malformed tokens', () => {
+    expect(isShareLinkPath(new URL('https://other.example/share/abc'))).toBe(
+      false,
+    )
+    expect(
+      isShareLinkPath(new URL(`https://other.example/x/share/${token}`)),
+    ).toBe(false)
   })
 })

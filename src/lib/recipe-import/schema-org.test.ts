@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { findJsonLdRecipe } from './json-ld'
 import { toRecipeImportDraft } from './mapper'
 import { mapSchemaOrgRecipe, plainText } from './schema-org'
+import { toSchemaOrgRecipe } from '@/lib/recipe-structured-data'
 
 const pageUrl = 'https://www.example.com/rezepte/kartoffelsuppe'
 
@@ -112,5 +113,91 @@ describe('plainText', () => {
     expect(plainText('<b>Salz</b> &amp; Pfeffer<br>gemahlen')).toBe(
       'Salz & Pfeffer\ngemahlen',
     )
+  })
+})
+
+describe('share links of other Cookbook instances', () => {
+  const token = 'a'.repeat(21) + '_-' + 'B9'.repeat(10)
+  const shareUrl = `https://other-cookbook.example/share/${token}`
+  const imageUrl = `https://other-cookbook.example/api/shared-recipe-image?token=${token}`
+  const published = toSchemaOrgRecipe(
+    {
+      name: 'Apfelkuchen',
+      subtitle: 'Saftig',
+      tags: ['Herbst', 'Obst, frisch'],
+      category: '6',
+      rating: 4,
+      difficulty: 'easy',
+      servings: '12 Stücke',
+      preparationTime: '30 Min.',
+      cookingTime: '1 Std. 5 Min.',
+      restTime: '1 Std.',
+      ingredients: [
+        { name: 'Mehl', amount: '200', unit: '7' },
+        { name: 'Äpfel', amount: '3', unit: null },
+      ],
+      preparations: '<ol><li>Teig rühren.</li><li>Backen.</li></ol>',
+      source: 'https://example.com/kuchen',
+    },
+    { imageUrl },
+  )
+
+  it('round-trips the published recipe without the share link', () => {
+    const { recipe, imageUrl: image } = mapSchemaOrgRecipe(published, shareUrl)
+
+    expect(image).toBe(imageUrl)
+    expect(toRecipeImportDraft(recipe)).toEqual({
+      name: 'Apfelkuchen',
+      subtitle: 'Saftig',
+      tags: ['Herbst', 'Obst, frisch'],
+      category: '6',
+      rating: null,
+      difficulty: null,
+      servings: '12 Stücke',
+      preparationTime: '30 Min.',
+      cookingTime: '1 Std. 5 Min.',
+      restTime: null,
+      ingredients: [
+        { amount: '200', unit: '7', name: 'Mehl' },
+        { amount: '3', unit: null, name: 'Äpfel' },
+      ],
+      preparations: '<ol><li>Teig rühren.</li><li>Backen.</li></ol>',
+      source: 'https://example.com/kuchen',
+    })
+    expect(JSON.stringify(recipe)).not.toContain(token)
+  })
+
+  it('leaves the source empty without a web source', () => {
+    const { recipe } = mapSchemaOrgRecipe(
+      { ...published, isBasedOn: 'javascript:alert(1)' },
+      shareUrl,
+    )
+    expect(recipe.source).toBeNull()
+  })
+
+  it('reads comma-separated keywords and ignores unknown categories', () => {
+    const { recipe } = mapSchemaOrgRecipe(
+      { ...published, keywords: 'Herbst, Obst', recipeCategory: 'Brot' },
+      shareUrl,
+    )
+    expect(recipe.tags).toEqual(['Herbst', 'Obst'])
+    expect(recipe.category).toBeNull()
+  })
+
+  it('matches category names case-insensitively', () => {
+    const { recipe } = mapSchemaOrgRecipe(
+      { ...published, recipeCategory: 'kuchen' },
+      shareUrl,
+    )
+    expect(recipe.category).toBe('6')
+  })
+
+  it('keeps tags and category empty for other pages', () => {
+    const { recipe } = mapSchemaOrgRecipe(published, pageUrl)
+    expect(toRecipeImportDraft(recipe)).toMatchObject({
+      tags: [],
+      category: null,
+      source: pageUrl,
+    })
   })
 })

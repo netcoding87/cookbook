@@ -1,9 +1,11 @@
 import { Parser } from 'htmlparser2'
 import { formatIsoDuration } from './duration'
 import { parseIngredient } from './ingredients'
+import { isShareLinkPath } from './share-link'
 import type { JsonLdNode } from './json-ld'
 import type { ImportedRecipe } from './model'
 import type { RecipeIngredient } from '@/lib/recipe'
+import { recipeCategories } from '@/lib/recipe-options'
 
 const maxSubtitleLength = 160
 
@@ -132,14 +134,72 @@ function imageUrlFrom(value: unknown, pageUrl: string): string | null {
   return null
 }
 
-/** Maps a schema.org `Recipe` node to imported recipe data. */
+function webLink(value: unknown): string | null {
+  for (const item of asArray(value)) {
+    const candidate =
+      typeof item === 'object' && item !== null
+        ? (item as JsonLdNode).url
+        : item
+    if (typeof candidate !== 'string') continue
+    try {
+      const url = new URL(candidate.trim())
+      if (url.protocol === 'http:' || url.protocol === 'https:') return url.href
+    } catch {
+      // Try the next candidate.
+    }
+  }
+  return null
+}
+
+function keywordsFrom(value: unknown): Array<string> {
+  return asArray(value)
+    .flatMap((item) => {
+      const text = plainText(item).replace(/\n/g, ' ')
+      return typeof item === 'string' && !Array.isArray(value)
+        ? text.split(',')
+        : [text]
+    })
+    .map((tag) => tag.trim())
+    .filter(Boolean)
+}
+
+function categoryFrom(value: unknown): string | null {
+  const name = firstText(value)?.toLocaleLowerCase('de')
+  if (!name) return null
+  return (
+    recipeCategories.find(
+      (category) => category.name.toLocaleLowerCase('de') === name,
+    )?.id ?? null
+  )
+}
+
+function isShareLink(pageUrl: string) {
+  try {
+    return isShareLinkPath(new URL(pageUrl))
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Maps a schema.org `Recipe` node to imported recipe data. Pages that are
+ * Cookbook share links keep their tags and category but never become the
+ * source, so share tokens stay out of recipe fields.
+ */
 export function mapSchemaOrgRecipe(
   node: JsonLdNode,
   pageUrl: string,
 ): { recipe: ImportedRecipe; imageUrl: string | null } {
   const description = plainText(node.description).replace(/\n/g, ' ')
+  const shareLink = isShareLink(pageUrl)
   return {
     recipe: {
+      ...(shareLink
+        ? {
+            tags: keywordsFrom(node.keywords),
+            category: categoryFrom(node.recipeCategory),
+          }
+        : {}),
       name: plainText(node.name).replace(/\n/g, ' '),
       subtitle:
         description && description.length <= maxSubtitleLength
@@ -151,7 +211,7 @@ export function mapSchemaOrgRecipe(
       restTime: null,
       ingredients: ingredientsFrom(node),
       preparations: preparationsFrom(node.recipeInstructions),
-      source: pageUrl,
+      source: shareLink ? webLink(node.isBasedOn) : pageUrl,
     },
     imageUrl: imageUrlFrom(node.image, pageUrl),
   }

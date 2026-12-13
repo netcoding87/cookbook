@@ -62,7 +62,11 @@ dependencies, commands, or conventions change.
   through `safeFetch`, which blocks internal addresses at connect time and
   bounds redirects, time, and size. Resolve this instance's share links from
   the database, never over HTTP, and keep links and share tokens out of logs,
-  recipe fields, and URLs.
+  recipe fields, and URLs. Share links of other instances go through the
+  JSON-LD page import and never become the recipe source.
+- Shared recipe pages publish schema.org `Recipe` JSON-LD built by
+  `src/lib/recipe-structured-data.ts`; keep it to content visible on the
+  shared page and serialize it with `serializeJsonLd`.
 - Use strict TypeScript and `@/*` aliases for application imports. Follow the
   existing Prettier configuration: single quotes, no semicolons and trailing
   commas.

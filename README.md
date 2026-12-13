@@ -121,6 +121,15 @@ no-store, no-referrer, and noindex protections. The theme follows the system
 unless a preference has been saved. Shared images are delivered without their
 original metadata; the saved original remains unchanged.
 
+The initial HTML of an enabled shared recipe also contains the recipe as
+schema.org `Recipe` JSON-LD: name, subtitle, category, tags, servings,
+preparation and cooking times (where readable as durations), ingredients,
+steps, the image link, and the source if it is a web link. The rating, rest
+time, and difficulty are not included. Other Cookbook instances import shared
+links through this data. The image link contains the share token, which is
+already part of the page URL. The image link uses `BETTER_AUTH_URL` as its
+origin and is left out if that is not set.
+
 Disabling sharing blocks subsequent requests, but cannot recall copies already
 made. Re-enabling sharing creates a new link; previous links remain invalid and
 the new link must be shared again. Links are not listed publicly, but must be
@@ -143,6 +152,9 @@ Supported sources are:
   Chefkoch. Name, short description, servings, preparation and cooking times,
   ingredients, steps, and the image are imported; the page link becomes the
   source. Category, difficulty, rating, and page keywords are left empty.
+  Share links of other Cookbook instances are imported this way too; their
+  tags and, if the name matches, category are kept, and the source is the
+  original web source instead of the share link.
   Ingredient text is split into amount, predefined unit, and name where
   possible; otherwise the full text is kept as the name. Pages without such
   data are reported as unsupported.
