@@ -23,3 +23,9 @@ export function matchLocalShareLink(
   const token = shareTokenSchema.safeParse(match[1])
   return { token: token.success ? token.data : null }
 }
+
+/** Recognizes Cookbook share links of any instance by their path. */
+export function isShareLinkPath(url: URL) {
+  const match = sharePathPattern.exec(url.pathname)
+  return Boolean(match && shareTokenSchema.safeParse(match[1]).success)
+}

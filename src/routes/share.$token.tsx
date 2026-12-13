@@ -9,8 +9,13 @@ export function getSharedRecipeHead(loaderData?: SharedRecipeMetadata) {
     loaderData?.status === 'available'
       ? `Cookbook - ${loaderData.recipeName}`
       : 'Cookbook'
+  const meta = [{ title }, { property: 'og:title', content: title }]
+  if (loaderData?.status !== 'available') return { meta }
   return {
-    meta: [{ title }, { property: 'og:title', content: title }],
+    meta,
+    scripts: [
+      { type: 'application/ld+json', children: loaderData.structuredData },
+    ],
   }
 }
 

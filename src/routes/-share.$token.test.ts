@@ -23,9 +23,13 @@ describe('shared recipe head metadata', () => {
       getSharedRecipeHead({
         status: 'available',
         recipeName: 'Bread <& "Toast"',
+        structuredData: '{"@type":"Recipe"}',
       }),
     ).toEqual({
       meta: [{ title }, { property: 'og:title', content: title }],
+      scripts: [
+        { type: 'application/ld+json', children: '{"@type":"Recipe"}' },
+      ],
     })
   })
 
@@ -33,12 +37,15 @@ describe('shared recipe head metadata', () => {
     undefined,
     { status: 'unavailable' as const },
     { status: 'error' as const },
-  ])('uses generic titles when metadata is unavailable or failed', (data) => {
-    expect(getSharedRecipeHead(data)).toEqual({
-      meta: [
-        { title: 'Cookbook' },
-        { property: 'og:title', content: 'Cookbook' },
-      ],
-    })
-  })
+  ])(
+    'uses generic titles without recipe data when unavailable or failed',
+    (data) => {
+      expect(getSharedRecipeHead(data)).toEqual({
+        meta: [
+          { title: 'Cookbook' },
+          { property: 'og:title', content: 'Cookbook' },
+        ],
+      })
+    },
+  )
 })
