@@ -1,12 +1,11 @@
-import { z } from 'zod'
 import { and, eq } from 'drizzle-orm'
 import { sharedRecipeHeaders } from './shared-recipe-headers'
+import { shareTokenSchema } from './share-token'
 import { db } from '@/db'
 import { recipeShare, recipes } from '@/db/schema'
 
 export { sharedRecipeHeaders } from './shared-recipe-headers'
-
-export const shareTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/)
+export { shareTokenSchema } from './share-token'
 
 export async function getEnabledSharedRecipeName(value: unknown) {
   const token = shareTokenSchema.safeParse(value)

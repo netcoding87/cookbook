@@ -3,7 +3,12 @@ import { electricCollectionOptions } from '@tanstack/electric-db-collection'
 import { createCollection } from '@tanstack/react-db'
 import { z } from 'zod'
 import type { Recipe } from '@/lib/recipe'
+import type { RecipeImportResult } from '@/lib/recipe-import/model'
 import { recipeSchema } from '@/lib/recipe'
+import {
+  RecipeImportError,
+  recipeImportErrorCodes,
+} from '@/lib/recipe-import/model'
 
 export type RecipeImageChange =
   { action: 'keep' } | { action: 'remove' } | { action: 'replace'; file: File }
@@ -24,6 +29,18 @@ export const initialRecipeSyncStatus: RecipeSyncStatus = {
 
 export const syncBlockedMessage =
   'Rezepte werden gerade nicht synchronisiert. Änderungen sind vorübergehend nicht möglich.'
+
+const recipeImportResultSchema = z.object({
+  recipe: recipeSchema.omit({ id: true, revision: true, hasImage: true }),
+  image: z
+    .object({ contentType: z.string().min(1), data: z.string().min(1) })
+    .optional(),
+  imageFailed: z.boolean().optional(),
+})
+
+const recipeImportFailureSchema = z.object({
+  code: z.enum(recipeImportErrorCodes),
+})
 
 const shareStateSchema = z.discriminatedUnion('enabled', [
   z.object({ enabled: z.literal(false), token: z.null() }),
@@ -210,6 +227,36 @@ export function createRecipeScope(sessionId: string) {
       if (abortController.signal.aborted)
         throw new Error('Die Sitzung wurde beendet.')
       return shareStateSchema.parse(data)
+    },
+    importRecipe: async (link: string): Promise<RecipeImportResult> => {
+      if (syncStatus.failed) throw new Error(syncBlockedMessage)
+      let response: Response
+      try {
+        response = await fetch('/api/recipe-import', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Cookbook-Session': sessionId,
+          },
+          body: JSON.stringify({ url: link }),
+          signal: abortController.signal,
+          cache: 'no-store',
+        })
+      } catch {
+        throw new RecipeImportError('unexpected')
+      }
+      const data: unknown = await response.json().catch(() => null)
+      if (abortController.signal.aborted)
+        throw new Error('Die Sitzung wurde beendet.')
+      if (!response.ok) {
+        const failure = recipeImportFailureSchema.safeParse(data)
+        throw new RecipeImportError(
+          failure.success ? failure.data.code : 'unexpected',
+        )
+      }
+      const result = recipeImportResultSchema.safeParse(data)
+      if (!result.success) throw new RecipeImportError('unexpected')
+      return result.data
     },
     loadRecipe: async (id: string) => {
       const recipeUrl = new URL('/api/recipes', window.location.origin)

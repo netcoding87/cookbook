@@ -82,7 +82,8 @@ dataset.
 Select a recipe tile to view its saved details. From the reading view, choose
 **Bearbeiten** to edit it. The menu next to it (**Weitere Aktionen**) offers
 **Drucken / PDF** and **Löschen**, which deletes the recipe after confirmation.
-Choose **Rezept anlegen** from the recipe list to create a recipe. Only the
+Choose **Rezept anlegen** from the recipe list to create a recipe; the form can
+also be filled from a link (see [Importing recipes](#importing-recipes)). Only the
 recipe name is required. Add optional details, tags, ordered ingredients, and formatted
 preparation as needed; ingredient rows require a name. The ingredient table
 automatically provides a new row when you enter a value. Drag an ingredient's
@@ -127,6 +128,48 @@ treated as secrets.
 Sharing requires the app to be reachable by recipients. Configure reverse
 proxies and access logs not to record share URLs or token-bearing query strings,
 and do not cache shared pages or API responses.
+
+### Importing recipes
+
+On the **Rezept anlegen** page, choose **Aus Link importieren** above the form
+and enter a link in the dialog. The import is not offered when editing an existing recipe.
+Supported sources are:
+
+- Share links of this Cookbook instance, read directly from the database. The
+  copy keeps the recipe content, tags, category, difficulty, and image, but not
+  the rating, and never stores the share link itself. The original recipe and
+  its sharing state are unchanged.
+- Recipe pages that publish schema.org `Recipe` data as JSON-LD, such as
+  Chefkoch. Name, short description, servings, preparation and cooking times,
+  ingredients, steps, and the image are imported; the page link becomes the
+  source. Category, difficulty, rating, and page keywords are left empty.
+  Ingredient text is split into amount, predefined unit, and name where
+  possible; otherwise the full text is kept as the name. Pages without such
+  data are reported as unsupported.
+
+Signed-in visitors of a shared recipe can choose **Zu meinen Rezepten
+hinzufügen** instead. It opens `/new` with the share token in browser history
+state, not in the address; the page clears the token from that history entry
+and imports the recipe automatically.
+
+A successful import fills the whole form, including the image, as an unsaved
+draft; fields are never merged. The dialog closes afterwards and can be opened
+again to try further links. A new import replaces the form without asking while it is empty or
+unchanged since the last import, and asks first after manual edits. Nothing is
+saved until **Rezept speichern** is selected, and the usual unsaved-changes
+warning applies. If the image cannot be imported, the form is filled without it
+and says so. Errors are shown below the link field, which keeps the link for a
+retry.
+
+External pages and images are requested only by the server. Requests use
+`http` or `https` without credentials, follow at most five redirects, time out
+after ten seconds, and are limited to 3 MB of HTML and 10 MiB per image. Each
+connection is checked at connect time and refused if any resolved address is
+loopback, private, link-local, carrier-grade NAT, multicast, reserved,
+documentation, NAT64, or IPv4-mapped. Each user can start ten imports per ten
+minutes; this in-memory limit is local to one application instance and resets
+on restart. Import logs contain only the failure kind, never the link or a
+share token.
 
 ### Printing and PDF
 
@@ -404,6 +447,7 @@ the corresponding data.
 | `PUT`                  | `/api/recipes`          | Update an owned recipe using its expected revision                       |
 | `DELETE`               | `/api/recipes`          | Delete an owned recipe by ID                                             |
 | `GET`                  | `/api/recipe-image`     | Read an owned recipe image by recipe ID                                  |
+| `POST`                 | `/api/recipe-import`    | Import a recipe draft from a link without saving it                      |
 
 Recipe and synchronization endpoints require a verified session. The server
 sets recipe ownership from that session; client-supplied owner IDs and Electric
@@ -438,7 +482,7 @@ already cached.
 
 While the synchronization stream is failing, recipes that were already
 synchronized in the current verified session stay readable with a visible
-stale-data warning. Creating, editing, deleting, and sharing changes are
+stale-data warning. Creating, importing, editing, deleting, and sharing changes are
 blocked at both the controls and the mutation entry points until the stream
 recovers automatically; an already open recipe form keeps its draft locally
 editable and only re-enables saving (with the usual revision conflict check)
@@ -486,7 +530,9 @@ npm run build      # Create a production build
 ```
 
 Tests live alongside the related source code. Add focused tests for new or
-changed behavior. Project-specific pre-commit hooks do not currently enforce
+changed behavior. Database integration tests for sharing and shared-recipe
+imports run only when `SHARE_TEST_DATABASE_URL` points to a local PostgreSQL
+database with the current migrations; otherwise they are skipped. Project-specific pre-commit hooks do not currently enforce
 these checks, so run them manually before committing.
 
 ### Coding Guidelines

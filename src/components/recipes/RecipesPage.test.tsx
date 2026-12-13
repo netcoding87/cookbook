@@ -92,6 +92,11 @@ vi.mock('@tanstack/react-router', async () => {
       ),
     useBlocker: mocks.blocker,
     useNavigate: () => mocks.navigate,
+    useRouterState: ({
+      select,
+    }: {
+      select: (state: { location: { state: object } }) => unknown
+    }) => select({ location: { state: {} } }),
   }
 })
 vi.mock('@tanstack/react-db', () => ({

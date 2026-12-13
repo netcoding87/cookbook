@@ -13,6 +13,8 @@ export type RecipeDraft = {
   error: string
   conflict: boolean
   pending: boolean
+  /** Values and image of the last import, to detect later manual edits. */
+  imported?: Pick<RecipeDraft, 'draft' | 'image'>
 }
 
 export function isRecipeDraftDirty({
@@ -25,6 +27,23 @@ export function isRecipeDraftDirty({
     JSON.stringify(draft) !== JSON.stringify(initial) ||
     image.action !== 'keep' ||
     tag.trim() !== ''
+  )
+}
+
+/**
+ * Whether an import may replace the draft without asking: it is unchanged,
+ * or it still holds exactly the values and image of the last import.
+ */
+export function isRecipeDraftReplaceable(
+  value: Pick<RecipeDraft, 'initial' | 'draft' | 'image' | 'tag' | 'imported'>,
+) {
+  if (!isRecipeDraftDirty(value)) return true
+  const { draft, image, tag, imported } = value
+  return (
+    imported !== undefined &&
+    tag.trim() === '' &&
+    image === imported.image &&
+    JSON.stringify(draft) === JSON.stringify(imported.draft)
   )
 }
 
