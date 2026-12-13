@@ -51,11 +51,17 @@ object without `id`, `revision`, and `hasImage`, and `image` is
 `{ contentType, data }` with base64 data. The client converts the image into a
 `File`, creates a draft with a fresh `crypto.randomUUID()` ID, an empty
 `initial`, and `image: { action: 'replace', file }`, stores it in the draft
-context, and navigates to `/new`.
+context, and remounts the form of `/new` so it reads the new draft. The page is
+not left; the import dialog closes and keeps the last link for the next
+opening.
 
 Because `initial` is empty, the draft is dirty and the existing unsaved-changes
-protection applies without new code. Before overwriting an existing dirty new
-draft, the client asks with the existing discard message.
+protection applies without new code. The draft also keeps an `imported`
+snapshot of the imported values and image. A new import replaces the form
+without asking when the current draft is not dirty or still equals that
+snapshot; otherwise the client asks with the existing discard message.
+Replacing always covers the whole draft including the image; fields are never
+merged.
 
 Alternatives: saving the imported recipe immediately (rejected: no review, and
 it would bypass the sync-failure gating of the editor); storing a temporary
@@ -123,7 +129,10 @@ reimplements redirects, decompression, and timeouts); pre-resolving with
 Parse the HTML with `htmlparser2` (promoted to a direct dependency) and collect
 the text of every `<script type="application/ld+json">`. Parse each block with
 `JSON.parse`, ignoring invalid ones, then walk objects, arrays, and `@graph`
-lists to find the first node whose `@type` is or contains `Recipe`.
+lists to find the first node whose `@type` is or contains `Recipe`. Properties
+of that node that are only `{ "@id": ... }` references, such as an image
+described elsewhere in the page's graph (as Chefkoch does), are replaced with
+the referenced node from any block of the page.
 
 Field mapping:
 
@@ -135,7 +144,7 @@ Field mapping:
 | `prepTime`, `cookTime` | `preparationTime`, `cookingTime` | ISO 8601 to `1 Std. 30 Min.` |
 | `performTime`/rest | `restTime` | not standardized; left empty |
 | `recipeIngredient` | `ingredients` | ingredient parser (decision 6) |
-| `recipeInstructions` | `preparations` | text, `HowToStep`, `HowToSection` to `<ol>`/`<h3>` HTML |
+| `recipeInstructions` | `preparations` | text to paragraphs; `HowToStep` to `<ol>`; `HowToSection` names to bold paragraphs, as the preparation sanitizer allows no headings |
 | `image` | image | first URL of string, array, or `ImageObject` |
 | page URL | `source` | final URL after redirects |
 | `recipeCategory`, `keywords`, `aggregateRating` | none | left empty |
@@ -176,35 +185,40 @@ the code. All responses use `Cache-Control: no-store`; the route requires
 
 ### 9. Import entry points and sync gating
 
-- Recipe overview: "Rezept anlegen" becomes a Chakra `Group attached` split
-  menu button, like the reading view's edit action. The primary part stays the
-  existing link to `/new` (icon only on narrow screens); an `IconButton`
-  trigger labeled "Weitere Möglichkeiten zum Anlegen" opens a `Menu` with "Aus
-  Link importieren", which opens a controlled import `Dialog`. The menu is the
-  extension point for Change B ("Aus Foto erstellen"). The empty-collection
-  state gets a secondary "Aus Link importieren" button that opens the same
-  dialog. During a synchronization failure the primary part, the menu item, and
-  the empty-state action are disabled like the current create action; the
-  dialog's submit is also blocked, and the client re-checks the sync status
-  before navigating.
+- Creation page: for new recipes only, `RecipeEditorPage` renders an import
+  entry above `RecipeForm`, inside the existing app panel and separated from
+  the form by a divider. It is one muted line in the style of the account
+  prompt on the shared page: "Rezept schon online? Aus Link importieren",
+  where the second part is a link-styled button that opens a controlled
+  import `Dialog` with the link field, "Abbrechen", and "Importieren". The
+  dialog closes after a successful import and stays open with an inline error
+  otherwise; further links are tried by opening it again. The line is the
+  extension point for Change B ("oder Foto scannen"). During a
+  synchronization failure the submit is disabled with the existing warning, and
+  the client re-checks the sync status before replacing the form.
 
-  Alternatives: a separate "Importieren" button next to "Rezept anlegen"
-  (rejected: crowds the overview controls on narrow screens and needs another
-  button for photo imports); an import button at the form's "Quelle" field
-  (rejected: it would have to merge with or overwrite existing input, would
-  also appear when editing, is hard to discover, and does not fit photos).
+  Alternatives: expanding the link field in place above the form
+  (implemented and rejected in review in favor of the dialog, which keeps the
+  form layout calm); a split menu button on "Rezept anlegen" with an import dialog
+  (implemented first and rejected: it crowds the overview controls, needs
+  extra actions in the empty state, and every further link means reopening
+  the dialog from the overview); a separate "Importieren" button next to
+  "Rezept anlegen" (rejected for the same crowding); an import button at the
+  form's "Quelle" field (rejected: it would have to merge with existing input,
+  would also appear when editing, and is hard to discover).
 - Shared page: `SharedRecipePage` reads the session with the Better Auth client
   (`useSession`). With a verified session it renders "Zu meinen Rezepten
-  hinzufügen" instead of the account prompt. The action navigates to a new
-  signed-in route `/import` and passes the share token in router history state,
-  not in the URL. `/import` runs the import (through the same API), applies
-  decision 1, and replaces itself with `/new`; on failure it shows the inline
-  error with a link back. Opening `/import` without state shows the regular
-  import form.
+  hinzufügen" instead of the account prompt. The action navigates to `/new`
+  and passes the share token in router history state, not in the URL. The
+  import section reads the token once, clears it from the history entry with a
+  replacing navigation, and runs the import through the same API, showing
+  progress and, on failure, the error with a retry action. The share link is
+  never placed in the link field.
 
 Alternative: calling the import API from the shared page directly (rejected:
 the draft context and sync status are only available inside the signed-in
-app).
+app); a dedicated `/import` route (implemented first and dropped with the
+split button: `/new` can run the import itself).
 
 ## Risks / Trade-offs
 

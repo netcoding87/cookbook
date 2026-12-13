@@ -10,39 +10,34 @@ saving.
 
 ### Requirement: Start a link import
 
-The system SHALL offer the link import in a menu attached to the "Rezept
-anlegen" action as a split menu button, and in the empty-collection state. The
-user enters a link in a dialog. The system SHALL accept only absolute `http` or
-`https` links and SHALL reject other input before contacting any page.
+The system SHALL offer the link import on the page for creating a new recipe,
+above the recipe form, as a discreet entry that opens a dialog for the link.
+The system SHALL NOT offer the import when editing an existing recipe. The
+system SHALL accept only absolute `http` or `https` links and SHALL reject
+other input before contacting any page.
 
-#### Scenario: Create action remains primary
+#### Scenario: Create action remains unchanged
 
-- **WHEN** a signed-in user selects the primary part of the "Rezept anlegen" split menu button
+- **WHEN** a signed-in user selects "Rezept anlegen" in the recipe overview
 - **THEN** an empty recipe creation form opens as before
+- **AND** the overview offers no separate import action
 
-#### Scenario: Open the import from the overview
+#### Scenario: Open the import on the creation page
 
-- **WHEN** a signed-in user opens the menu of the "Rezept anlegen" split menu button
-- **THEN** the menu offers "Aus Link importieren"
+- **WHEN** a signed-in user opens the page for creating a new recipe
+- **THEN** a discreet entry "Aus Link importieren" appears above the recipe form
 - **WHEN** the user selects it
-- **THEN** a dialog with a field for the link and an action to start the import opens
+- **THEN** a dialog with a field for the link and an action to start the import opens without leaving the page
 
-#### Scenario: Narrow screens
+#### Scenario: Editing an existing recipe
 
-- **WHEN** the overview is shown on a narrow screen
-- **THEN** the split menu button remains available with its compact create icon and an attached menu trigger
-- **AND** the menu trigger has an accessible name
-
-#### Scenario: Open the import from an empty collection
-
-- **WHEN** the user's recipe collection is empty
-- **THEN** the empty state offers the link import in addition to its create action
-- **AND** selecting it opens the same import dialog
+- **WHEN** a signed-in user edits an existing recipe
+- **THEN** no import entry is shown
 
 #### Scenario: Cancel the import dialog
 
 - **WHEN** the user closes the import dialog before starting an import
-- **THEN** no page is requested and the overview remains unchanged
+- **THEN** no page is requested and the form remains unchanged
 
 #### Scenario: Invalid link
 
@@ -57,15 +52,18 @@ user enters a link in a dialog. The system SHALL accept only absolute `http` or
 
 ### Requirement: Review an imported recipe before saving
 
-A successful import SHALL open the recipe form for a new recipe, prefilled with
-the imported data. The system SHALL NOT save anything until the user saves the
-form. The prefilled form SHALL count as unsaved changes.
+A successful import SHALL fill the recipe form for a new recipe with the
+imported data, replacing its whole content including the image. The system
+SHALL NOT save anything until the user saves the form. The prefilled form
+SHALL count as unsaved changes. The import entry SHALL stay available so that
+the user can import another link.
 
 #### Scenario: Successful import
 
 - **WHEN** an import succeeds
-- **THEN** the recipe form opens for a new recipe with the imported values
+- **THEN** the recipe form for the new recipe shows the imported values
 - **AND** no recipe has been saved yet
+- **AND** the import dialog closes and the import entry remains available above the form
 
 #### Scenario: Save the imported recipe
 
@@ -79,11 +77,22 @@ form. The prefilled form SHALL count as unsaved changes.
 - **THEN** the user is warned about unsaved changes
 - **AND** confirming leaves no saved recipe behind
 
-#### Scenario: Existing unsaved new recipe
+#### Scenario: Import into an empty or unchanged form
 
-- **WHEN** an unsaved draft for a new recipe exists and an import succeeds
-- **THEN** the user is warned before the existing draft is replaced
-- **AND** declining keeps the existing draft
+- **WHEN** an import succeeds while the form is empty or unchanged since the last import
+- **THEN** the imported values replace the form content without a confirmation
+
+#### Scenario: Import into an edited form
+
+- **WHEN** an import succeeds after the user has edited the form manually
+- **THEN** the user is warned before the form content is replaced
+- **AND** declining keeps the edited form unchanged
+
+#### Scenario: Replace rather than merge
+
+- **WHEN** an import replaces the form content
+- **THEN** every field and the image come from the new import
+- **AND** no values of the previous content are kept
 
 ### Requirement: Import a shared Cookbook recipe
 
@@ -139,7 +148,7 @@ be reported as unsupported. The page link SHALL become the recipe source.
 
 - **WHEN** a page contains no schema.org `Recipe` JSON-LD
 - **THEN** the user is told that the page is not supported
-- **AND** no draft is opened
+- **AND** the form content remains unchanged
 
 #### Scenario: Present preparation steps
 
@@ -196,7 +205,7 @@ import.
 #### Scenario: Image unavailable or invalid
 
 - **WHEN** the image cannot be loaded, is too large, or is not a supported image
-- **THEN** the draft opens without an image
+- **THEN** the form is filled without an image
 - **AND** the user is told that the image could not be imported
 
 ### Requirement: Fetch external pages safely

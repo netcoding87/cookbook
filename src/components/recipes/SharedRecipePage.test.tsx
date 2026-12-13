@@ -12,6 +12,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SharedRecipePage } from './SharedRecipePage'
 import { Provider } from '@/components/ui/provider'
 
+type TestSession = {
+  data: { user: { emailVerified: boolean } } | null
+  isPending: boolean
+}
+
+const mocks = vi.hoisted(() => {
+  const session: TestSession = { data: null, isPending: false }
+  return { navigate: vi.fn(), session }
+})
+
+vi.mock('@tanstack/react-router', () => ({
+  useNavigate: () => mocks.navigate,
+}))
+
+vi.mock('@/lib/auth-client', () => ({
+  authClient: { useSession: () => mocks.session },
+}))
+
 beforeEach(() => {
   vi.stubGlobal(
     'matchMedia',
@@ -36,6 +54,8 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  mocks.session = { data: null, isPending: false }
+  mocks.navigate.mockReset()
   localStorage.clear()
   document.documentElement.classList.remove('light', 'dark')
   vi.restoreAllMocks()
@@ -228,5 +248,113 @@ describe('shared recipe reading view', () => {
     expect(
       screen.queryByText('Das geteilte Rezept ist nicht verfügbar.'),
     ).not.toBeInTheDocument()
+  })
+
+  describe("adding to one's own recipes", () => {
+    const token = 'S'.repeat(43)
+
+    function renderSharedRecipe() {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(
+          Response.json({
+            id: 'c0ad6b0a-a003-40b5-b9a2-65a832f0be82',
+            name: 'Suppe',
+          }),
+        ),
+      )
+      render(
+        <ChakraProvider value={defaultSystem}>
+          <SharedRecipePage token={token} />
+        </ChakraProvider>,
+      )
+      return screen.findByRole('heading', { name: 'Suppe' })
+    }
+
+    it('offers signed-in visitors the add action instead of the account prompt', async () => {
+      mocks.session = {
+        data: { user: { emailVerified: true } },
+        isPending: false,
+      }
+      await renderSharedRecipe()
+
+      expect(
+        screen.queryByRole('link', {
+          name: 'Erstelle ein Konto oder melde dich an.',
+        }),
+      ).not.toBeInTheDocument()
+      expect(screen.getByRole('separator', { hidden: true })).toBeVisible()
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Zu meinen Rezepten hinzufügen' }),
+      )
+      expect(mocks.navigate).toHaveBeenCalledWith({
+        to: '/new',
+        state: { importShareToken: token },
+      })
+    })
+
+    it.each([
+      ['signed-out', { data: null, isPending: false }],
+      [
+        'unverified',
+        { data: { user: { emailVerified: false } }, isPending: false },
+      ],
+    ] as const)(
+      'keeps the account prompt for %s visitors',
+      async (_name, session) => {
+        mocks.session = session
+        await renderSharedRecipe()
+        expect(
+          screen.getByRole('link', {
+            name: 'Erstelle ein Konto oder melde dich an.',
+          }),
+        ).toBeVisible()
+        expect(
+          screen.queryByRole('button', {
+            name: 'Zu meinen Rezepten hinzufügen',
+          }),
+        ).not.toBeInTheDocument()
+      },
+    )
+
+    it('shows neither prompt nor action while the session is loading', async () => {
+      mocks.session = { data: null, isPending: true }
+      await renderSharedRecipe()
+      expect(
+        screen.queryByRole('link', {
+          name: 'Erstelle ein Konto oder melde dich an.',
+        }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Zu meinen Rezepten hinzufügen' }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('separator', { hidden: true }),
+      ).not.toBeInTheDocument()
+    })
+
+    it('hides the add action for unavailable recipes', async () => {
+      mocks.session = {
+        data: { user: { emailVerified: true } },
+        isPending: false,
+      }
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(new Response(null, { status: 404 })),
+      )
+      render(
+        <ChakraProvider value={defaultSystem}>
+          <SharedRecipePage token={token} />
+        </ChakraProvider>,
+      )
+      expect(
+        await screen.findByRole('heading', {
+          name: 'Das geteilte Rezept ist nicht verfügbar.',
+        }),
+      ).toBeVisible()
+      expect(
+        screen.queryByRole('button', { name: 'Zu meinen Rezepten hinzufügen' }),
+      ).not.toBeInTheDocument()
+    })
   })
 })

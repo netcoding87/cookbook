@@ -29,9 +29,9 @@ The shared-recipe page SHALL offer visitors a discreet way to reach account regi
 
 ### Requirement: Add a shared recipe to one's own recipes
 
-The shared-recipe page SHALL offer signed-in visitors an action that imports
-the shared recipe through the recipe import and opens it as an unsaved draft
-in their own recipe form. The page SHALL NOT disclose account information.
+The shared-recipe page SHALL offer signed-in visitors an action that opens the
+page for creating a new recipe, which imports the shared recipe automatically
+through the recipe import as an unsaved draft. The page SHALL NOT disclose account information.
 
 #### Scenario: Add a shared recipe
 
@@ -47,8 +47,8 @@ in their own recipe form. The page SHALL NOT disclose account information.
 #### Scenario: Shared recipe becomes unavailable
 
 - **WHEN** the share is disabled or the recipe is deleted before the import completes
-- **THEN** the visitor is told that the shared recipe is unavailable
-- **AND** no draft is opened
+- **THEN** the visitor is told on the creation page that the shared recipe is unavailable
+- **AND** the recipe form stays empty and the visitor can retry or enter a link
 
 #### Scenario: Signed-out visitor
 

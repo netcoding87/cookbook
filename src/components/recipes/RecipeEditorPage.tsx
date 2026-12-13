@@ -1,10 +1,11 @@
 import { useContext, useEffect, useState, useSyncExternalStore } from 'react'
-import { Button, Container, Stack, Text } from '@chakra-ui/react'
+import { Button, Container, Separator, Stack, Text } from '@chakra-ui/react'
 import { useLiveQuery } from '@tanstack/react-db'
 import { Link as RouterLink, useNavigate } from '@tanstack/react-router'
 import { RecipeForm } from './RecipeForm'
 import { RecipeDraftContext } from './RecipeDraftContext'
 import { RecipeFeedbackContext } from './RecipeFeedbackContext'
+import { RecipeImportSection } from './RecipeImport'
 import type { RecipeScope } from '@/db/collections'
 import type { Recipe } from '@/lib/recipe'
 import { ErrorState } from '@/components/ErrorState'
@@ -34,6 +35,8 @@ export function RecipeEditorPage({
     error?: string
   } | null>(null)
   const [loadAttempt, setLoadAttempt] = useState(0)
+  // Remounts the form so it reads a freshly imported draft.
+  const [formKey, setFormKey] = useState(0)
 
   useEffect(() => {
     if (!recipeId) {
@@ -127,7 +130,17 @@ export function RecipeEditorPage({
 
   return (
     <Container maxW="full" px={0}>
+      {!recipeId && (
+        <Stack gap={4} mb={6}>
+          <RecipeImportSection
+            onImported={() => setFormKey((key) => key + 1)}
+            scope={scope}
+          />
+          <Separator aria-hidden="true" />
+        </Stack>
+      )}
       <RecipeForm
+        key={formKey}
         onCancel={() => {
           cache.current = null
           feedback.setMessage('')

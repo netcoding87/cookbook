@@ -55,6 +55,14 @@ dependencies, commands, or conventions change.
   `public/cookbook.svg`.
 - Save recipe and image changes atomically and reject stale edits using the
   recipe revision. Keep original recipe images out of synchronized shapes.
+- Recipe imports only prefill an unsaved draft; saving goes through the normal
+  recipe save. Offer import sources in the import section above the form on
+  `/new` only, and replace the whole draft without merging fields. Add new import sources by producing `ImportedRecipe` data in
+  `src/lib/recipe-import/` and reuse its mapper. Fetch external resources only
+  through `safeFetch`, which blocks internal addresses at connect time and
+  bounds redirects, time, and size. Resolve this instance's share links from
+  the database, never over HTTP, and keep links and share tokens out of logs,
+  recipe fields, and URLs.
 - Use strict TypeScript and `@/*` aliases for application imports. Follow the
   existing Prettier configuration: single quotes, no semicolons and trailing
   commas.

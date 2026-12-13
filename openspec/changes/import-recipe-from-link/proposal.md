@@ -10,14 +10,17 @@ the shared import foundation that a later photo-based import will build on.
 ## What Changes
 
 - Add a link import: a signed-in user enters a URL, the server extracts the
-  recipe, and the result opens as an unsaved, editable draft in the existing
-  recipe form. Nothing is saved until the user reviews and saves the draft
+  recipe, and the result fills the existing recipe form as an unsaved,
+  editable draft. Nothing is saved until the user reviews and saves the draft
   through the existing save flow.
-- Turn the "Rezept anlegen" action in the recipe overview into a split menu
-  button: the primary part still opens an empty recipe form, and its menu
-  offers "Aus Link importieren", which opens a dialog for the link. The menu
-  leaves room for further import sources such as photos. The empty-collection
-  state additionally offers the link import next to its create action.
+- Offer the import on the "Rezept anlegen" page, above the form inside its
+  panel: a discreet line "Rezept schon online? Aus Link importieren" opens a
+  dialog for the link. The user can try several links in a row without
+  leaving the form; a new import replaces the form content without asking as
+  long as the user has not edited it since the last import. The line leaves
+  room for further import sources such as photos. The import is not offered
+  when editing an existing recipe, and the recipe overview keeps its single
+  "Rezept anlegen" action.
 - Support two kinds of links:
   - Share links of this Cookbook instance, resolved directly from the database
     through an enabled share token. The import creates a copy with a new recipe
@@ -66,12 +69,12 @@ the shared import foundation that a later photo-based import will build on.
   parsing, and mapping onto `recipeSchema`.
 - Recipe editor (`RecipeEditorPage`, `RecipeDraftContext`, `RecipeForm`): start
   a new recipe from a prefilled draft, including a pending image.
-- `RecipesPage`: split menu button for "Rezept anlegen" with the link import
-  dialog, following the split button pattern of the recipe reading view, and a
-  secondary import action in the empty-collection state.
+- `RecipeEditorPage` for new recipes: an import entry above the form whose
+  dialog refills the form after each successful import.
 - `SharedRecipePage` and shared-recipe route: detect a signed-in visitor and
   show the add action without exposing account information to signed-out
-  visitors.
+  visitors. The action opens the "Rezept anlegen" page, which imports the
+  shared recipe automatically.
 - Reuses `validateRecipeImage`, `sanitizeRecipePreparation`, the share token
   lookup, and the existing atomic recipe and image save. No database schema
   change is expected. A small HTML parsing dependency may be added if extracting

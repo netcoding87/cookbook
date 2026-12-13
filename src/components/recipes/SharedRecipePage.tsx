@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Button, Link, Separator, Stack, Text } from '@chakra-ui/react'
+import { useNavigate } from '@tanstack/react-router'
+import { LuBookmarkPlus } from 'react-icons/lu'
 import { RecipeContent } from './RecipeContent'
 import { RecipeEmptyState } from './RecipeEmptyState'
 import type { Recipe } from '@/lib/recipe'
 import { AppHeader, AppPanel, AppShell } from '@/components/AppLayout'
 import { ErrorState } from '@/components/ErrorState'
+import { authClient } from '@/lib/auth-client'
 import { recipeSchema } from '@/lib/recipe'
 
 export function SharedRecipePage({
@@ -21,6 +24,9 @@ export function SharedRecipePage({
     | null
   >(null)
   const [loadAttempt, setLoadAttempt] = useState(0)
+  const navigate = useNavigate()
+  const { data: session, isPending: sessionPending } = authClient.useSession()
+  const signedIn = Boolean(session?.user.emailVerified)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -97,13 +103,30 @@ export function SharedRecipePage({
               imageSrc={`/api/shared-recipe-image?token=${encodeURIComponent(token)}`}
               recipe={current.recipe}
             />
-            <Separator aria-hidden="true" />
-            <Text color="fg.muted" fontSize="sm" textAlign="center">
-              Du möchtest eigene Rezepte verwalten?{' '}
-              <Link asChild color="fg.info" textDecoration="underline">
-                <a href="/">Erstelle ein Konto oder melde dich an.</a>
-              </Link>
-            </Text>
+            {!sessionPending && <Separator aria-hidden="true" />}
+            {sessionPending ? null : signedIn ? (
+              <Stack align="center">
+                <Button
+                  onClick={() =>
+                    void navigate({
+                      to: '/new',
+                      state: { importShareToken: token },
+                    })
+                  }
+                  variant="outline"
+                >
+                  <LuBookmarkPlus aria-hidden="true" />
+                  Zu meinen Rezepten hinzufügen
+                </Button>
+              </Stack>
+            ) : (
+              <Text color="fg.muted" fontSize="sm" textAlign="center">
+                Du möchtest eigene Rezepte verwalten?{' '}
+                <Link asChild color="fg.info" textDecoration="underline">
+                  <a href="/">Erstelle ein Konto oder melde dich an.</a>
+                </Link>
+              </Text>
+            )}
           </Stack>
         )}
       </AppPanel>

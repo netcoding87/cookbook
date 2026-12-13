@@ -298,6 +298,9 @@ describe('session recipe scopes', () => {
     await expect(
       scope.setRecipeShare('98bfbf4a-5d4a-4771-8dce-e68f949c688f', true),
     ).rejects.toThrow('Rezepte werden gerade nicht synchronisiert.')
+    await expect(
+      scope.importRecipe('https://example.com/rezept'),
+    ).rejects.toThrow('Rezepte werden gerade nicht synchronisiert.')
     expect(fetchMock.mock.calls.length).toBe(mutationCalls)
     await scope.dispose()
     await ready
@@ -340,6 +343,71 @@ describe('session recipe scopes', () => {
     ).toBe(true)
     expect(scope.getSyncStatus().failed).toBe(false)
     expect(log).not.toHaveBeenCalled()
+    await scope.dispose()
+  })
+
+  it('imports a recipe through the authenticated import API', async () => {
+    const recipe = {
+      name: 'Suppe',
+      subtitle: null,
+      tags: [],
+      category: null,
+      rating: null,
+      difficulty: null,
+      servings: null,
+      preparationTime: null,
+      cookingTime: null,
+      restTime: null,
+      ingredients: [],
+      preparations: null,
+      source: 'https://example.com/rezept',
+    }
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ recipe, imageFailed: true })),
+      )
+    vi.stubGlobal('fetch', fetchMock)
+    const scope = createRecipeScope('session-a')
+
+    await expect(
+      scope.importRecipe('https://example.com/rezept'),
+    ).resolves.toEqual({ recipe, imageFailed: true })
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe('/api/recipe-import')
+    expect(init).toMatchObject({
+      method: 'POST',
+      cache: 'no-store',
+      headers: { 'X-Cookbook-Session': 'session-a' },
+      body: JSON.stringify({ url: 'https://example.com/rezept' }),
+    })
+    await scope.dispose()
+  })
+
+  it.each([
+    [
+      'a reported failure',
+      new Response(JSON.stringify({ code: 'unsupported', error: 'x' }), {
+        status: 422,
+      }),
+      'Auf dieser Seite wurde kein Rezept gefunden, das importiert werden kann.',
+    ],
+    [
+      'an unreadable failure',
+      new Response('kaputt', { status: 500 }),
+      'Das Rezept konnte nicht importiert werden.',
+    ],
+    [
+      'an invalid success response',
+      new Response(JSON.stringify({ recipe: { name: '' } })),
+      'Das Rezept konnte nicht importiert werden.',
+    ],
+  ])('maps %s to an import error', async (_name, response, message) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response))
+    const scope = createRecipeScope('session-a')
+    await expect(scope.importRecipe('https://example.com/x')).rejects.toThrow(
+      message,
+    )
     await scope.dispose()
   })
 })

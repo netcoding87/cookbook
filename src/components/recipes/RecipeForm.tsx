@@ -43,7 +43,7 @@ import {
 import { recipeSchema } from '@/lib/recipe'
 import { recipeCategories } from '@/lib/recipe-options'
 
-function initialRecipe(recipe?: Recipe): Recipe {
+export function initialRecipe(recipe?: Recipe): Recipe {
   return {
     id: recipe?.id ?? crypto.randomUUID(),
     name: recipe?.name ?? '',
@@ -104,6 +104,7 @@ export function RecipeForm({
       : (saved?.error ?? ''),
   )
   const [conflict, setConflict] = useState(() => saved?.conflict ?? false)
+  const [imported] = useState(() => saved?.imported)
   const [pending, setPending] = useState(false)
   const [editorKey, setEditorKey] = useState(0)
   const mounted = useRef(false)
@@ -129,8 +130,20 @@ export function RecipeForm({
       error,
       conflict,
       pending,
+      imported,
     }
-  }, [cache, recipe, initial, draft, image, tag, error, conflict, pending])
+  }, [
+    cache,
+    recipe,
+    initial,
+    draft,
+    image,
+    tag,
+    error,
+    conflict,
+    pending,
+    imported,
+  ])
   useEffect(() => {
     mounted.current = true
     return () => {

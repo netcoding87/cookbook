@@ -47,3 +47,32 @@ export async function validateRecipeImage(file: File) {
   }
   return { data, contentType: file.type }
 }
+
+/** Returns the supported content type of image data, or null. */
+export async function detectRecipeImageType(data: Buffer) {
+  try {
+    const { format } = await sharp(data, { failOn: 'error' }).metadata()
+    return (
+      Object.entries(imageFormats).find(
+        ([, imageFormat]) => imageFormat === format,
+      )?.[0] ?? null
+    )
+  } catch {
+    return null
+  }
+}
+
+/** Re-encodes a supported image without its original metadata. */
+export async function stripRecipeImageMetadata(
+  data: Buffer,
+  contentType: string,
+) {
+  const format = Object.entries(imageFormats).find(
+    ([type]) => type === contentType,
+  )?.[1]
+  if (!format) throw new Error('Unsupported image format')
+  return sharp(data, { animated: true, failOn: 'error' })
+    .rotate()
+    .toFormat(format)
+    .toBuffer()
+}

@@ -1,20 +1,13 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { and, eq } from 'drizzle-orm'
-import sharp from 'sharp'
 import { db } from '@/db'
 import { recipeImage, recipeShare } from '@/db/schema'
+import { stripRecipeImageMetadata } from '@/lib/recipe-image.server'
 import {
   shareTokenSchema,
   sharedRecipeHeaders,
   unavailableSharedRecipe,
 } from '@/lib/shared-recipe.server'
-
-const formats = {
-  'image/jpeg': 'jpeg',
-  'image/png': 'png',
-  'image/gif': 'gif',
-  'image/webp': 'webp',
-} as const
 
 export async function getSharedRecipeImage({ request }: { request: Request }) {
   const token = shareTokenSchema.safeParse(
@@ -32,14 +25,7 @@ export async function getSharedRecipeImage({ request }: { request: Request }) {
       .limit(1)
     const image = rows.at(0)
     if (!image) return unavailableSharedRecipe()
-    const format = Object.entries(formats).find(
-      ([type]) => type === image.contentType,
-    )?.[1]
-    if (!format) throw new Error('Unsupported stored image format')
-    const data = await sharp(image.data, { animated: true, failOn: 'error' })
-      .rotate()
-      .toFormat(format)
-      .toBuffer()
+    const data = await stripRecipeImageMetadata(image.data, image.contentType)
     return new Response(new Uint8Array(data), {
       headers: {
         ...sharedRecipeHeaders,
