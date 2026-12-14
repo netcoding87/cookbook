@@ -35,6 +35,10 @@ vi.mock('@tanstack/react-router', () => ({
   }: AnchorHTMLAttributes<HTMLAnchorElement> & { to: string }) => (
     <a href={to} {...props} />
   ),
+  getRouteApi: () => ({
+    useNavigate: () => vi.fn(),
+    useSearch: () => ({}),
+  }),
   useLocation: () => ({ pathname: routerMocks.pathname }),
 }))
 
@@ -78,15 +82,30 @@ vi.mock('@/lib/auth-client', () => ({
 }))
 
 vi.mock('@/components/recipes/RecipesPage', async () => {
-  const { useContext } = await import('react')
+  const { useContext, useReducer } = await import('react')
   const { UnsavedChangesContext } = await import('./UnsavedChangesContext')
+  const { useRecipeOverviewSearchMemory } =
+    await import('@/components/recipes/RecipeOverviewSearchContext')
   return {
     RecipesPage: () => {
       const setUnsaved = useContext(UnsavedChangesContext)
+      const overviewSearch = useRecipeOverviewSearchMemory()
+      const [, refresh] = useReducer((count: number) => count + 1, 0)
       return (
         <>
           <div>Private recipes</div>
           <button onClick={() => setUnsaved(true)}>Mark draft changed</button>
+          <button
+            onClick={() => {
+              overviewSearch.current = { tag: ['vegan'] }
+              refresh()
+            }}
+          >
+            Remember overview filters
+          </button>
+          <output aria-label="Remembered overview filters">
+            {JSON.stringify(overviewSearch.current)}
+          </output>
         </>
       )
     },
@@ -1387,6 +1406,56 @@ describe('AuthenticatedApp', () => {
     )
     expect(await screen.findByText('Password settings')).toBeVisible()
     expect(screen.queryByText('Password changed')).not.toBeInTheDocument()
+  })
+
+  it('remembers overview selections through revalidation but not across sessions', async () => {
+    const user = { email: 'alex@example.com', emailVerified: true }
+    const sessionState = {
+      data: { session: { id: 'session-a' }, user },
+      isPending: false,
+      isRefetching: false,
+      error: null,
+    }
+    authMocks.useSession.mockReturnValue(sessionState)
+    const app = renderApp()
+    const remembered = () =>
+      screen.getByRole('status', { name: 'Remembered overview filters' })
+    await screen.findByText('Private recipes')
+    expect(remembered()).toHaveTextContent('{}')
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Remember overview filters' }),
+    )
+    expect(remembered()).toHaveTextContent('{"tag":["vegan"]}')
+
+    authMocks.useSession.mockReturnValue({
+      ...sessionState,
+      isRefetching: true,
+    })
+    app.rerender(
+      <Provider>
+        <TestApp />
+      </Provider>,
+    )
+    authMocks.useSession.mockReturnValue(sessionState)
+    app.rerender(
+      <Provider>
+        <TestApp />
+      </Provider>,
+    )
+    expect(remembered()).toHaveTextContent('{"tag":["vegan"]}')
+
+    authMocks.useSession.mockReturnValue({
+      ...sessionState,
+      data: { session: { id: 'session-b' }, user },
+    })
+    app.rerender(
+      <Provider>
+        <TestApp />
+      </Provider>,
+    )
+    await screen.findByText('Private recipes')
+    expect(remembered()).toHaveTextContent('{}')
   })
 
   it('preserves recipe state while revalidating and replaces it for a new session', async () => {

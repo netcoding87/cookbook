@@ -6,8 +6,11 @@ See `proposal.md` for the motivation and `specs/recipe-management/spec.md` for
 the behavior contract. `RecipesPage` keeps applied filters, the drawer draft,
 and the sort order in `useState`. The overview route (`src/routes/_app.index.tsx`)
 has no search parameters. The recipe view and editor navigate back to the
-overview with a plain `to: '/'`. Each verified session has its own
-`RecipeScope` (`src/db/collections.ts`), which is disposed on session change.
+overview with a plain `to: '/'`. Each page creates its own `RecipeScope`
+when it mounts, so scopes are not shared between the overview, recipe view, and
+editor. `SignedInContent` is remounted per verified session (keyed by session
+ID) and already holds session-level state such as the recipe draft ref
+(`RecipeDraftContext`).
 
 ## Goals / Non-Goals
 
@@ -48,7 +51,9 @@ parsed independently and falls back to its default when invalid (unknown
 category IDs, difficulties not in the domain list, ratings outside 1-5,
 unknown sort values, wrong types). Tags accept any non-empty string, because
 a valid tag might simply not exist in the current data yet. Unknown values
-never raise a route error, and the URL is not rewritten on load.
+never raise a route error. The router then canonicalizes the URL to the
+validated search with a history replace, which removes invalid values without
+adding an entry; this standard behavior is kept rather than suppressed.
 
 - Alternative: strict validation with an error page would turn stale or
   hand-edited links into failures for no user benefit.
@@ -74,16 +79,20 @@ browser back restores the previous selection.
 
 ### Returning to the overview
 
-Remember the last applied overview search on the current `RecipeScope`
-(in-memory, per tab). The overview updates it whenever its search changes;
-"Zurück zu den Rezepten", saving or cancelling a new recipe, and post-delete
-navigation use it as the target search. Because the scope belongs to one
-verified session and is disposed on session change, selections never cross
-into another user's session in the same tab.
+Remember the last applied overview search in a session-level ref provided by
+`RecipeOverviewSearchContext` from `SignedInContent`, next to
+`RecipeDraftContext` (in-memory, per tab). The overview updates it whenever its
+search changes; "Zurück zu den Rezepten", saving or cancelling a new recipe,
+and post-delete navigation use it as the target search. Because
+`SignedInContent` is remounted for every verified session, selections never
+cross into another user's session in the same tab.
 
+- Alternative: keep it on the `RecipeScope`. Rejected after browser
+  verification: every page mounts its own scope, so the recipe view never saw
+  what the overview remembered.
 - Alternative: pass the search along in history state from tile links. It
   must be forwarded through view, edit, and cancel flows and is lost on
-  reload, whereas a scope-held value needs one write and one read.
+  reload, whereas a session-held value needs one write and one read.
 - Alternative: `history.back()`. It breaks when the recipe was opened directly
   or after an edit/save added entries.
 

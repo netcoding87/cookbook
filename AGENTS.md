@@ -72,6 +72,11 @@ dependencies, commands, or conventions change.
   commas.
 - Sort JSX props alphabetically, with spread props last. Do not reorder or
   reformat upstream Chakra snippets in `src/components/ui/`.
+- Keep applied overview filters and sort order in the overview route's
+  validated search parameters (`src/lib/recipe-overview-search.ts`); return
+  every known key from `validateSearch` so invalid raw values cannot pass
+  through. Navigation back to the overview uses the session-level
+  `RecipeOverviewSearchContext`, never a recipe scope.
 - Use dnd-kit sortable rows as handles for pointer, touch, and keyboard
   ingredient reordering.
 - Co-locate focused Vitest tests with the code they exercise. Before completing

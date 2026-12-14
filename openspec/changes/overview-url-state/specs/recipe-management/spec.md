@@ -204,7 +204,7 @@ URL. Unconfirmed filter drawer changes SHALL NOT change the URL.
 
 - **WHEN** the overview URL contains an unknown parameter value, such as an unknown category, difficulty, rating, or sort order
 - **THEN** that value is ignored and the overview loads without an error
-- **AND** the URL is not rewritten until the user changes a selection
+- **AND** the value is removed from the URL without adding a browser history entry
 
 #### Scenario: Tag that is not available
 

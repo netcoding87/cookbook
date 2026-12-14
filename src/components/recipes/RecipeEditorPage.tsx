@@ -5,6 +5,7 @@ import { Link as RouterLink, useNavigate } from '@tanstack/react-router'
 import { RecipeForm } from './RecipeForm'
 import { RecipeDraftContext } from './RecipeDraftContext'
 import { RecipeFeedbackContext } from './RecipeFeedbackContext'
+import { useRecipeOverviewSearchMemory } from './RecipeOverviewSearchContext'
 import { RecipeImportSection } from './RecipeImport'
 import type { RecipeScope } from '@/db/collections'
 import type { Recipe } from '@/lib/recipe'
@@ -23,6 +24,7 @@ export function RecipeEditorPage({
   if (!cache) throw new Error('Recipe draft context is unavailable')
   if (!feedback) throw new Error('Recipe feedback context is unavailable')
   const navigate = useNavigate()
+  const overviewSearchMemory = useRecipeOverviewSearchMemory()
   const { data: recipes, isError } = useLiveQuery(scope.collection)
   const syncStatus = useSyncExternalStore(
     scope.subscribeToSync,
@@ -77,7 +79,9 @@ export function RecipeEditorPage({
   const loadError = recipe ? undefined : currentLoadResult?.error
   const backToRecipes = (
     <Button asChild variant="outline">
-      <RouterLink to="/">Zurück zu den Rezepten</RouterLink>
+      <RouterLink search={overviewSearchMemory.current} to="/">
+        Zurück zu den Rezepten
+      </RouterLink>
     </Button>
   )
 
@@ -147,7 +151,7 @@ export function RecipeEditorPage({
           if (recipeId) {
             void navigate({ to: '/$id', params: { id: recipeId } })
           } else {
-            void navigate({ to: '/' })
+            void navigate({ to: '/', search: overviewSearchMemory.current })
           }
         }}
         onSaved={() => {
@@ -156,7 +160,7 @@ export function RecipeEditorPage({
           if (recipeId) {
             void navigate({ to: '/$id', params: { id: recipeId } })
           } else {
-            void navigate({ to: '/' })
+            void navigate({ to: '/', search: overviewSearchMemory.current })
           }
         }}
         recipe={recipe}

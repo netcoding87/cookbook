@@ -16,12 +16,14 @@ import {
   discardChangesMessage,
 } from './UnsavedChangesContext'
 import type { RecipeDraft } from '@/components/recipes/RecipeDraftContext'
+import type { RecipeOverviewSearch } from '@/lib/recipe-overview-search'
 import {
   RecipeDraftContext,
   isRecipeDraftDirty,
   trackRecipeDraft,
 } from '@/components/recipes/RecipeDraftContext'
 import { RecipeFeedbackContext } from '@/components/recipes/RecipeFeedbackContext'
+import { RecipeOverviewSearchContext } from '@/components/recipes/RecipeOverviewSearchContext'
 import { UserAvatar } from '@/components/settings/UserAvatar'
 import { useAvatar } from '@/components/settings/useAvatar'
 import { AppHeader, AppPanel, AppShell } from '@/components/AppLayout'
@@ -58,6 +60,7 @@ export function SignedInContent({
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
   const [recipeFeedback, setRecipeFeedback] = useState('')
   const recipeDraft = useRef<RecipeDraft | null>(null)
+  const recipeOverviewSearch = useRef<RecipeOverviewSearch>({})
   useEffect(() => trackRecipeDraft(recipeDraft), [])
   const hidePrivateContent = busy || signingOut || Boolean(statusContent)
   const pageTitle =
@@ -187,14 +190,18 @@ export function SignedInContent({
         >
           <UnsavedChangesContext.Provider value={setHasUnsavedChanges}>
             <RecipeDraftContext.Provider value={recipeDraft}>
-              <RecipeFeedbackContext.Provider
-                value={{
-                  message: recipeFeedback,
-                  setMessage: setRecipeFeedback,
-                }}
+              <RecipeOverviewSearchContext.Provider
+                value={recipeOverviewSearch}
               >
-                <AppPanel>{children}</AppPanel>
-              </RecipeFeedbackContext.Provider>
+                <RecipeFeedbackContext.Provider
+                  value={{
+                    message: recipeFeedback,
+                    setMessage: setRecipeFeedback,
+                  }}
+                >
+                  <AppPanel>{children}</AppPanel>
+                </RecipeFeedbackContext.Provider>
+              </RecipeOverviewSearchContext.Provider>
             </RecipeDraftContext.Provider>
           </UnsavedChangesContext.Provider>
         </SignedInContext.Provider>

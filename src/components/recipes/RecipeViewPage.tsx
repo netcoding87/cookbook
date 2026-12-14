@@ -23,6 +23,7 @@ import { Link as RouterLink, useNavigate } from '@tanstack/react-router'
 import { LuChevronDown, LuPrinter, LuTrash2 } from 'react-icons/lu'
 import { RecipeContent } from './RecipeContent'
 import { RecipeFeedbackContext } from './RecipeFeedbackContext'
+import { useRecipeOverviewSearchMemory } from './RecipeOverviewSearchContext'
 import { RecipeSharingControls } from './RecipeSharingControls'
 import type { RecipeScope } from '@/db/collections'
 import type { Recipe } from '@/lib/recipe'
@@ -37,6 +38,7 @@ export function RecipeViewPage({
   scope: RecipeScope
 }) {
   const navigate = useNavigate()
+  const overviewSearchMemory = useRecipeOverviewSearchMemory()
   const feedback = useContext(RecipeFeedbackContext)
   if (!feedback) throw new Error('Recipe feedback context is unavailable')
   const { message, setMessage } = feedback
@@ -98,7 +100,11 @@ export function RecipeViewPage({
   const staleReadable = syncFailed && syncStatus.synced
   const backToRecipes = (
     <Button asChild variant="outline">
-      <RouterLink onClick={() => setMessage('')} to="/">
+      <RouterLink
+        onClick={() => setMessage('')}
+        search={overviewSearchMemory.current}
+        to="/"
+      >
         Zurück zu den Rezepten
       </RouterLink>
     </Button>
@@ -176,7 +182,7 @@ export function RecipeViewPage({
     try {
       await scope.collection.delete(recipe.id).isPersisted.promise
       setMessage('')
-      void navigate({ to: '/' })
+      void navigate({ to: '/', search: overviewSearchMemory.current })
     } catch (cause) {
       console.error('Rezept konnte nicht gelöscht werden:', cause)
       setDeleteError('Das Rezept konnte nicht gelöscht werden.')

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RecipeEditorPage } from './RecipeEditorPage'
 import { RecipeDraftContext } from './RecipeDraftContext'
 import { RecipeFeedbackContext } from './RecipeFeedbackContext'
+import { RecipeOverviewSearchContext } from './RecipeOverviewSearchContext'
 import type { RecipeDraft } from './RecipeDraftContext'
 import type { RecipeScope } from '@/db/collections'
 
@@ -59,11 +60,13 @@ function renderEditor(recipeId?: string) {
   render(
     <ChakraProvider value={defaultSystem}>
       <RecipeDraftContext.Provider value={cache}>
-        <RecipeFeedbackContext.Provider
-          value={{ message: '', setMessage: vi.fn() }}
-        >
-          <RecipeEditorPage recipeId={recipeId} scope={scope} />
-        </RecipeFeedbackContext.Provider>
+        <RecipeOverviewSearchContext.Provider value={{ current: {} }}>
+          <RecipeFeedbackContext.Provider
+            value={{ message: '', setMessage: vi.fn() }}
+          >
+            <RecipeEditorPage recipeId={recipeId} scope={scope} />
+          </RecipeFeedbackContext.Provider>
+        </RecipeOverviewSearchContext.Provider>
       </RecipeDraftContext.Provider>
     </ChakraProvider>,
   )

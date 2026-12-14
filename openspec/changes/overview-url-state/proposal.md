@@ -44,8 +44,9 @@ None.
 - `src/components/recipes/RecipeViewPage.tsx` and
   `src/components/recipes/RecipeEditorPage.tsx`: navigation back to the
   overview restores the previous selections.
-- `src/db/collections.ts` (recipe scope): remembers the last overview
-  selections for the current session.
+- `src/components/auth/SignedInContent.tsx` and a new
+  `RecipeOverviewSearchContext`: remember the last overview selections for the
+  current session.
 - `openspec/specs/recipe-management/spec.md`.
 - No schema, API, synchronization, or dependency changes; `zod` and TanStack
   Router are already in use.

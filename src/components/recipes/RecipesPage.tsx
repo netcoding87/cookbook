@@ -1,4 +1,4 @@
-import { useContext, useState, useSyncExternalStore } from 'react'
+import { useContext, useEffect, useState, useSyncExternalStore } from 'react'
 import {
   Alert,
   Badge,
@@ -29,7 +29,13 @@ import {
 } from 'react-icons/lu'
 import { RecipeEmptyState } from './RecipeEmptyState'
 import { RecipeFeedbackContext } from './RecipeFeedbackContext'
+import { useRecipeOverviewSearchMemory } from './RecipeOverviewSearchContext'
 import type { RecipeScope } from '@/db/collections'
+import type {
+  RecipeFilters,
+  RecipeOverviewSearch,
+  RecipeSortOrder,
+} from '@/lib/recipe-overview-search'
 import { ErrorState } from '@/components/ErrorState'
 import { initialRecipeSyncStatus } from '@/db/collections'
 import {
@@ -37,6 +43,11 @@ import {
   difficultyLabels,
   recipeCategories,
 } from '@/lib/recipe-options'
+import {
+  createRecipeOverviewSearch,
+  getRecipeFilters,
+  getRecipeSortOrder,
+} from '@/lib/recipe-overview-search'
 
 function getCategoryAndDescendantIds(categoryId: string) {
   const categoryIds = new Set([categoryId])
@@ -68,16 +79,7 @@ const sortOptions = [
   { value: 'rating-asc', label: 'Bewertung (niedrigste zuerst)' },
   { value: 'difficulty-asc', label: 'Schwierigkeit (leicht zuerst)' },
   { value: 'difficulty-desc', label: 'Schwierigkeit (schwer zuerst)' },
-] as const
-
-type SortOrder = (typeof sortOptions)[number]['value']
-
-type RecipeFilters = {
-  categories: Array<string>
-  difficulties: Array<string>
-  minimumRating: string
-  tags: Array<string>
-}
+] as const satisfies ReadonlyArray<{ value: RecipeSortOrder; label: string }>
 
 const emptyFilters: RecipeFilters = {
   categories: [],
@@ -130,7 +132,7 @@ function compareRecipes(
     rating?: number | null
     difficulty?: 'easy' | 'medium' | 'hard' | null
   },
-  sortOrder: SortOrder,
+  sortOrder: RecipeSortOrder,
 ) {
   if (sortOrder === 'rating-asc' || sortOrder === 'rating-desc') {
     if (first.rating == null && second.rating != null) return 1
@@ -184,7 +186,15 @@ function compareRecipes(
   )
 }
 
-export function RecipesPage({ scope }: { scope: RecipeScope }) {
+export function RecipesPage({
+  onSearchChange,
+  scope,
+  search,
+}: {
+  onSearchChange: (search: RecipeOverviewSearch) => void
+  scope: RecipeScope
+  search: RecipeOverviewSearch
+}) {
   const recipesCollection = scope.collection
   const { data: recipes, isLoading, isError } = useLiveQuery(recipesCollection)
   const syncStatus = useSyncExternalStore(
@@ -199,10 +209,13 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
   const feedback = useContext(RecipeFeedbackContext)
   if (!feedback) throw new Error('Recipe feedback context is unavailable')
   const [failedImages, setFailedImages] = useState<Array<string>>([])
-  const [sortOrder, setSortOrder] = useState<SortOrder>('title-asc')
+  const overviewSearchMemory = useRecipeOverviewSearchMemory()
+  useEffect(() => {
+    overviewSearchMemory.current = search
+  }, [overviewSearchMemory, search])
+  const sortOrder = getRecipeSortOrder(search)
+  const appliedFilters = getRecipeFilters(search)
   const [filtersOpen, setFiltersOpen] = useState(false)
-  const [appliedFilters, setAppliedFilters] =
-    useState<RecipeFilters>(emptyFilters)
   const [draftFilters, setDraftFilters] = useState<RecipeFilters>(emptyFilters)
   const [categoriesExpanded, setCategoriesExpanded] = useState(false)
   const [tagsExpanded, setTagsExpanded] = useState(false)
@@ -247,8 +260,12 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
     compareRecipes(first, second, sortOrder),
   )
 
+  function applyFilters(filters: RecipeFilters) {
+    onSearchChange(createRecipeOverviewSearch(filters, sortOrder))
+  }
+
   function resetFilters() {
-    setAppliedFilters(emptyFilters)
+    applyFilters(emptyFilters)
     setDraftFilters(emptyFilters)
   }
 
@@ -285,7 +302,13 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
                             const selected = sortOptions.find(
                               (option) => option.value === value,
                             )
-                            if (selected) setSortOrder(selected.value)
+                            if (selected && selected.value !== sortOrder)
+                              onSearchChange(
+                                createRecipeOverviewSearch(
+                                  appliedFilters,
+                                  selected.value,
+                                ),
+                              )
                           }}
                           value={sortOrder}
                         >
@@ -566,7 +589,7 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
                           </Button>
                           <Button
                             onClick={() => {
-                              setAppliedFilters(copyFilters(draftFilters))
+                              applyFilters(copyFilters(draftFilters))
                               setFiltersOpen(false)
                             }}
                           >
