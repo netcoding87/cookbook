@@ -7,8 +7,11 @@ the behavior contract. The synchronized recipe collection of the verified
 session already holds every searched field (title, subtitle, tags,
 ingredients) on the client, and `RecipesPage` derives `visibleRecipes` with a
 client-side predicate. After `overview-url-state`, applied filters and sort
-order come from the overview route's validated search parameters, and the last
-overview search is remembered on the session's `RecipeScope`.
+order come from the overview route's validated search parameters
+(`src/lib/recipe-overview-search.ts`), which `RecipesPage` receives as `search`
+and changes through `onSearchChange`. The last overview search is remembered in
+the session-level `RecipeOverviewSearchContext` provided by `SignedInContent`,
+so returning to the overview restores `q` without further work.
 
 ## Goals / Non-Goals
 
@@ -61,7 +64,10 @@ field boundaries.
 
 Extend the overview search schema with an optional `q` string: trimmed,
 truncated to 100 characters, and omitted when blank (default stripped like the
-other parameters). The input is controlled by local state for responsive
+other parameters). `validateRecipeOverviewSearch` must also return `q`
+explicitly (as `undefined` when blank or invalid), because TanStack Router
+merges a route's validated search over the raw parent search and an omitted key
+would let the raw value through. The input is controlled by local state for responsive
 typing; each change writes `q` with `navigate({ search, replace: true })`, so
 typing never creates per-keystroke history entries. Local input state resyncs
 from the URL when the URL value changes from outside the input (back/forward,
