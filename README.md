@@ -41,6 +41,15 @@ TanStack Start API             ElectricSQL
 - **Routing:** TanStack Start uses file-based routes. Recipes are listed at
   `/`, read at `/:id`, created at `/new`, and edited at `/:id/edit`. An enabled
   share link opens a separate read-only view at `/share/:token`.
+- **Overview URL state:** Applied overview filters, the sort order, and the
+  search term (`q`) are validated search parameters of `/` (defaults omitted),
+  so filtered views can be reloaded, bookmarked, and opened in new tabs.
+  Returning from a recipe restores the selections last applied in the current
+  tab and session.
+- **Recipe search:** The overview search matches every entered word in titles,
+  subtitles, tags, and ingredient names, ignoring case and diacritics. It runs
+  client-side over the synchronized collection (`src/lib/recipe-search.ts`),
+  so it also works on stale recipes during synchronization failures.
 - **Ingredient sorting:** dnd-kit provides pointer, touch, and keyboard
   drag-and-drop for recipe ingredients.
 - **Error handling:** A shared `ErrorState` presentation (illustration,

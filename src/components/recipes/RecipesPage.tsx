@@ -1,4 +1,10 @@
-import { useContext, useState, useSyncExternalStore } from 'react'
+import {
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import {
   Alert,
   Badge,
@@ -8,7 +14,10 @@ import {
   CloseButton,
   Container,
   Drawer,
+  Grid,
   Image,
+  Input,
+  InputGroup,
   Menu,
   Portal,
   RadioGroup,
@@ -25,11 +34,18 @@ import {
   LuImage,
   LuImageOff,
   LuPlus,
+  LuSearch,
   LuStar,
 } from 'react-icons/lu'
 import { RecipeEmptyState } from './RecipeEmptyState'
 import { RecipeFeedbackContext } from './RecipeFeedbackContext'
+import { useRecipeOverviewSearchMemory } from './RecipeOverviewSearchContext'
 import type { RecipeScope } from '@/db/collections'
+import type {
+  RecipeFilters,
+  RecipeOverviewSearch,
+  RecipeSortOrder,
+} from '@/lib/recipe-overview-search'
 import { ErrorState } from '@/components/ErrorState'
 import { initialRecipeSyncStatus } from '@/db/collections'
 import {
@@ -37,6 +53,15 @@ import {
   difficultyLabels,
   recipeCategories,
 } from '@/lib/recipe-options'
+import {
+  createRecipeOverviewSearch,
+  getRecipeFilters,
+  getRecipeSortOrder,
+} from '@/lib/recipe-overview-search'
+import {
+  createRecipeSearchMatcher,
+  recipeSearchMaxLength,
+} from '@/lib/recipe-search'
 
 function getCategoryAndDescendantIds(categoryId: string) {
   const categoryIds = new Set([categoryId])
@@ -68,16 +93,7 @@ const sortOptions = [
   { value: 'rating-asc', label: 'Bewertung (niedrigste zuerst)' },
   { value: 'difficulty-asc', label: 'Schwierigkeit (leicht zuerst)' },
   { value: 'difficulty-desc', label: 'Schwierigkeit (schwer zuerst)' },
-] as const
-
-type SortOrder = (typeof sortOptions)[number]['value']
-
-type RecipeFilters = {
-  categories: Array<string>
-  difficulties: Array<string>
-  minimumRating: string
-  tags: Array<string>
-}
+] as const satisfies ReadonlyArray<{ value: RecipeSortOrder; label: string }>
 
 const emptyFilters: RecipeFilters = {
   categories: [],
@@ -130,7 +146,7 @@ function compareRecipes(
     rating?: number | null
     difficulty?: 'easy' | 'medium' | 'hard' | null
   },
-  sortOrder: SortOrder,
+  sortOrder: RecipeSortOrder,
 ) {
   if (sortOrder === 'rating-asc' || sortOrder === 'rating-desc') {
     if (first.rating == null && second.rating != null) return 1
@@ -184,7 +200,18 @@ function compareRecipes(
   )
 }
 
-export function RecipesPage({ scope }: { scope: RecipeScope }) {
+export function RecipesPage({
+  onSearchChange,
+  scope,
+  search,
+}: {
+  onSearchChange: (
+    search: RecipeOverviewSearch,
+    options?: { replace?: boolean },
+  ) => void
+  scope: RecipeScope
+  search: RecipeOverviewSearch
+}) {
   const recipesCollection = scope.collection
   const { data: recipes, isLoading, isError } = useLiveQuery(recipesCollection)
   const syncStatus = useSyncExternalStore(
@@ -199,10 +226,27 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
   const feedback = useContext(RecipeFeedbackContext)
   if (!feedback) throw new Error('Recipe feedback context is unavailable')
   const [failedImages, setFailedImages] = useState<Array<string>>([])
-  const [sortOrder, setSortOrder] = useState<SortOrder>('title-asc')
+  const overviewSearchMemory = useRecipeOverviewSearchMemory()
+  useEffect(() => {
+    overviewSearchMemory.current = search
+  }, [overviewSearchMemory, search])
+  const sortOrder = getRecipeSortOrder(search)
+  const appliedFilters = getRecipeFilters(search)
+  const urlQuery = search.q ?? ''
+  const [searchInput, setSearchInput] = useState(urlQuery)
+  // Terms this page wrote to the URL that the router may not have caught up
+  // with yet; any other URL term comes from outside (history navigation).
+  const pendingQueries = useRef(new Set<string>())
+  useEffect(() => {
+    const pending = pendingQueries.current
+    if (pending.has(urlQuery)) {
+      if ([...pending].at(-1) === urlQuery) pending.clear()
+      return
+    }
+    pending.clear()
+    setSearchInput(urlQuery)
+  }, [urlQuery])
   const [filtersOpen, setFiltersOpen] = useState(false)
-  const [appliedFilters, setAppliedFilters] =
-    useState<RecipeFilters>(emptyFilters)
   const [draftFilters, setDraftFilters] = useState<RecipeFilters>(emptyFilters)
   const [categoriesExpanded, setCategoriesExpanded] = useState(false)
   const [tagsExpanded, setTagsExpanded] = useState(false)
@@ -232,8 +276,10 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
       ...getCategoryAndDescendantIds(id),
     ]),
   )
+  const matchesSearch = createRecipeSearchMatcher(searchInput)
   const visibleRecipes = recipes.filter(
     (recipe) =>
+      matchesSearch(recipe) &&
       (appliedFilters.categories.length === 0 ||
         matchingCategoryIds.has(recipe.category ?? '')) &&
       (appliedFilters.difficulties.length === 0 ||
@@ -247,9 +293,34 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
     compareRecipes(first, second, sortOrder),
   )
 
-  function resetFilters() {
-    setAppliedFilters(emptyFilters)
+  function applyFilters(filters: RecipeFilters) {
+    writeSearch(createRecipeOverviewSearch(filters, sortOrder, searchInput))
+  }
+
+  function writeSearch(
+    next: RecipeOverviewSearch,
+    options?: { replace?: boolean },
+  ) {
+    const pending = pendingQueries.current
+    const query = next.q ?? ''
+    if (query !== urlQuery) {
+      pending.delete(query)
+      pending.add(query)
+    }
+    onSearchChange(next, options)
+  }
+
+  function changeSearch(query: string) {
+    setSearchInput(query)
+    writeSearch(createRecipeOverviewSearch(appliedFilters, sortOrder, query), {
+      replace: true,
+    })
+  }
+
+  function resetSearchAndFilters() {
+    setSearchInput('')
     setDraftFilters(emptyFilters)
+    writeSearch(createRecipeOverviewSearch(emptyFilters, sortOrder))
   }
 
   function resetDraftFilters() {
@@ -262,17 +333,49 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
         {feedback.message && <Text role="status">{feedback.message}</Text>}
         <Box as="section">
           <Stack borderBottomWidth="1px" gap={0} mb={4}>
-            <Stack
+            <Grid
               alignItems="center"
-              direction="row"
-              gap={0}
-              justifyContent="space-between"
+              columnGap={{ base: 4, md: 2 }}
               py={3}
+              rowGap={3}
+              templateAreas={{
+                base: '"search search create" "sort filter filter"',
+                md: '"search sort filter create"',
+              }}
+              templateColumns={{
+                base: 'minmax(0, 1fr) auto auto',
+                md: 'minmax(0, 1fr) auto auto auto',
+              }}
             >
-              <Stack alignItems="center" direction="row">
+              <Box gridArea="search" maxW={{ md: 'sm' }}>
+                <InputGroup
+                  endElement={
+                    searchInput ? (
+                      <CloseButton
+                        aria-label="Suche leeren"
+                        me="-2"
+                        onClick={() => changeSearch('')}
+                        size="xs"
+                      />
+                    ) : undefined
+                  }
+                  startElement={<LuSearch aria-hidden="true" />}
+                >
+                  <Input
+                    aria-label="Rezepte durchsuchen"
+                    maxLength={recipeSearchMaxLength}
+                    onChange={(event) => changeSearch(event.target.value)}
+                    placeholder="Rezepte durchsuchen"
+                    size={{ base: 'sm', md: 'md' }}
+                    type="search"
+                    value={searchInput}
+                  />
+                </InputGroup>
+              </Box>
+              <Stack alignItems="center" direction="row" gridArea="sort">
                 <Menu.Root positioning={{ placement: 'bottom-end' }}>
                   <Menu.Trigger asChild>
-                    <Button minH={11} px={{ base: 2, md: 4 }} variant="plain">
+                    <Button px={{ base: 2, md: 4 }} variant="plain">
                       Sortieren
                       <LuChevronDown aria-hidden="true" />
                     </Button>
@@ -285,7 +388,14 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
                             const selected = sortOptions.find(
                               (option) => option.value === value,
                             )
-                            if (selected) setSortOrder(selected.value)
+                            if (selected && selected.value !== sortOrder)
+                              writeSearch(
+                                createRecipeOverviewSearch(
+                                  appliedFilters,
+                                  selected.value,
+                                  searchInput,
+                                ),
+                              )
                           }}
                           value={sortOrder}
                         >
@@ -304,7 +414,7 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
               <Stack
                 alignItems="center"
                 direction="row"
-                gap={{ base: 0, md: 2 }}
+                gridArea="filter"
                 justifyContent="flex-end"
               >
                 <Drawer.Root
@@ -321,7 +431,6 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
                   <Drawer.Trigger asChild>
                     <Button
                       aria-expanded={filtersOpen}
-                      minH={11}
                       px={{ base: 2, md: 4 }}
                       variant="plain"
                     >
@@ -566,7 +675,7 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
                           </Button>
                           <Button
                             onClick={() => {
-                              setAppliedFilters(copyFilters(draftFilters))
+                              applyFilters(copyFilters(draftFilters))
                               setFiltersOpen(false)
                             }}
                           >
@@ -577,31 +686,37 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
                     </Drawer.Positioner>
                   </Portal>
                 </Drawer.Root>
-                <Button asChild minH={11} minW={11} px={{ base: 0, md: 4 }}>
-                  <RouterLink
-                    aria-disabled={createDisabled}
-                    aria-label="Rezept anlegen"
-                    data-disabled={createDisabled ? '' : undefined}
-                    onClick={(event) => {
-                      if (createDisabled) {
-                        event.preventDefault()
-                        return
-                      }
-                      feedback.setMessage('')
-                    }}
-                    tabIndex={createDisabled ? -1 : undefined}
-                    to="/new"
-                  >
-                    <Box as="span" hideFrom="md">
-                      <LuPlus aria-hidden="true" />
-                    </Box>
-                    <Box as="span" hideBelow="md">
-                      Rezept anlegen
-                    </Box>
-                  </RouterLink>
-                </Button>
               </Stack>
-            </Stack>
+              <Button
+                asChild
+                gridArea="create"
+                justifySelf="end"
+                px={{ base: 0, md: 4 }}
+                size={{ base: 'sm', md: 'md' }}
+              >
+                <RouterLink
+                  aria-disabled={createDisabled}
+                  aria-label="Rezept anlegen"
+                  data-disabled={createDisabled ? '' : undefined}
+                  onClick={(event) => {
+                    if (createDisabled) {
+                      event.preventDefault()
+                      return
+                    }
+                    feedback.setMessage('')
+                  }}
+                  tabIndex={createDisabled ? -1 : undefined}
+                  to="/new"
+                >
+                  <Box as="span" hideFrom="md">
+                    <LuPlus aria-hidden="true" />
+                  </Box>
+                  <Box as="span" hideBelow="md">
+                    Rezept anlegen
+                  </Box>
+                </RouterLink>
+              </Button>
+            </Grid>
           </Stack>
           {isLoading && !syncFailed && <Text>Rezepte werden geladen …</Text>}
           {showStaleRecipes && (
@@ -647,13 +762,13 @@ export function RecipesPage({ scope }: { scope: RecipeScope }) {
             visibleRecipes.length === 0 && (
               <RecipeEmptyState
                 action={
-                  <Button onClick={resetFilters}>
-                    Alle Filter zurücksetzen
+                  <Button onClick={resetSearchAndFilters}>
+                    Suche und Filter zurücksetzen
                   </Button>
                 }
-                description="Passe deine Filter an oder setze sie zurück, um wieder Rezepte zu sehen."
+                description="Passe deine Suche oder Filter an oder setze sie zurück, um wieder Rezepte zu sehen."
                 illustration="/illustrations/no-results.svg"
-                title="Keine Rezepte entsprechen den Filtern."
+                title="Keine passenden Rezepte gefunden."
               />
             )}
           <SimpleGrid

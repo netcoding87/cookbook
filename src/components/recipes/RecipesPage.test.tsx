@@ -4,20 +4,23 @@ import {
   act,
   cleanup,
   fireEvent,
-  render,
+  render as renderWithoutSession,
   screen,
   waitFor,
   within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RecipesPage } from './RecipesPage'
 import { RecipeDraftContext } from './RecipeDraftContext'
 import { RecipeEditorPage } from './RecipeEditorPage'
 import { RecipeFeedbackContext } from './RecipeFeedbackContext'
+import { RecipeOverviewSearchContext } from './RecipeOverviewSearchContext'
 import { RecipeViewPage } from './RecipeViewPage'
 import type { RecipeDraft } from './RecipeDraftContext'
 import type { Recipe } from '@/lib/recipe'
+import type { RecipeOverviewSearch } from '@/lib/recipe-overview-search'
 import { RecipeConflictError, createRecipeScope } from '@/db/collections'
 
 const mocks = vi.hoisted(() => ({
@@ -29,6 +32,11 @@ const mocks = vi.hoisted(() => ({
   delete: vi.fn(),
   blocker: vi.fn(),
   navigate: vi.fn(),
+  searchChanges: [] as Array<RecipeOverviewSearch>,
+  replacedSearchChanges: 0,
+  deferSearchChanges: false,
+  deferredSearchChanges: [] as Array<() => void>,
+  navigateExternally: (_search: RecipeOverviewSearch) => {},
   setFeedback: vi.fn(),
   isLoading: false,
   isError: false,
@@ -79,17 +87,30 @@ vi.mock('@tanstack/react-router', async () => {
     Link: ({
       children,
       params,
+      search,
       to,
       ...props
     }: React.AnchorHTMLAttributes<HTMLAnchorElement> & {
       params?: { id: string }
+      search?: Record<string, unknown>
       to: string
-    }) =>
-      React.createElement(
+    }) => {
+      const path = params ? to.replace('$id', params.id) : to
+      const query =
+        search && Object.keys(search).length
+          ? `?${new URLSearchParams(
+              Object.entries(search).map(([key, value]) => [
+                key,
+                JSON.stringify(value),
+              ]),
+            ).toString()}`
+          : ''
+      return React.createElement(
         'a',
-        { href: params ? to.replace('$id', params.id) : to, ...props },
+        { href: `${path}${query}`, ...props },
         children,
-      ),
+      )
+    },
     useBlocker: mocks.blocker,
     useNavigate: () => mocks.navigate,
     useRouterState: ({
@@ -111,19 +132,21 @@ vi.mock('@/db/collections', () => ({
   initialRecipeSyncStatus: { failed: false, synced: false },
   syncBlockedMessage:
     'Rezepte werden gerade nicht synchronisiert. Änderungen sind vorübergehend nicht möglich.',
-  createRecipeScope: () => ({
-    collection: { delete: mocks.delete },
-    createRecipe: mocks.create,
-    updateRecipe: mocks.update,
-    loadRecipe: mocks.load,
-    getRecipeShare: mocks.getRecipeShare,
-    setRecipeShare: mocks.setRecipeShare,
-    getSyncStatus: () => mocks.syncStatus,
-    subscribeToSync: (listener: () => void) => {
-      mocks.syncListeners.add(listener)
-      return () => mocks.syncListeners.delete(listener)
-    },
-  }),
+  createRecipeScope: () => {
+    return {
+      collection: { delete: mocks.delete },
+      createRecipe: mocks.create,
+      updateRecipe: mocks.update,
+      loadRecipe: mocks.load,
+      getRecipeShare: mocks.getRecipeShare,
+      setRecipeShare: mocks.setRecipeShare,
+      getSyncStatus: () => mocks.syncStatus,
+      subscribeToSync: (listener: () => void) => {
+        mocks.syncListeners.add(listener)
+        return () => mocks.syncListeners.delete(listener)
+      },
+    }
+  },
 }))
 
 function setSyncStatus(status: { failed: boolean; synced: boolean }) {
@@ -141,6 +164,10 @@ afterEach(() => {
   mocks.isError = false
   mocks.syncStatus = { failed: false, synced: false }
   mocks.syncListeners.clear()
+  mocks.searchChanges = []
+  mocks.replacedSearchChanges = 0
+  mocks.deferSearchChanges = false
+  mocks.deferredSearchChanges = []
 })
 
 beforeEach(() => {
@@ -153,32 +180,79 @@ beforeEach(() => {
   })
 })
 
-function renderListPage(feedbackMessage = '') {
+/** Provides the session-level overview memory that pages expect. */
+function render(ui: React.ReactElement) {
+  const overviewSearch = { current: {} }
+  return renderWithoutSession(ui, {
+    wrapper: ({ children }) => (
+      <RecipeOverviewSearchContext.Provider value={overviewSearch}>
+        {children}
+      </RecipeOverviewSearchContext.Provider>
+    ),
+  })
+}
+
+function ListPageHarness({
+  initialSearch,
+}: {
+  initialSearch: RecipeOverviewSearch
+}) {
+  const [search, setSearch] = useState(initialSearch)
+  mocks.navigateExternally = setSearch
+  return (
+    <RecipesPage
+      onSearchChange={(next, options) => {
+        mocks.searchChanges.push(next)
+        if (options?.replace) mocks.replacedSearchChanges += 1
+        // Like the router, URL updates may arrive after later keystrokes.
+        if (mocks.deferSearchChanges)
+          mocks.deferredSearchChanges.push(() => setSearch(next))
+        else setSearch(next)
+      }}
+      scope={createRecipeScope('test-session')}
+      search={search}
+    />
+  )
+}
+
+function renderListPage(
+  feedbackMessage = '',
+  initialSearch: RecipeOverviewSearch = {},
+  overviewSearch: { current: RecipeOverviewSearch } = { current: {} },
+) {
   return render(
     <ChakraProvider value={defaultSystem}>
       <RecipeDraftContext.Provider value={{ current: null }}>
-        <RecipeFeedbackContext.Provider
-          value={{ message: feedbackMessage, setMessage: mocks.setFeedback }}
-        >
-          <RecipesPage scope={createRecipeScope('test-session')} />
-        </RecipeFeedbackContext.Provider>
+        <RecipeOverviewSearchContext.Provider value={overviewSearch}>
+          <RecipeFeedbackContext.Provider
+            value={{ message: feedbackMessage, setMessage: mocks.setFeedback }}
+          >
+            <ListPageHarness initialSearch={initialSearch} />
+          </RecipeFeedbackContext.Provider>
+        </RecipeOverviewSearchContext.Provider>
       </RecipeDraftContext.Provider>
     </ChakraProvider>,
   )
 }
 
-function renderEditorPage(recipeId?: string, draft: RecipeDraft | null = null) {
+function renderEditorPage(
+  recipeId?: string,
+  draft: RecipeDraft | null = null,
+  overviewSearch: { current: RecipeOverviewSearch } = { current: {} },
+) {
   return render(
     <ChakraProvider value={defaultSystem}>
       <RecipeDraftContext.Provider value={{ current: draft }}>
-        <RecipeFeedbackContext.Provider
-          value={{ message: '', setMessage: mocks.setFeedback }}
-        >
-          <RecipeEditorPage
-            recipeId={recipeId}
-            scope={createRecipeScope('test-session')}
-          />
-        </RecipeFeedbackContext.Provider>
+        <RecipeOverviewSearchContext.Provider value={overviewSearch}>
+          <RecipeFeedbackContext.Provider
+            value={{ message: '', setMessage: mocks.setFeedback }}
+          >
+            <RecipeEditorPage
+              recipeId={recipeId}
+              scope={createRecipeScope('test-session')}
+            />
+          </RecipeFeedbackContext.Provider>
+        </RecipeOverviewSearchContext.Provider>
       </RecipeDraftContext.Provider>
     </ChakraProvider>,
   )
@@ -204,17 +278,23 @@ async function selectRecipeAction(name: string) {
   await userEvent.click(within(menu).getByRole('menuitem', { name }))
 }
 
-function renderViewPage(recipeId = mocks.recipes[0].id, feedbackMessage = '') {
+function renderViewPage(
+  recipeId = mocks.recipes[0].id,
+  feedbackMessage = '',
+  overviewSearch: { current: RecipeOverviewSearch } = { current: {} },
+) {
   return render(
     <ChakraProvider value={defaultSystem}>
-      <RecipeFeedbackContext.Provider
-        value={{ message: feedbackMessage, setMessage: mocks.setFeedback }}
-      >
-        <RecipeViewPage
-          recipeId={recipeId}
-          scope={createRecipeScope('test-session')}
-        />
-      </RecipeFeedbackContext.Provider>
+      <RecipeOverviewSearchContext.Provider value={overviewSearch}>
+        <RecipeFeedbackContext.Provider
+          value={{ message: feedbackMessage, setMessage: mocks.setFeedback }}
+        >
+          <RecipeViewPage
+            recipeId={recipeId}
+            scope={createRecipeScope('test-session')}
+          />
+        </RecipeFeedbackContext.Provider>
+      </RecipeOverviewSearchContext.Provider>
     </ChakraProvider>,
   )
 }
@@ -280,12 +360,12 @@ describe('RecipesPage', () => {
     )
     expect(
       screen.getByRole('heading', {
-        name: 'Keine Rezepte entsprechen den Filtern.',
+        name: 'Keine passenden Rezepte gefunden.',
       }),
     ).toBeVisible()
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Alle Filter zurücksetzen' }),
+      screen.getByRole('button', { name: 'Suche und Filter zurücksetzen' }),
     )
     expect(screen.getByText('Suppe')).toBeVisible()
     expect(
@@ -767,6 +847,273 @@ describe('RecipesPage', () => {
     expect(screen.getByText('Unrated')).toBeVisible()
   })
 
+  it('writes applied filters and sort order to the URL but not drawer edits', async () => {
+    mocks.recipes = [
+      recipeWithDetails('a0000000-0000-4000-8000-000000000001', 'Suppe', {
+        category: '2',
+        rating: 2,
+        tags: ['vegan'],
+      }),
+    ]
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    )
+    renderListPage()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Sortieren' }))
+    await userEvent.click(
+      screen.getByRole('menuitemradio', { name: 'Titel (Z-A)' }),
+    )
+    expect(mocks.searchChanges).toEqual([{ sort: 'title-desc' }])
+
+    await userEvent.click(screen.getByRole('button', { name: 'Filter' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Suppen' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'vegan' }))
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Filter zurücksetzen' }),
+    )
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Suppen' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
+    expect(mocks.searchChanges).toHaveLength(1)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Filter' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Suppen' }))
+    await userEvent.click(
+      screen.getByRole('radio', { name: '4 Sterne oder höher' }),
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Filter anwenden' }),
+    )
+    expect(mocks.searchChanges.at(-1)).toEqual({
+      category: ['2'],
+      rating: 4,
+      sort: 'title-desc',
+    })
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Suche und Filter zurücksetzen' }),
+    )
+    expect(mocks.searchChanges.at(-1)).toEqual({ sort: 'title-desc' })
+    expect(screen.getByText('Suppe')).toBeVisible()
+  })
+
+  it('restores filters and sort order from the URL', async () => {
+    mocks.recipes = [
+      recipeWithDetails('a0000000-0000-4000-8000-000000000001', 'Alpha', {
+        category: '2',
+        rating: 5,
+      }),
+      recipeWithDetails('a0000000-0000-4000-8000-000000000002', 'Beta', {
+        category: '2',
+        rating: 4,
+      }),
+      recipeWithDetails('a0000000-0000-4000-8000-000000000003', 'Gamma', {
+        category: '1',
+        rating: 5,
+      }),
+    ]
+    renderListPage('', { category: ['2'], rating: 4, sort: 'title-desc' })
+
+    const tiles = screen.getAllByRole('listitem')
+    expect(tiles).toHaveLength(2)
+    expect(within(tiles[0]).getByText('Beta')).toBeVisible()
+    expect(within(tiles[1]).getByText('Alpha')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Filter (2)' })).toBeVisible()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Filter (2)' }))
+    expect(screen.getByRole('checkbox', { name: 'Suppen' })).toBeChecked()
+    expect(
+      screen.getByRole('radio', { name: '4 Sterne oder höher' }),
+    ).toBeChecked()
+    expect(mocks.searchChanges).toEqual([])
+  })
+
+  it('keeps an applied tag from the URL that no recipe has', async () => {
+    renderListPage('', { tag: ['unbekannt'] })
+
+    expect(
+      screen.getByRole('heading', {
+        name: 'Keine passenden Rezepte gefunden.',
+      }),
+    ).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Filter (1)' })).toBeVisible()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Filter (1)' }))
+    expect(screen.getByRole('checkbox', { name: 'unbekannt' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'vegan' })).not.toBeChecked()
+  })
+
+  it('searches recipes while typing and combines the search with filters and sorting', async () => {
+    mocks.recipes = [
+      recipeWithDetails('a0000000-0000-4000-8000-000000000001', 'Käsespätzle', {
+        category: '1',
+        ingredients: [{ name: 'Bergkäse', amount: null, unit: null }],
+      }),
+      recipeWithDetails('a0000000-0000-4000-8000-000000000002', 'Käsekuchen', {
+        category: '6',
+        preparations: '<p>Mit Zwiebeln servieren</p>',
+      }),
+      recipeWithDetails(
+        'a0000000-0000-4000-8000-000000000003',
+        'Zwiebelsuppe',
+        {
+          category: '2',
+          tags: ['käse'],
+        },
+      ),
+      recipeWithDetails(
+        'a0000000-0000-4000-8000-000000000004',
+        'Tomatensalat',
+        {
+          category: '3',
+        },
+      ),
+    ]
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    )
+    renderListPage()
+    const searchField = screen.getByRole('searchbox', {
+      name: 'Rezepte durchsuchen',
+    })
+    expect(
+      screen.queryByRole('button', { name: 'Suche leeren' }),
+    ).not.toBeInTheDocument()
+
+    await userEvent.type(searchField, 'KASE')
+    expect(screen.getByText('Käsespätzle')).toBeVisible()
+    expect(screen.getByText('Käsekuchen')).toBeVisible()
+    expect(screen.getByText('Zwiebelsuppe')).toBeVisible()
+    expect(screen.queryByText('Tomatensalat')).not.toBeInTheDocument()
+    expect(mocks.searchChanges.at(-1)).toEqual({ q: 'KASE' })
+    expect(mocks.replacedSearchChanges).toBe(mocks.searchChanges.length)
+
+    await userEvent.type(searchField, ' zwiebel')
+    expect(screen.getByText('Zwiebelsuppe')).toBeVisible()
+    expect(screen.queryByText('Käsekuchen')).not.toBeInTheDocument()
+    expect(screen.queryByText('Käsespätzle')).not.toBeInTheDocument()
+
+    await userEvent.clear(searchField)
+    await userEvent.type(searchField, 'käse')
+    await userEvent.click(screen.getByRole('button', { name: 'Sortieren' }))
+    await userEvent.click(
+      screen.getByRole('menuitemradio', { name: 'Titel (Z-A)' }),
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Filter' }))
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Weitere anzeigen' }),
+    )
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Kuchen' }))
+    await userEvent.click(
+      screen.getByRole('checkbox', { name: 'Hauptgerichte' }),
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Filter anwenden' }),
+    )
+    expect(mocks.searchChanges.at(-1)).toEqual({
+      category: ['6', '1'],
+      q: 'käse',
+      sort: 'title-desc',
+    })
+    expect(screen.getByRole('button', { name: 'Filter (2)' })).toBeVisible()
+    const tiles = screen.getAllByRole('listitem')
+    expect(tiles).toHaveLength(2)
+    expect(within(tiles[0]).getByText('Käsespätzle')).toBeVisible()
+    expect(within(tiles[1]).getByText('Käsekuchen')).toBeVisible()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Suche leeren' }))
+    expect(searchField).toHaveValue('')
+    expect(mocks.searchChanges.at(-1)).toEqual({
+      category: ['6', '1'],
+      sort: 'title-desc',
+    })
+    expect(screen.getAllByRole('listitem')).toHaveLength(2)
+    expect(screen.getByRole('button', { name: 'Filter (2)' })).toBeVisible()
+  })
+
+  it('keeps typed text while the URL catches up and follows external URL changes', async () => {
+    renderListPage()
+    const searchField = screen.getByRole('searchbox', {
+      name: 'Rezepte durchsuchen',
+    })
+
+    mocks.deferSearchChanges = true
+    await userEvent.type(searchField, 'suppe')
+    act(() => mocks.deferredSearchChanges.shift()?.())
+    act(() => mocks.deferredSearchChanges.shift()?.())
+    expect(searchField).toHaveValue('suppe')
+    act(() => mocks.deferredSearchChanges.forEach((apply) => apply()))
+    expect(searchField).toHaveValue('suppe')
+    mocks.deferSearchChanges = false
+
+    act(() => mocks.navigateExternally({ q: 'vegan' }))
+    expect(searchField).toHaveValue('vegan')
+    act(() => mocks.navigateExternally({}))
+    expect(searchField).toHaveValue('')
+    expect(screen.getAllByRole('listitem')).toHaveLength(2)
+  })
+
+  it('resets search and filters from the no-match state but keeps the sort order', async () => {
+    renderListPage('', { sort: 'title-desc', tag: ['vegan'] })
+
+    await userEvent.type(
+      screen.getByRole('searchbox', { name: 'Rezepte durchsuchen' }),
+      'nichts',
+    )
+    expect(
+      screen.getByRole('heading', {
+        name: 'Keine passenden Rezepte gefunden.',
+      }),
+    ).toBeVisible()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Suche und Filter zurücksetzen' }),
+    )
+    expect(mocks.searchChanges.at(-1)).toEqual({ sort: 'title-desc' })
+    expect(
+      screen.getByRole('searchbox', { name: 'Rezepte durchsuchen' }),
+    ).toHaveValue('')
+    expect(screen.getAllByRole('listitem')).toHaveLength(2)
+    expect(screen.getByRole('button', { name: 'Filter' })).toBeVisible()
+  })
+
+  it('pre-fills the search from the URL and searches stale recipes during a synchronization failure', () => {
+    mocks.syncStatus = { failed: true, synced: true }
+    mocks.recipes = [
+      recipeWithDetails(
+        'a0000000-0000-4000-8000-000000000001',
+        'Käsespätzle',
+        {},
+      ),
+      recipeWithDetails(
+        'a0000000-0000-4000-8000-000000000002',
+        'Tomatensalat',
+        {},
+      ),
+    ]
+    renderListPage('', { q: 'kase' })
+
+    expect(
+      screen.getByRole('searchbox', { name: 'Rezepte durchsuchen' }),
+    ).toHaveValue('kase')
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Rezepte werden gerade nicht synchronisiert.',
+    )
+    expect(screen.getByText('Käsespätzle')).toBeVisible()
+    expect(screen.queryByText('Tomatensalat')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Filter' })).toBeVisible()
+  })
+
   it('applies filter drafts together and resets them without changing applied filters', async () => {
     mocks.recipes = [
       recipeWithDetails('a0000000-0000-4000-8000-000000000001', 'Filtered', {
@@ -1164,18 +1511,26 @@ describe('RecipesPage', () => {
     expect(within(sortedRecipes[3]).getByText('Missing')).toBeVisible()
   })
 
-  it('places recipe creation after filtering and clears feedback on click', async () => {
+  it('places recipe creation after the overview controls and clears feedback on click', async () => {
     renderListPage('Previous save feedback')
 
     const createLink = screen.getByRole('link', { name: 'Rezept anlegen' })
+    const searchField = screen.getByRole('searchbox', {
+      name: 'Rezepte durchsuchen',
+    })
     const sortButton = screen.getByRole('button', { name: 'Sortieren' })
     const filterButton = screen.getByRole('button', { name: 'Filter' })
+    const toolbar = createLink.parentElement
+    const searchArea = [...(toolbar?.children ?? [])].find((child) =>
+      child.contains(searchField),
+    )
     expect(createLink).toHaveAttribute('href', '/new')
-    expect(createLink.parentElement).toBe(filterButton.parentElement)
+    expect(searchArea?.nextElementSibling).toBe(sortButton.parentElement)
     expect(sortButton.parentElement?.nextElementSibling).toBe(
       filterButton.parentElement,
     )
-    expect(filterButton.parentElement?.lastElementChild).toBe(createLink)
+    expect(filterButton.parentElement?.nextElementSibling).toBe(createLink)
+    expect(toolbar?.lastElementChild).toBe(createLink)
     expect(filterButton.parentElement).toHaveStyle({
       justifyContent: 'flex-end',
     })
@@ -1204,7 +1559,7 @@ describe('RecipesPage', () => {
     ).toHaveAttribute('aria-expanded', 'true')
     await userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
     expect(screen.getByRole('button', { name: 'Filter (1)' })).toBeVisible()
-    expect(createLink.parentElement?.lastElementChild).toBe(createLink)
+    expect(toolbar?.lastElementChild).toBe(createLink)
     createLink.addEventListener('click', (event) => event.preventDefault(), {
       once: true,
     })
@@ -1714,7 +2069,7 @@ describe('RecipesPage', () => {
     await waitFor(() =>
       expect(mocks.delete).toHaveBeenCalledWith(mocks.recipes[1].id),
     )
-    expect(mocks.navigate).toHaveBeenCalledWith({ to: '/' })
+    expect(mocks.navigate).toHaveBeenCalledWith({ to: '/', search: {} })
   })
 
   it('does not delete a recipe when its confirmation is cancelled', async () => {
@@ -1773,10 +2128,74 @@ describe('RecipesPage', () => {
       { action: 'keep' },
     )
     await waitFor(() =>
-      expect(mocks.navigate).toHaveBeenCalledWith({ to: '/' }),
+      expect(mocks.navigate).toHaveBeenCalledWith({ to: '/', search: {} }),
     )
     expect(mocks.setFeedback).toHaveBeenCalledWith(
       'Rezept erfolgreich gespeichert.',
+    )
+  })
+
+  it('returns to the overview with the selections remembered for the session', async () => {
+    mocks.delete.mockReturnValue({
+      isPersisted: { promise: Promise.resolve() },
+    })
+    mocks.create.mockResolvedValue(undefined)
+    const remembered = { tag: ['vegan'], sort: 'rating-desc' } as const
+    const overviewSearch: { current: RecipeOverviewSearch } = { current: {} }
+
+    // Each page creates its own recipe scope; only the session memory is shared.
+    const list = renderListPage(
+      '',
+      { tag: ['vegan'], sort: 'rating-desc' },
+      overviewSearch,
+    )
+    expect(overviewSearch.current).toEqual(remembered)
+    list.unmount()
+
+    const view = renderViewPage(mocks.recipes[1].id, '', overviewSearch)
+    expect(
+      await screen.findByRole('link', { name: 'Zurück zu den Rezepten' }),
+    ).toHaveAttribute(
+      'href',
+      `/?${new URLSearchParams({ tag: '["vegan"]', sort: '"rating-desc"' }).toString()}`,
+    )
+    await selectRecipeAction('Löschen')
+    await userEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Rezept endgültig löschen',
+      }),
+    )
+    await waitFor(() =>
+      expect(mocks.navigate).toHaveBeenCalledWith({
+        to: '/',
+        search: remembered,
+      }),
+    )
+    view.unmount()
+
+    mocks.navigate.mockClear()
+    const cancelled = renderEditorPage(undefined, null, overviewSearch)
+    await userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
+    expect(mocks.navigate).toHaveBeenCalledWith({
+      to: '/',
+      search: remembered,
+    })
+    cancelled.unmount()
+
+    mocks.navigate.mockClear()
+    renderEditorPage(undefined, null, overviewSearch)
+    await userEvent.type(
+      screen.getByRole('textbox', { name: /Rezeptname/ }),
+      'Neu',
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Rezept speichern' }),
+    )
+    await waitFor(() =>
+      expect(mocks.navigate).toHaveBeenCalledWith({
+        to: '/',
+        search: remembered,
+      }),
     )
   })
 
@@ -2465,7 +2884,7 @@ describe('RecipesPage', () => {
       screen.queryByText('Noch keine Rezepte vorhanden.'),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByText('Keine Rezepte entsprechen den Filtern.'),
+      screen.queryByText('Keine passenden Rezepte gefunden.'),
     ).not.toBeInTheDocument()
   })
 
@@ -2632,7 +3051,7 @@ describe('RecipesPage', () => {
       screen.queryByText('Noch keine Rezepte vorhanden.'),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByText('Keine Rezepte entsprechen den Filtern.'),
+      screen.queryByText('Keine passenden Rezepte gefunden.'),
     ).not.toBeInTheDocument()
   })
 })

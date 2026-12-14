@@ -54,7 +54,7 @@ difficulty.
 - **WHEN** a signed-in user opens the recipe list
 - **THEN** recipes are displayed in a tile view
 - **AND** no controls to switch layouts are displayed
-- **AND** filters are not retained after leaving the list
+- **AND** applied filters and the selected sort order are retained as described in "Keep overview selections in the URL"
 
 #### Scenario: Sort recipes
 
@@ -130,7 +130,8 @@ difficulty.
 #### Scenario: Create a recipe from the overview
 
 - **WHEN** a signed-in user views the overview controls
-- **THEN** the "Rezept anlegen" action appears to the right of the filter controls
+- **THEN** on wide displays the "Rezept anlegen" action appears to the right of the filter controls
+- **AND** on narrow displays it appears to the right of the search field, above the sort and filter controls
 - **AND** it opens the recipe creation form
 
 #### Scenario: Recipe details
@@ -693,7 +694,7 @@ from a previous session SHALL NOT be shown after the session changes.
 ### Requirement: Guide users through empty recipe lists
 
 The recipe overview SHALL present distinct illustrated states for an empty
-collection and for filters with no matches. Each state SHALL include a prominent
+collection and for filters or searches with no matches. Each state SHALL include a prominent
 terracotta-accented illustration, a heading, descriptive text, and a contextual
 action.
 
@@ -705,10 +706,10 @@ action.
 
 #### Scenario: No recipes match the filters
 
-- **WHEN** the user's recipes have loaded successfully, at least one recipe exists, and no recipes match the selected filters
-- **THEN** the overview explains that no recipes match the filters
-- **AND** its action clears all category, difficulty, rating, and tag filters
-- **AND** the recipe list reflects the cleared filters
+- **WHEN** the user's recipes have loaded successfully, at least one recipe exists, and no recipes match the selected filters and search
+- **THEN** the overview explains that no recipes match the search or filters
+- **AND** its action clears the search and all category, difficulty, rating, and tag filters
+- **AND** the recipe list reflects the cleared search and filters
 
 #### Scenario: Loading or synchronization failure
 
@@ -778,3 +779,143 @@ until synchronization has recovered.
 - **WHEN** synchronization fails after a recipe or sharing change was submitted
 - **THEN** the application does not start another blocked change or report an unconfirmed success
 - **AND** the outcome of the submitted change is reported according to its actual result
+
+### Requirement: Keep overview selections in the URL
+
+The recipe overview SHALL represent its applied category, difficulty,
+minimum-rating, and tag filters and its selected sort order in the URL, and
+SHALL restore them from the URL. Default selections SHALL be omitted from the
+URL. Unconfirmed filter drawer changes SHALL NOT change the URL.
+
+#### Scenario: Apply filters or sort
+
+- **WHEN** a user applies filters or chooses a sort order
+- **THEN** the overview URL reflects the applied filters and sort order
+- **AND** a new browser history entry is created
+
+#### Scenario: Default overview
+
+- **WHEN** no filter is applied and recipes are sorted by title in ascending order
+- **THEN** the overview URL contains no filter or sort parameters
+
+#### Scenario: Open an overview link
+
+- **WHEN** a signed-in user opens, reloads, bookmarks, or duplicates an overview URL with filter or sort parameters
+- **THEN** the overview shows the recipes of the current user with those filters and that sort order applied
+- **AND** the filter control shows the number of applied selections
+- **AND** opening the filter drawer shows those selections
+
+#### Scenario: Navigate through history
+
+- **WHEN** a user moves back or forward in the browser history between overview entries
+- **THEN** the overview shows the filters and sort order of that entry
+
+#### Scenario: Edit filters without applying them
+
+- **WHEN** a user changes or resets selections in the filter drawer without applying them
+- **THEN** the URL remains unchanged
+
+#### Scenario: Clear filters
+
+- **WHEN** a user applies cleared filters or clears them from the no-match state
+- **THEN** filter parameters are removed from the URL
+- **AND** the selected sort order is kept
+
+#### Scenario: Invalid parameters
+
+- **WHEN** the overview URL contains an unknown parameter value, such as an unknown category, difficulty, rating, or sort order
+- **THEN** that value is ignored and the overview loads without an error
+- **AND** the value is removed from the URL without adding a browser history entry
+
+#### Scenario: Tag that is not available
+
+- **WHEN** the overview URL filters by a tag that none of the user's recipes has
+- **THEN** the tag remains applied and selectable in the filter drawer
+- **AND** the no-match state is shown when no recipe matches
+
+#### Scenario: Return to the overview
+
+- **WHEN** a user returns to the overview from a recipe or recipe form using "Zurück zu den Rezepten", by saving or cancelling a new recipe, or after deleting a recipe
+- **THEN** the overview shows the filters and sort order last applied in the overview in the current tab and session
+- **AND** it shows the default overview when no selections were applied in the current tab and session
+
+#### Scenario: Another session in the same tab
+
+- **WHEN** a different user signs in in the same tab
+- **THEN** the overview selections of the previous session are not restored when returning to the overview
+
+### Requirement: Search recipes in the overview
+
+The recipe overview SHALL provide a search field that narrows the displayed
+recipes to those matching every entered word. A word SHALL match when it occurs
+in a recipe's title, subtitle, tags, or ingredient names, ignoring letter case
+and diacritics. The search SHALL combine with the applied filters and sort
+order and SHALL be kept in the overview URL.
+
+#### Scenario: Search field placement
+
+- **WHEN** a signed-in user views the overview controls
+- **THEN** a search field labeled "Rezepte durchsuchen" is shown in the overview toolbar together with the sort and filter controls
+- **AND** on narrow displays the search field shares its row with the "Rezept anlegen" action, above the sort and filter controls
+
+#### Scenario: Search while typing
+
+- **WHEN** a user enters text into the search field
+- **THEN** the displayed recipes are narrowed without a separate confirmation step
+
+#### Scenario: Several words
+
+- **WHEN** a user searches for several words separated by whitespace
+- **THEN** only recipes in which every word occurs are displayed
+- **AND** the words may occur in different fields of the recipe and in any order
+
+#### Scenario: Searched fields
+
+- **WHEN** a word occurs in a recipe's title, subtitle, a tag, or an ingredient name as a part of a word
+- **THEN** the recipe matches that word
+- **WHEN** a word occurs only in the recipe's preparation, source, ingredient amounts, or units
+- **THEN** the recipe does not match that word
+
+#### Scenario: Case and diacritics
+
+- **WHEN** a user searches for "kase" or "KÄSE"
+- **THEN** recipes containing "Käse" in a searched field match
+
+#### Scenario: Blank search
+
+- **WHEN** the search field is empty or contains only whitespace
+- **THEN** no search restriction is applied
+- **AND** the overview URL contains no search parameter
+
+#### Scenario: Clear the search
+
+- **WHEN** a search term is entered
+- **THEN** a clear action is shown in the search field
+- **WHEN** the user clears the search
+- **THEN** the search restriction is removed and the applied filters and sort order are kept
+
+#### Scenario: Combine search with filters and sorting
+
+- **WHEN** a search term and filters are applied
+- **THEN** only recipes matching both the search and every active filter group are displayed in the selected sort order
+- **AND** the filter control's count of applied selections does not include the search
+
+#### Scenario: Search in the URL
+
+- **WHEN** a user enters or changes a search term
+- **THEN** the overview URL contains the trimmed search term
+- **AND** typing replaces the current browser history entry instead of adding one per change
+- **WHEN** a signed-in user opens, reloads, or duplicates an overview URL with a search term
+- **THEN** the search field shows that term and the recipes are narrowed accordingly
+- **AND** returning to the overview as described in "Keep overview selections in the URL" restores the search term
+
+#### Scenario: Search during synchronization failures
+
+- **WHEN** synchronization fails and previously synchronized recipes are shown with a stale warning
+- **THEN** the user can still search those recipes
+
+#### Scenario: Long search terms
+
+- **WHEN** a search term from the URL or input exceeds 100 characters
+- **THEN** only its first 100 characters are used
+- **AND** the overview loads without an error
