@@ -54,7 +54,7 @@ difficulty.
 - **WHEN** a signed-in user opens the recipe list
 - **THEN** recipes are displayed in a tile view
 - **AND** no controls to switch layouts are displayed
-- **AND** filters are not retained after leaving the list
+- **AND** applied filters and the selected sort order are retained as described in "Keep overview selections in the URL"
 
 #### Scenario: Sort recipes
 
@@ -778,3 +778,67 @@ until synchronization has recovered.
 - **WHEN** synchronization fails after a recipe or sharing change was submitted
 - **THEN** the application does not start another blocked change or report an unconfirmed success
 - **AND** the outcome of the submitted change is reported according to its actual result
+
+### Requirement: Keep overview selections in the URL
+
+The recipe overview SHALL represent its applied category, difficulty,
+minimum-rating, and tag filters and its selected sort order in the URL, and
+SHALL restore them from the URL. Default selections SHALL be omitted from the
+URL. Unconfirmed filter drawer changes SHALL NOT change the URL.
+
+#### Scenario: Apply filters or sort
+
+- **WHEN** a user applies filters or chooses a sort order
+- **THEN** the overview URL reflects the applied filters and sort order
+- **AND** a new browser history entry is created
+
+#### Scenario: Default overview
+
+- **WHEN** no filter is applied and recipes are sorted by title in ascending order
+- **THEN** the overview URL contains no filter or sort parameters
+
+#### Scenario: Open an overview link
+
+- **WHEN** a signed-in user opens, reloads, bookmarks, or duplicates an overview URL with filter or sort parameters
+- **THEN** the overview shows the recipes of the current user with those filters and that sort order applied
+- **AND** the filter control shows the number of applied selections
+- **AND** opening the filter drawer shows those selections
+
+#### Scenario: Navigate through history
+
+- **WHEN** a user moves back or forward in the browser history between overview entries
+- **THEN** the overview shows the filters and sort order of that entry
+
+#### Scenario: Edit filters without applying them
+
+- **WHEN** a user changes or resets selections in the filter drawer without applying them
+- **THEN** the URL remains unchanged
+
+#### Scenario: Clear filters
+
+- **WHEN** a user applies cleared filters or clears them from the no-match state
+- **THEN** filter parameters are removed from the URL
+- **AND** the selected sort order is kept
+
+#### Scenario: Invalid parameters
+
+- **WHEN** the overview URL contains an unknown parameter value, such as an unknown category, difficulty, rating, or sort order
+- **THEN** that value is ignored and the overview loads without an error
+- **AND** the value is removed from the URL without adding a browser history entry
+
+#### Scenario: Tag that is not available
+
+- **WHEN** the overview URL filters by a tag that none of the user's recipes has
+- **THEN** the tag remains applied and selectable in the filter drawer
+- **AND** the no-match state is shown when no recipe matches
+
+#### Scenario: Return to the overview
+
+- **WHEN** a user returns to the overview from a recipe or recipe form using "Zurück zu den Rezepten", by saving or cancelling a new recipe, or after deleting a recipe
+- **THEN** the overview shows the filters and sort order last applied in the overview in the current tab and session
+- **AND** it shows the default overview when no selections were applied in the current tab and session
+
+#### Scenario: Another session in the same tab
+
+- **WHEN** a different user signs in in the same tab
+- **THEN** the overview selections of the previous session are not restored when returning to the overview
