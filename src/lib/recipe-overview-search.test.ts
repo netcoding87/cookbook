@@ -12,6 +12,7 @@ describe('recipe overview search', () => {
     const search = {
       category: ['1', '11'],
       difficulty: ['easy', 'hard'],
+      q: 'käse spätzle',
       rating: 4,
       sort: 'rating-desc',
       tag: ['vegan', 'schnell'],
@@ -24,6 +25,7 @@ describe('recipe overview search', () => {
       createRecipeOverviewSearch(
         getRecipeFilters(parsed),
         getRecipeSortOrder(parsed),
+        parsed.q,
       ),
     ).toEqual(search)
   })
@@ -86,6 +88,26 @@ describe('recipe overview search', () => {
     })
   })
 
+  it('trims the search term, limits it to 100 characters, and omits blanks', () => {
+    expect(parseRecipeOverviewSearch({ q: '  käse  ' })).toEqual({ q: 'käse' })
+    expect(parseRecipeOverviewSearch({ q: '   ' })).toEqual({})
+    expect(parseRecipeOverviewSearch({ q: '' })).toEqual({})
+    expect(parseRecipeOverviewSearch({ q: 'x'.repeat(150) })).toEqual({
+      q: 'x'.repeat(100),
+    })
+    expect(parseRecipeOverviewSearch({ q: `${'x'.repeat(99)} y` })).toEqual({
+      q: 'x'.repeat(99),
+    })
+  })
+
+  it('ignores non-string search terms except numbers', () => {
+    expect(parseRecipeOverviewSearch({ q: ['käse'] })).toEqual({})
+    expect(parseRecipeOverviewSearch({ q: { term: 'käse' } })).toEqual({})
+    expect(parseRecipeOverviewSearch({ q: null })).toEqual({})
+    expect(parseRecipeOverviewSearch({ q: true })).toEqual({})
+    expect(parseRecipeOverviewSearch({ q: 1990 })).toEqual({ q: '1990' })
+  })
+
   it('keeps tags that no recipe currently has and removes duplicates', () => {
     expect(
       parseRecipeOverviewSearch({ tag: ['unknown-tag', 'unknown-tag'] }),
@@ -97,6 +119,7 @@ describe('recipe overview search', () => {
       category: ['999'],
       difficulty: ['impossible'],
       rating: 9,
+      q: ['käse'],
       sort: 'bogus',
       tag: ['unbekannt'],
     }
@@ -106,6 +129,7 @@ describe('recipe overview search', () => {
     expect(merged).toStrictEqual({
       category: undefined,
       difficulty: undefined,
+      q: undefined,
       rating: undefined,
       sort: undefined,
       tag: ['unbekannt'],

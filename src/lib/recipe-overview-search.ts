@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { difficultyLabels, recipeCategories } from '@/lib/recipe-options'
+import { recipeSearchMaxLength } from '@/lib/recipe-search'
 
 export const recipeSortOrders = [
   'title-asc',
@@ -19,6 +20,7 @@ export const defaultRecipeSortOrder: RecipeSortOrder = 'title-asc'
 export type RecipeOverviewSearch = {
   category?: Array<string>
   difficulty?: Array<string>
+  q?: string
   rating?: number
   sort?: RecipeSortOrder
   tag?: Array<string>
@@ -27,6 +29,7 @@ export type RecipeOverviewSearch = {
 export const recipeOverviewSearchDefaults = {
   category: [],
   difficulty: [],
+  q: '',
   sort: defaultRecipeSortOrder,
   tag: [],
 } satisfies RecipeOverviewSearch
@@ -64,6 +67,12 @@ function parseList(
   return values
 }
 
+function parseQuery(value: unknown) {
+  const parsed = listItemSchema.safeParse(value)
+  if (!parsed.success) return ''
+  return parsed.data.trim().slice(0, recipeSearchMaxLength).trim()
+}
+
 /**
  * Parses overview search parameters tolerantly: invalid or unknown values are
  * dropped field by field instead of failing, and defaults are omitted.
@@ -80,9 +89,11 @@ export function parseRecipeOverviewSearch(
       ? ratingSchema.safeParse(search.rating)
       : null
   const sort = sortSchema.safeParse(search.sort)
+  const query = parseQuery(search.q)
 
   if (category.length) result.category = category
   if (difficulty.length) result.difficulty = difficulty
+  if (query) result.q = query
   if (rating?.success) result.rating = rating.data
   if (sort.success && sort.data !== defaultRecipeSortOrder)
     result.sort = sort.data
@@ -102,6 +113,7 @@ export function validateRecipeOverviewSearch(
   return {
     category: undefined,
     difficulty: undefined,
+    q: undefined,
     rating: undefined,
     sort: undefined,
     tag: undefined,
@@ -127,10 +139,12 @@ export function getRecipeSortOrder(
 export function createRecipeOverviewSearch(
   filters: RecipeFilters,
   sortOrder: RecipeSortOrder,
+  query = '',
 ): RecipeOverviewSearch {
   return parseRecipeOverviewSearch({
     category: filters.categories,
     difficulty: filters.difficulties,
+    q: query,
     rating: filters.minimumRating || undefined,
     sort: sortOrder,
     tag: filters.tags,

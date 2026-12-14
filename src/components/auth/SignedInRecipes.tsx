@@ -14,8 +14,8 @@ export function SignedInRecipes() {
   if (!scope) return <Loading />
   return (
     <RecipesPage
-      onSearchChange={(next: RecipeOverviewSearch) => {
-        void navigate({ search: next })
+      onSearchChange={(next: RecipeOverviewSearch, options) => {
+        void navigate({ replace: options?.replace, search: next })
       }}
       scope={scope}
       search={search}

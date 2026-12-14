@@ -81,9 +81,10 @@ filtering itself is synchronous and cheap.
 
 Place a Chakra `InputGroup` with a search icon start element and a clear
 `CloseButton` end element (shown only with a term) in the overview toolbar.
-On `md` and up it sits in the toolbar row before "Sortieren"; on narrow
-displays the toolbar wraps into a full-width search row above the existing
-sort/filter row. The search is not counted in the filter badge because it is
+The toolbar is a CSS grid with named areas. On `md` and up, search, sort,
+filter, and "Rezept anlegen" share one row; on narrow displays the search
+field and the compact "Rezept anlegen" button form the first row and sort and
+filter the second, keeping the primary actions within reach above the list. The search is not counted in the filter badge because it is
 visible in the toolbar.
 
 ### No-match state

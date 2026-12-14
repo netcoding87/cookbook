@@ -1,4 +1,10 @@
-import { useContext, useEffect, useState, useSyncExternalStore } from 'react'
+import {
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import {
   Alert,
   Badge,
@@ -8,7 +14,10 @@ import {
   CloseButton,
   Container,
   Drawer,
+  Grid,
   Image,
+  Input,
+  InputGroup,
   Menu,
   Portal,
   RadioGroup,
@@ -25,6 +34,7 @@ import {
   LuImage,
   LuImageOff,
   LuPlus,
+  LuSearch,
   LuStar,
 } from 'react-icons/lu'
 import { RecipeEmptyState } from './RecipeEmptyState'
@@ -48,6 +58,10 @@ import {
   getRecipeFilters,
   getRecipeSortOrder,
 } from '@/lib/recipe-overview-search'
+import {
+  createRecipeSearchMatcher,
+  recipeSearchMaxLength,
+} from '@/lib/recipe-search'
 
 function getCategoryAndDescendantIds(categoryId: string) {
   const categoryIds = new Set([categoryId])
@@ -191,7 +205,10 @@ export function RecipesPage({
   scope,
   search,
 }: {
-  onSearchChange: (search: RecipeOverviewSearch) => void
+  onSearchChange: (
+    search: RecipeOverviewSearch,
+    options?: { replace?: boolean },
+  ) => void
   scope: RecipeScope
   search: RecipeOverviewSearch
 }) {
@@ -215,6 +232,20 @@ export function RecipesPage({
   }, [overviewSearchMemory, search])
   const sortOrder = getRecipeSortOrder(search)
   const appliedFilters = getRecipeFilters(search)
+  const urlQuery = search.q ?? ''
+  const [searchInput, setSearchInput] = useState(urlQuery)
+  // Terms this page wrote to the URL that the router may not have caught up
+  // with yet; any other URL term comes from outside (history navigation).
+  const pendingQueries = useRef(new Set<string>())
+  useEffect(() => {
+    const pending = pendingQueries.current
+    if (pending.has(urlQuery)) {
+      if ([...pending].at(-1) === urlQuery) pending.clear()
+      return
+    }
+    pending.clear()
+    setSearchInput(urlQuery)
+  }, [urlQuery])
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [draftFilters, setDraftFilters] = useState<RecipeFilters>(emptyFilters)
   const [categoriesExpanded, setCategoriesExpanded] = useState(false)
@@ -245,8 +276,10 @@ export function RecipesPage({
       ...getCategoryAndDescendantIds(id),
     ]),
   )
+  const matchesSearch = createRecipeSearchMatcher(searchInput)
   const visibleRecipes = recipes.filter(
     (recipe) =>
+      matchesSearch(recipe) &&
       (appliedFilters.categories.length === 0 ||
         matchingCategoryIds.has(recipe.category ?? '')) &&
       (appliedFilters.difficulties.length === 0 ||
@@ -261,12 +294,33 @@ export function RecipesPage({
   )
 
   function applyFilters(filters: RecipeFilters) {
-    onSearchChange(createRecipeOverviewSearch(filters, sortOrder))
+    writeSearch(createRecipeOverviewSearch(filters, sortOrder, searchInput))
   }
 
-  function resetFilters() {
-    applyFilters(emptyFilters)
+  function writeSearch(
+    next: RecipeOverviewSearch,
+    options?: { replace?: boolean },
+  ) {
+    const pending = pendingQueries.current
+    const query = next.q ?? ''
+    if (query !== urlQuery) {
+      pending.delete(query)
+      pending.add(query)
+    }
+    onSearchChange(next, options)
+  }
+
+  function changeSearch(query: string) {
+    setSearchInput(query)
+    writeSearch(createRecipeOverviewSearch(appliedFilters, sortOrder, query), {
+      replace: true,
+    })
+  }
+
+  function resetSearchAndFilters() {
+    setSearchInput('')
     setDraftFilters(emptyFilters)
+    writeSearch(createRecipeOverviewSearch(emptyFilters, sortOrder))
   }
 
   function resetDraftFilters() {
@@ -279,17 +333,49 @@ export function RecipesPage({
         {feedback.message && <Text role="status">{feedback.message}</Text>}
         <Box as="section">
           <Stack borderBottomWidth="1px" gap={0} mb={4}>
-            <Stack
+            <Grid
               alignItems="center"
-              direction="row"
-              gap={0}
-              justifyContent="space-between"
+              columnGap={{ base: 4, md: 2 }}
               py={3}
+              rowGap={3}
+              templateAreas={{
+                base: '"search search create" "sort filter filter"',
+                md: '"search sort filter create"',
+              }}
+              templateColumns={{
+                base: 'minmax(0, 1fr) auto auto',
+                md: 'minmax(0, 1fr) auto auto auto',
+              }}
             >
-              <Stack alignItems="center" direction="row">
+              <Box gridArea="search" maxW={{ md: 'sm' }}>
+                <InputGroup
+                  endElement={
+                    searchInput ? (
+                      <CloseButton
+                        aria-label="Suche leeren"
+                        me="-2"
+                        onClick={() => changeSearch('')}
+                        size="xs"
+                      />
+                    ) : undefined
+                  }
+                  startElement={<LuSearch aria-hidden="true" />}
+                >
+                  <Input
+                    aria-label="Rezepte durchsuchen"
+                    maxLength={recipeSearchMaxLength}
+                    onChange={(event) => changeSearch(event.target.value)}
+                    placeholder="Rezepte durchsuchen"
+                    size={{ base: 'sm', md: 'md' }}
+                    type="search"
+                    value={searchInput}
+                  />
+                </InputGroup>
+              </Box>
+              <Stack alignItems="center" direction="row" gridArea="sort">
                 <Menu.Root positioning={{ placement: 'bottom-end' }}>
                   <Menu.Trigger asChild>
-                    <Button minH={11} px={{ base: 2, md: 4 }} variant="plain">
+                    <Button px={{ base: 2, md: 4 }} variant="plain">
                       Sortieren
                       <LuChevronDown aria-hidden="true" />
                     </Button>
@@ -303,10 +389,11 @@ export function RecipesPage({
                               (option) => option.value === value,
                             )
                             if (selected && selected.value !== sortOrder)
-                              onSearchChange(
+                              writeSearch(
                                 createRecipeOverviewSearch(
                                   appliedFilters,
                                   selected.value,
+                                  searchInput,
                                 ),
                               )
                           }}
@@ -327,7 +414,7 @@ export function RecipesPage({
               <Stack
                 alignItems="center"
                 direction="row"
-                gap={{ base: 0, md: 2 }}
+                gridArea="filter"
                 justifyContent="flex-end"
               >
                 <Drawer.Root
@@ -344,7 +431,6 @@ export function RecipesPage({
                   <Drawer.Trigger asChild>
                     <Button
                       aria-expanded={filtersOpen}
-                      minH={11}
                       px={{ base: 2, md: 4 }}
                       variant="plain"
                     >
@@ -600,31 +686,37 @@ export function RecipesPage({
                     </Drawer.Positioner>
                   </Portal>
                 </Drawer.Root>
-                <Button asChild minH={11} minW={11} px={{ base: 0, md: 4 }}>
-                  <RouterLink
-                    aria-disabled={createDisabled}
-                    aria-label="Rezept anlegen"
-                    data-disabled={createDisabled ? '' : undefined}
-                    onClick={(event) => {
-                      if (createDisabled) {
-                        event.preventDefault()
-                        return
-                      }
-                      feedback.setMessage('')
-                    }}
-                    tabIndex={createDisabled ? -1 : undefined}
-                    to="/new"
-                  >
-                    <Box as="span" hideFrom="md">
-                      <LuPlus aria-hidden="true" />
-                    </Box>
-                    <Box as="span" hideBelow="md">
-                      Rezept anlegen
-                    </Box>
-                  </RouterLink>
-                </Button>
               </Stack>
-            </Stack>
+              <Button
+                asChild
+                gridArea="create"
+                justifySelf="end"
+                px={{ base: 0, md: 4 }}
+                size={{ base: 'sm', md: 'md' }}
+              >
+                <RouterLink
+                  aria-disabled={createDisabled}
+                  aria-label="Rezept anlegen"
+                  data-disabled={createDisabled ? '' : undefined}
+                  onClick={(event) => {
+                    if (createDisabled) {
+                      event.preventDefault()
+                      return
+                    }
+                    feedback.setMessage('')
+                  }}
+                  tabIndex={createDisabled ? -1 : undefined}
+                  to="/new"
+                >
+                  <Box as="span" hideFrom="md">
+                    <LuPlus aria-hidden="true" />
+                  </Box>
+                  <Box as="span" hideBelow="md">
+                    Rezept anlegen
+                  </Box>
+                </RouterLink>
+              </Button>
+            </Grid>
           </Stack>
           {isLoading && !syncFailed && <Text>Rezepte werden geladen …</Text>}
           {showStaleRecipes && (
@@ -670,13 +762,13 @@ export function RecipesPage({
             visibleRecipes.length === 0 && (
               <RecipeEmptyState
                 action={
-                  <Button onClick={resetFilters}>
-                    Alle Filter zurücksetzen
+                  <Button onClick={resetSearchAndFilters}>
+                    Suche und Filter zurücksetzen
                   </Button>
                 }
-                description="Passe deine Filter an oder setze sie zurück, um wieder Rezepte zu sehen."
+                description="Passe deine Suche oder Filter an oder setze sie zurück, um wieder Rezepte zu sehen."
                 illustration="/illustrations/no-results.svg"
-                title="Keine Rezepte entsprechen den Filtern."
+                title="Keine passenden Rezepte gefunden."
               />
             )}
           <SimpleGrid
