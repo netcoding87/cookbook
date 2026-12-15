@@ -64,6 +64,13 @@ dependencies, commands, or conventions change.
   the database, never over HTTP, and keep links and share tokens out of logs,
   recipe fields, and URLs. Share links of other instances go through the
   JSON-LD page import and never become the recipe source.
+- The photo import is optional and enabled only by the `RECIPE_VISION_*`
+  configuration. It sends one downscaled, metadata-free photo to a generic
+  OpenAI-compatible chat completions endpoint and maps the validated answer
+  through `ImportedRecipe`. Never store or log the photo or recognized text,
+  and never use the photo as the recipe image. The configured recognition
+  endpoint is operator configuration and is the only external request that
+  does not go through `safeFetch`; every user-supplied URL still must.
 - Shared recipe pages publish schema.org `Recipe` JSON-LD built by
   `src/lib/recipe-structured-data.ts`; keep it to content visible on the
   shared page and serialize it with `serializeJsonLd`.

@@ -301,6 +301,9 @@ describe('session recipe scopes', () => {
     await expect(
       scope.importRecipe('https://example.com/rezept'),
     ).rejects.toThrow('Rezepte werden gerade nicht synchronisiert.')
+    await expect(
+      scope.importRecipePhoto(new Blob(['photo'], { type: 'image/jpeg' })),
+    ).rejects.toThrow('Rezepte werden gerade nicht synchronisiert.')
     expect(fetchMock.mock.calls.length).toBe(mutationCalls)
     await scope.dispose()
     await ready
@@ -406,6 +409,72 @@ describe('session recipe scopes', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response))
     const scope = createRecipeScope('session-a')
     await expect(scope.importRecipe('https://example.com/x')).rejects.toThrow(
+      message,
+    )
+    await scope.dispose()
+  })
+
+  it('sends a photo import as multipart form data', async () => {
+    const recipe = {
+      name: 'Apfelkuchen',
+      subtitle: null,
+      tags: [],
+      category: null,
+      rating: null,
+      difficulty: null,
+      servings: null,
+      preparationTime: null,
+      cookingTime: null,
+      restTime: null,
+      ingredients: [],
+      preparations: null,
+      source: null,
+    }
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify({ recipe })))
+    vi.stubGlobal('fetch', fetchMock)
+    const scope = createRecipeScope('session-a')
+    const photo = new Blob(['photo'], { type: 'image/jpeg' })
+
+    await expect(scope.importRecipePhoto(photo)).resolves.toEqual({ recipe })
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe('/api/recipe-photo-import')
+    expect(init).toMatchObject({
+      method: 'POST',
+      cache: 'no-store',
+      headers: { 'X-Cookbook-Session': 'session-a' },
+    })
+    expect(init.headers).not.toHaveProperty('Content-Type')
+    const body = init.body as FormData
+    expect(body.getAll('photo')).toHaveLength(1)
+    expect((body.get('photo') as File).name).toBe('photo.jpg')
+    await scope.dispose()
+  })
+
+  it.each([
+    ['no-recipe', 422, 'Auf dem Foto wurde kein Rezept erkannt.'],
+    [
+      'recognition-unavailable',
+      502,
+      'Die Rezepterkennung ist gerade nicht verfügbar. Bitte versuche es später erneut.',
+    ],
+    [
+      'invalid-image',
+      400,
+      'Dieses Foto kann nicht verwendet werden. Bitte wähle ein anderes Foto.',
+    ],
+  ])('reports the photo import failure %s', async (code, status, message) => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          new Response(JSON.stringify({ code, error: 'x' }), { status }),
+        ),
+    )
+    const scope = createRecipeScope('session-a')
+    await expect(scope.importRecipePhoto(new Blob(['x']))).rejects.toThrow(
       message,
     )
     await scope.dispose()

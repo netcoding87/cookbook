@@ -1,6 +1,7 @@
 import { Parser } from 'htmlparser2'
 import { formatIsoDuration } from './duration'
 import { parseIngredient } from './ingredients'
+import { escapeHtml, orderedStepList } from './preparation-html'
 import { isShareLinkPath } from './share-link'
 import type { JsonLdNode } from './json-ld'
 import type { ImportedRecipe } from './model'
@@ -35,13 +36,6 @@ export function plainText(value: unknown): string {
     .join('\n')
 }
 
-function escapeHtml(value: string) {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-}
-
 function asArray(value: unknown): Array<unknown> {
   if (value == null) return []
   return Array.isArray(value) ? value : [value]
@@ -73,12 +67,6 @@ function stepText(value: unknown) {
   return plainText(step.text) || plainText(step.name)
 }
 
-function list(steps: Array<string>) {
-  return steps.length
-    ? `<ol>${steps.map((step) => `<li>${escapeHtml(step).replace(/\n/g, '<br>')}</li>`).join('')}</ol>`
-    : ''
-}
-
 function preparationsFrom(value: unknown): string | null {
   if (typeof value === 'string') {
     const text = plainText(value)
@@ -98,12 +86,12 @@ function preparationsFrom(value: unknown): string | null {
       item !== null &&
       hasType(item as JsonLdNode, 'HowToSection')
     ) {
-      html += list(steps)
+      html += orderedStepList(steps)
       steps = []
       const section = item as JsonLdNode
       const name = plainText(section.name).replace(/\n/g, ' ')
       if (name) html += `<p><strong>${escapeHtml(name)}</strong></p>`
-      html += list(
+      html += orderedStepList(
         asArray(section.itemListElement).map(stepText).filter(Boolean),
       )
       continue
@@ -111,7 +99,7 @@ function preparationsFrom(value: unknown): string | null {
     const text = stepText(item)
     if (text) steps.push(text)
   }
-  html += list(steps)
+  html += orderedStepList(steps)
   return html || null
 }
 

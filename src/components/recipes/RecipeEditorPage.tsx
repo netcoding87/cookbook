@@ -13,9 +13,11 @@ import { ErrorState } from '@/components/ErrorState'
 import { initialRecipeSyncStatus } from '@/db/collections'
 
 export function RecipeEditorPage({
+  photoImportEnabled = false,
   recipeId,
   scope,
 }: {
+  photoImportEnabled?: boolean
   recipeId?: string
   scope: RecipeScope
 }) {
@@ -138,6 +140,7 @@ export function RecipeEditorPage({
         <Stack gap={4} mb={6}>
           <RecipeImportSection
             onImported={() => setFormKey((key) => key + 1)}
+            photoImportEnabled={photoImportEnabled}
             scope={scope}
           />
           <Separator aria-hidden="true" />

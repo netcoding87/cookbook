@@ -19,10 +19,13 @@ import {
 import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { RecipeDraftContext } from './RecipeDraftContext'
 import { RecipeFeedbackContext } from './RecipeFeedbackContext'
+import { RecipePhotoImportDialog } from './RecipePhotoImport'
 import { storeImportedRecipeDraft } from './importedRecipeDraft'
 import type { RecipeScope } from '@/db/collections'
+import type { RecipeImportResult } from '@/lib/recipe-import/model'
 import { initialRecipeSyncStatus, syncBlockedMessage } from '@/db/collections'
 import { parseImportUrl } from '@/lib/recipe-import/link'
+import { downscalePhoto } from '@/lib/recipe-import/photo-downscale'
 import {
   RecipeImportError,
   recipeImportErrorMessages,
@@ -30,7 +33,7 @@ import {
 
 type ImportOutcome = 'imported' | 'declined' | 'failed'
 
-/** Runs a link import and stores the result as the new-recipe draft. */
+/** Runs a link or photo import and stores the result as the new-recipe draft. */
 export function useRecipeImport(scope: RecipeScope, onImported: () => void) {
   const cache = useContext(RecipeDraftContext)
   const feedback = useContext(RecipeFeedbackContext)
@@ -44,12 +47,9 @@ export function useRecipeImport(scope: RecipeScope, onImported: () => void) {
     () => initialRecipeSyncStatus.failed,
   )
 
-  async function run(link: string): Promise<ImportOutcome> {
-    if (running.current) return 'failed'
-    if (!parseImportUrl(link)) {
-      setError(recipeImportErrorMessages['invalid-url'])
-      return 'failed'
-    }
+  async function execute(
+    load: () => Promise<RecipeImportResult>,
+  ): Promise<ImportOutcome> {
     if (scope.getSyncStatus().failed) {
       setError(syncBlockedMessage)
       return 'failed'
@@ -58,7 +58,7 @@ export function useRecipeImport(scope: RecipeScope, onImported: () => void) {
     setPending(true)
     setError('')
     try {
-      const result = await scope.importRecipe(link.trim())
+      const result = await load()
       if (scope.getSyncStatus().failed) {
         setError(syncBlockedMessage)
         return 'failed'
@@ -81,7 +81,25 @@ export function useRecipeImport(scope: RecipeScope, onImported: () => void) {
     }
   }
 
-  return { error, pending, run, setError, syncFailed }
+  /** Imports a recipe from a link. */
+  async function run(link: string): Promise<ImportOutcome> {
+    if (running.current) return 'failed'
+    if (!parseImportUrl(link)) {
+      setError(recipeImportErrorMessages['invalid-url'])
+      return 'failed'
+    }
+    return execute(() => scope.importRecipe(link.trim()))
+  }
+
+  /** Downscales a photo in the browser and imports the recognized recipe. */
+  async function runPhoto(photo: Blob): Promise<ImportOutcome> {
+    if (running.current) return 'failed'
+    return execute(async () =>
+      scope.importRecipePhoto(await downscalePhoto(photo)),
+    )
+  }
+
+  return { error, pending, run, runPhoto, setError, syncFailed }
 }
 
 type FormProps = {
@@ -161,6 +179,7 @@ function shareLinkFor(token: string) {
 
 type SectionProps = {
   onImported: () => void
+  photoImportEnabled?: boolean
   scope: RecipeScope
 }
 
@@ -169,15 +188,21 @@ type SectionProps = {
  * dialog that closes after a successful import. A share token passed in
  * history state by the shared-recipe page is imported once automatically.
  */
-export function RecipeImportSection({ onImported, scope }: SectionProps) {
+export function RecipeImportSection({
+  onImported,
+  photoImportEnabled = false,
+  scope,
+}: SectionProps) {
   const navigate = useNavigate()
   const stateToken = useRouterState({
     select: (state) => state.location.state.importShareToken,
   })
   const [open, setOpen] = useState(false)
+  const [photoOpen, setPhotoOpen] = useState(false)
   const [url, setUrl] = useState('')
   const recipeImport = useRecipeImport(scope, () => {
     setOpen(false)
+    setPhotoOpen(false)
     onImported()
   })
   const { error, pending, run, setError } = recipeImport
@@ -248,7 +273,33 @@ export function RecipeImportSection({ onImported, scope }: SectionProps) {
             Aus Link importieren
           </button>
         </Link>
+        {photoImportEnabled && (
+          <>
+            {' oder '}
+            <Link asChild color="fg.info" textDecoration="underline">
+              <button
+                aria-haspopup="dialog"
+                disabled={pending}
+                onClick={() => {
+                  setShareToken(null)
+                  setError('')
+                  setPhotoOpen(true)
+                }}
+                type="button"
+              >
+                Foto scannen
+              </button>
+            </Link>
+          </>
+        )}
       </Text>
+      {photoImportEnabled && (
+        <RecipePhotoImportDialog
+          onOpenChange={setPhotoOpen}
+          open={photoOpen}
+          recipeImport={recipeImport}
+        />
+      )}
       <Dialog.Root
         closeOnEscape={!pending}
         closeOnInteractOutside={!pending}

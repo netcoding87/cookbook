@@ -192,6 +192,37 @@ export function createRecipeScope(sessionId: string) {
     }),
   )
 
+  async function postRecipeImport(
+    endpoint: string,
+    init: { headers?: Record<string, string>; body: BodyInit },
+  ): Promise<RecipeImportResult> {
+    if (syncStatus.failed) throw new Error(syncBlockedMessage)
+    let response: Response
+    try {
+      response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { ...init.headers, 'X-Cookbook-Session': sessionId },
+        body: init.body,
+        signal: abortController.signal,
+        cache: 'no-store',
+      })
+    } catch {
+      throw new RecipeImportError('unexpected')
+    }
+    const data: unknown = await response.json().catch(() => null)
+    if (abortController.signal.aborted)
+      throw new Error('Die Sitzung wurde beendet.')
+    if (!response.ok) {
+      const failure = recipeImportFailureSchema.safeParse(data)
+      throw new RecipeImportError(
+        failure.success ? failure.data.code : 'unexpected',
+      )
+    }
+    const result = recipeImportResultSchema.safeParse(data)
+    if (!result.success) throw new RecipeImportError('unexpected')
+    return result.data
+  }
+
   return {
     collection,
     getRecipeShare: async (id: string) => {
@@ -228,35 +259,15 @@ export function createRecipeScope(sessionId: string) {
         throw new Error('Die Sitzung wurde beendet.')
       return shareStateSchema.parse(data)
     },
-    importRecipe: async (link: string): Promise<RecipeImportResult> => {
-      if (syncStatus.failed) throw new Error(syncBlockedMessage)
-      let response: Response
-      try {
-        response = await fetch('/api/recipe-import', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Cookbook-Session': sessionId,
-          },
-          body: JSON.stringify({ url: link }),
-          signal: abortController.signal,
-          cache: 'no-store',
-        })
-      } catch {
-        throw new RecipeImportError('unexpected')
-      }
-      const data: unknown = await response.json().catch(() => null)
-      if (abortController.signal.aborted)
-        throw new Error('Die Sitzung wurde beendet.')
-      if (!response.ok) {
-        const failure = recipeImportFailureSchema.safeParse(data)
-        throw new RecipeImportError(
-          failure.success ? failure.data.code : 'unexpected',
-        )
-      }
-      const result = recipeImportResultSchema.safeParse(data)
-      if (!result.success) throw new RecipeImportError('unexpected')
-      return result.data
+    importRecipe: (link: string) =>
+      postRecipeImport('/api/recipe-import', {
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: link }),
+      }),
+    importRecipePhoto: (photo: Blob) => {
+      const body = new FormData()
+      body.set('photo', photo, 'photo.jpg')
+      return postRecipeImport('/api/recipe-photo-import', { body })
     },
     loadRecipe: async (id: string) => {
       const recipeUrl = new URL('/api/recipes', window.location.origin)

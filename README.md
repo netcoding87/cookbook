@@ -150,8 +150,9 @@ and do not cache shared pages or API responses.
 ### Importing recipes
 
 On the **Rezept anlegen** page, choose **Aus Link importieren** above the form
-and enter a link in the dialog. The import is not offered when editing an existing recipe.
-Supported sources are:
+and enter a link in the dialog, or **Foto scannen** to import a photo (see
+[Importing from a photo](#importing-from-a-photo)). The import is not offered
+when editing an existing recipe. Supported link sources are:
 
 - Share links of this Cookbook instance, read directly from the database. The
   copy keeps the recipe content, tags, category, difficulty, and image, but not
@@ -191,6 +192,38 @@ documentation, NAT64, or IPv4-mapped. Each user can start ten imports per ten
 minutes; this in-memory limit is local to one application instance and resets
 on restart. Import logs contain only the failure kind, never the link or a
 share token.
+
+#### Importing from a photo
+
+When a recognition service is configured (see
+[Photo recognition](#photo-recognition)), the import line also offers **Foto
+scannen**. Its dialog offers **Foto aufnehmen**, which opens the device camera,
+and **Foto auswählen**, which opens the file or photo library picker; on devices
+without a camera both open the picker. One photo is imported per scan.
+
+The browser decodes the photo, applies its orientation, and sends a JPEG of at
+most 2048 px on the long edge, which also converts formats such as HEIC and
+drops EXIF data. The server re-encodes it to at most 1568 px without any
+metadata and sends it to the configured OpenAI-compatible service, which
+returns structured recipe data. If the photo shows several recipes, the most
+complete one is imported. Text keeps the photo's language. Ingredient lines and
+durations go through the same parsing as link imports; source, category,
+difficulty, rating, tags, and the image stay empty, so a photo import also
+removes an image the form had. Text in the photo is treated as recipe content
+only, and the result is validated and sanitized like any other import.
+
+The photo is used only for recognition: it is not stored, not used as the
+recipe image, and neither the photo nor the recognized text is logged. The
+dialog tells users that the photo is sent to a recognition service. The result
+fills the form like a link import, with the same replace and confirmation
+rules. Unsupported photos, photos without a recognizable recipe, an unavailable
+service, and exceeded limits are reported inline in the dialog, which stays
+open for another photo.
+
+Each user can start five photo imports per ten minutes, and all users together
+`RECIPE_PHOTO_IMPORT_DAILY_LIMIT` per day (default 100). These in-memory limits
+are separate from the link import limit, local to one application instance,
+and reset on restart. Requests beyond a limit never reach the service.
 
 ### Printing and PDF
 
@@ -407,6 +440,34 @@ credentials contain URL-reserved characters.
 | `SMTP_PASSWORD`      | SMTP authentication password                                     |
 | `SMTP_FROM`          | Sender address for authentication and account emails             |
 
+#### Photo recognition
+
+The photo import is optional and only offered when base URL and model are set.
+
+| Variable                          | Purpose                                                                    |
+| --------------------------------- | -------------------------------------------------------------------------- |
+| `RECIPE_VISION_BASE_URL`          | OpenAI-compatible API base URL, for example `https://openrouter.ai/api/v1` |
+| `RECIPE_VISION_MODEL`             | Model ID with image input                                                  |
+| `RECIPE_VISION_API_KEY`           | Optional bearer API key; not needed for services without authentication    |
+| `RECIPE_PHOTO_IMPORT_DAILY_LIMIT` | Optional photo imports of all users per day, default `100`                 |
+
+The app sends one `POST {base URL}/chat/completions` request per photo with a
+strict JSON schema `response_format`. The recommended setup is
+[OpenRouter](https://openrouter.ai) with a Claude Sonnet model, which handles
+handwriting and difficult photos well; a Claude Haiku model is cheaper and
+usually sufficient for printed recipes. Take the exact model ID from
+OpenRouter's model list. A self-hosted service such as Ollama works too, for
+example `RECIPE_VISION_BASE_URL=http://ollama:11434/v1` with a vision model and
+no API key; small local models recognize handwriting less reliably.
+
+Photos leave the server when an external service is configured. Set a spending
+limit on the API key at the provider, and in OpenRouter's privacy settings
+allow only providers without data retention or training on inputs. The
+endpoint is operator configuration and is requested directly with a 60 second
+timeout, not through the safe fetcher used for user-supplied links, so private
+network addresses such as a local Ollama are allowed. Keep the API key in the
+deployment environment; it is never sent to browsers or written to logs.
+
 Configure `DATABASE_URL` and `ELECTRIC_URL` for the app separately from the
 backend's `APP_DB_URL_HOST` and `APP_DB_URL_PORT`. URL-encode special characters
 in database credentials used in connection URLs. Keep all credentials and
@@ -457,18 +518,19 @@ the corresponding data.
 
 ### API endpoints
 
-| Methods                | Path                    | Purpose                                                                  |
-| ---------------------- | ----------------------- | ------------------------------------------------------------------------ |
-| `GET`, `POST`          | `/api/auth/*`           | Better Auth email/password, verification, sessions, and account deletion |
-| `GET`                  | `/api/electric/recipes` | Read the authenticated user's ElectricSQL recipe shape                   |
-| `GET`, `PUT`, `DELETE` | `/api/avatar`           | Read, replace, or remove the authenticated user's custom avatar          |
-| `GET`                  | `/api/account/password` | Check whether the authenticated user has a password                      |
-| `GET`                  | `/api/recipes`          | Read a current owned recipe by ID without caching                        |
-| `POST`                 | `/api/recipes`          | Create a recipe for the authenticated user                               |
-| `PUT`                  | `/api/recipes`          | Update an owned recipe using its expected revision                       |
-| `DELETE`               | `/api/recipes`          | Delete an owned recipe by ID                                             |
-| `GET`                  | `/api/recipe-image`     | Read an owned recipe image by recipe ID                                  |
-| `POST`                 | `/api/recipe-import`    | Import a recipe draft from a link without saving it                      |
+| Methods                | Path                       | Purpose                                                                  |
+| ---------------------- | -------------------------- | ------------------------------------------------------------------------ |
+| `GET`, `POST`          | `/api/auth/*`              | Better Auth email/password, verification, sessions, and account deletion |
+| `GET`                  | `/api/electric/recipes`    | Read the authenticated user's ElectricSQL recipe shape                   |
+| `GET`, `PUT`, `DELETE` | `/api/avatar`              | Read, replace, or remove the authenticated user's custom avatar          |
+| `GET`                  | `/api/account/password`    | Check whether the authenticated user has a password                      |
+| `GET`                  | `/api/recipes`             | Read a current owned recipe by ID without caching                        |
+| `POST`                 | `/api/recipes`             | Create a recipe for the authenticated user                               |
+| `PUT`                  | `/api/recipes`             | Update an owned recipe using its expected revision                       |
+| `DELETE`               | `/api/recipes`             | Delete an owned recipe by ID                                             |
+| `GET`                  | `/api/recipe-image`        | Read an owned recipe image by recipe ID                                  |
+| `POST`                 | `/api/recipe-import`       | Import a recipe draft from a link without saving it                      |
+| `POST`                 | `/api/recipe-photo-import` | Recognize a recipe draft from one photo without saving it or the photo   |
 
 Recipe and synchronization endpoints require a verified session. The server
 sets recipe ownership from that session; client-supplied owner IDs and Electric
@@ -609,7 +671,9 @@ The workflow publishes the image only; it does not call Dokploy.
 6. Set the application's `BETTER_AUTH_URL` to its canonical public HTTPS URL
    and generate a unique `BETTER_AUTH_SECRET`. Configure the secret and
    `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, and
-   `SMTP_FROM` as protected application environment variables. Route public
+   `SMTP_FROM` as protected application environment variables. To enable the
+   optional photo import, also set the `RECIPE_VISION_*` variables (see
+   [Photo recognition](#photo-recognition)). Route public
    traffic only to the app on container port `3000`; browsers must use the
    authenticated app proxy.
 7. Before applying the ownership migration, create and verify a restorable

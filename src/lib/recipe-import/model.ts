@@ -35,6 +35,10 @@ export const recipeImportErrorCodes = [
   'blocked-address',
   'unsupported',
   'rate-limited',
+  'invalid-image',
+  'no-recipe',
+  'recognition-unavailable',
+  'photo-import-disabled',
   'unexpected',
 ] as const
 
@@ -51,8 +55,29 @@ export const recipeImportErrorMessages: Record<RecipeImportErrorCode, string> =
       'Auf dieser Seite wurde kein Rezept gefunden, das importiert werden kann.',
     'rate-limited':
       'Zu viele Importe in kurzer Zeit. Bitte versuche es später erneut.',
+    'invalid-image':
+      'Dieses Foto kann nicht verwendet werden. Bitte wähle ein anderes Foto.',
+    'no-recipe': 'Auf dem Foto wurde kein Rezept erkannt.',
+    'recognition-unavailable':
+      'Die Rezepterkennung ist gerade nicht verfügbar. Bitte versuche es später erneut.',
+    'photo-import-disabled': 'Der Foto-Import ist nicht eingerichtet.',
     unexpected: 'Das Rezept konnte nicht importiert werden.',
   }
+
+/** HTTP status of each import error response. */
+export const recipeImportErrorStatus: Record<RecipeImportErrorCode, number> = {
+  'invalid-url': 400,
+  'share-unavailable': 404,
+  'fetch-failed': 502,
+  'blocked-address': 400,
+  unsupported: 422,
+  'rate-limited': 429,
+  'invalid-image': 400,
+  'no-recipe': 422,
+  'recognition-unavailable': 502,
+  'photo-import-disabled': 404,
+  unexpected: 500,
+}
 
 export class RecipeImportError extends Error {
   constructor(readonly code: RecipeImportErrorCode) {
