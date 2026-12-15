@@ -214,6 +214,56 @@ describe('recognizeRecipe diagnostics', () => {
     })
   })
 
+  it('adds the upstream provider error from metadata.raw', async () => {
+    respond(429, {
+      error: {
+        code: 429,
+        message: 'Provider returned error',
+        metadata: {
+          provider_name: 'Google AI Studio',
+          raw: JSON.stringify({
+            error: {
+              code: 429,
+              message: 'Resource has been exhausted (e.g. check quota).',
+              status: 'RESOURCE_EXHAUSTED',
+            },
+          }),
+        },
+      },
+    })
+    expect((await failure(recognize())).detail).toBe(
+      'HTTP 429: Provider returned error (provider Google AI Studio): Resource has been exhausted (e.g. check quota). [RESOURCE_EXHAUSTED]',
+    )
+  })
+
+  it('adds a plain-text upstream error', async () => {
+    respond(429, {
+      error: {
+        message: 'Provider returned error',
+        metadata: {
+          provider_name: 'Google AI Studio',
+          raw: 'model:free is temporarily rate-limited upstream. Please retry shortly.',
+        },
+      },
+    })
+    expect((await failure(recognize())).detail).toBe(
+      'HTTP 429: Provider returned error (provider Google AI Studio): model:free is temporarily rate-limited upstream. Please retry shortly.',
+    )
+  })
+
+  it('redacts and shortens a long upstream error', async () => {
+    respond(429, {
+      error: {
+        message: 'Provider returned error',
+        metadata: { raw: { detail: `key secret-key ${'x'.repeat(400)}` } },
+      },
+    })
+    const { detail } = await failure(recognize())
+    expect(detail).toHaveLength(300)
+    expect(detail).toContain('[redacted]')
+    expect(detail).not.toContain('secret-key')
+  })
+
   it('names the status of an error without a readable body', async () => {
     respond(503, '<html>Bad Gateway</html>')
     expect((await failure(recognize())).detail).toBe('HTTP 503')
@@ -305,8 +355,8 @@ describe('recognizeRecipe diagnostics', () => {
 
 describe('diagnosticText', () => {
   it('collapses whitespace and shortens long messages', () => {
-    const text = diagnosticText(`HTTP 400:\n  ${'x'.repeat(300)}`)
-    expect(text).toHaveLength(200)
+    const text = diagnosticText(`HTTP 400:\n  ${'x'.repeat(400)}`)
+    expect(text).toHaveLength(300)
     expect(text.startsWith('HTTP 400: xxx')).toBe(true)
     expect(text.endsWith('…')).toBe(true)
   })

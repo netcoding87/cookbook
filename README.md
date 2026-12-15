@@ -473,6 +473,7 @@ the cause, without the photo, recognized text, or API key, for example:
 
 ```text
 Foto-Import fehlgeschlagen: recognition-unavailable (HTTP 404: No endpoints found matching your data policy)
+Foto-Import fehlgeschlagen: recognition-unavailable (HTTP 429: Provider returned error (provider Google AI Studio): Resource has been exhausted (e.g. check quota). [RESOURCE_EXHAUSTED])
 Foto-Import fehlgeschlagen: recognition-unavailable (timeout after 60 s)
 Foto-Import fehlgeschlagen: recognition-unavailable (network ECONNREFUSED)
 Foto-Import fehlgeschlagen: no-recipe (model output does not match the schema at steps, finish_reason length)
@@ -482,7 +483,8 @@ Common OpenRouter causes are a misspelled model ID (`HTTP 400`), an invalid key
 (`HTTP 401`), missing credits or a reached key limit (`HTTP 402`), and
 `HTTP 404` "No endpoints found" when the model lacks image input or strict
 `json_schema` output, or when the account's privacy settings exclude all of its
-providers.
+providers. `HTTP 429` comes from the upstream provider's rate limit; `:free`
+model variants share small quotas and fail this way often.
 
 Configure `DATABASE_URL` and `ELECTRIC_URL` for the app separately from the
 backend's `APP_DB_URL_HOST` and `APP_DB_URL_PORT`. URL-encode special characters

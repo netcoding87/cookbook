@@ -36,6 +36,7 @@
 
 - [x] 6.1 Add an optional server-only diagnostic detail to `RecipeImportError`, set it in the recognition client for error statuses (status plus the service's shortened error message with the API key redacted), timeouts, network error codes, oversized or unexpected responses, and invalid model output (no JSON, schema mismatch, `finish_reason`), and log it with the error code in the photo import route; test each detail, that the key, photo data, and recognized text never appear in logs, and that the response body stays unchanged, and verify `npm run test` passes
 - [x] 6.2 Document the diagnostic log lines and the common OpenRouter causes in the README, and verify `npm run lint`, `npm run format`, and `npm run build` pass
+- [x] 6.3 Append the upstream provider error from OpenRouter's `metadata.raw` (JSON `error.message` and status, or plain text) to the logged HTTP diagnostic, shortened to 300 characters with the key redacted; test JSON, plain-text, and long raw errors, update the README example, and verify `npm run test`, `npm run lint`, and `npm run format` pass
 
 ## Workflow follow-up
 

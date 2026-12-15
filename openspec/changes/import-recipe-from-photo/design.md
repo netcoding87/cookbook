@@ -196,8 +196,9 @@ The route mirrors `api.recipe-import.ts`: verified session via
 
 Recognition failures additionally log a diagnostic detail so that operators
 can tell a wrong model ID from an empty account or a privacy setting:
-the HTTP status with the service's error message (shortened to 200
-characters, whitespace collapsed, the API key redacted), `timeout after 60 s`,
+the HTTP status with the service's error message and, for gateways such as
+OpenRouter, the upstream provider's original error from `metadata.raw`
+(shortened to 300 characters, whitespace collapsed, the API key redacted), `timeout after 60 s`,
 the network error code such as `ECONNREFUSED`, an oversized or unexpected
 response envelope, or for `no-recipe` whether the model reported no recipe,
 returned no JSON, or returned JSON that does not match the schema (with the

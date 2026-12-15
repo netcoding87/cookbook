@@ -22,7 +22,7 @@ type RecognitionOptions = {
   maxResponseBytes?: number
 }
 
-const maxDiagnosticLength = 200
+const maxDiagnosticLength = 300
 const maxErrorBodyBytes = 16 * 1024
 
 const completionSchema = z.object({
@@ -85,9 +85,47 @@ export function recognitionRequestBody(
 const providerErrorSchema = z.object({
   error: z.object({
     message: z.string().optional(),
-    metadata: z.object({ provider_name: z.string().optional() }).nullish(),
+    metadata: z
+      .object({
+        provider_name: z.string().optional(),
+        raw: z.unknown().optional(),
+      })
+      .nullish(),
   }),
 })
+
+const upstreamErrorSchema = z.object({
+  error: z.object({
+    message: z.string().optional(),
+    status: z.string().optional(),
+  }),
+})
+
+/**
+ * Describes the upstream provider's original error that OpenRouter passes on
+ * in `metadata.raw`, preferring its `error.message` and status when the raw
+ * value is a JSON error object.
+ */
+function upstreamError(raw: unknown): string | null {
+  let value = raw
+  if (typeof raw === 'string') {
+    try {
+      value = JSON.parse(raw)
+    } catch {
+      return raw.trim() || null
+    }
+  }
+  const parsed = upstreamErrorSchema.safeParse(value)
+  if (parsed.success) {
+    const { message, status } = parsed.data.error
+    const text = [message, status ? `[${status}]` : null]
+      .filter(Boolean)
+      .join(' ')
+    if (text) return text
+  }
+  if (value === undefined || value === null) return null
+  return typeof value === 'string' ? value : JSON.stringify(value)
+}
 
 /** Shortens a diagnostic and removes anything that looks like a credential. */
 export function diagnosticText(value: string, apiKey?: string | null) {
@@ -108,11 +146,11 @@ function providerError(body: string) {
     if (!parsed.success) return null
     const { message, metadata } = parsed.data.error
     const provider = metadata?.provider_name
-    return (
-      [message, provider ? `(provider ${provider})` : null]
-        .filter(Boolean)
-        .join(' ') || null
-    )
+    const upstream = upstreamError(metadata?.raw)
+    const text = [message, provider ? `(provider ${provider})` : null]
+      .filter(Boolean)
+      .join(' ')
+    return [text, upstream].filter(Boolean).join(': ') || null
   } catch {
     return null
   }
