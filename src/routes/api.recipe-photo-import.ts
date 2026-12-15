@@ -94,10 +94,12 @@ export async function postRecipePhotoImport({ request }: { request: Request }) {
     return Response.json(result, { headers: noStore })
   } catch (error) {
     const code = error instanceof RecipeImportError ? error.code : 'unexpected'
-    // Never log the photo, recognized text, or error details containing them.
-    if (code === 'unexpected')
-      console.error('Foto-Import fehlgeschlagen: unexpected')
-    else console.warn(`Foto-Import fehlgeschlagen: ${code}`)
+    // Diagnostics name the cause only; they never contain the photo,
+    // recognized text, or credentials. The response carries only the code.
+    const detail = error instanceof RecipeImportError ? error.detail : undefined
+    const message = `Foto-Import fehlgeschlagen: ${code}${detail ? ` (${detail})` : ''}`
+    if (code === 'unexpected') console.error(message)
+    else console.warn(message)
     return importError(code)
   }
 }

@@ -32,6 +32,11 @@
 - [x] 5.1 Update the README (photo import usage, configuration variables with OpenRouter and Ollama examples, model recommendation, privacy behavior, limits, spending limit and data retention advice, API table entry) and AGENTS.md (new import source, recognition endpoint exempt from `safeFetch` as operator configuration, photo never stored or logged), and verify the documented variables match `.env.example`
 - [x] 5.2 Verify end to end against a local OpenAI-compatible stub: with the variables unset the entry is hidden and the app starts; with them set a photo import fills the draft, and limits and errors appear inline; then run `npm run test`, `npm run typecheck`, `npm run lint`, `npm run format`, and `npm run build` and verify all pass
 
+## 6. Diagnostics
+
+- [x] 6.1 Add an optional server-only diagnostic detail to `RecipeImportError`, set it in the recognition client for error statuses (status plus the service's shortened error message with the API key redacted), timeouts, network error codes, oversized or unexpected responses, and invalid model output (no JSON, schema mismatch, `finish_reason`), and log it with the error code in the photo import route; test each detail, that the key, photo data, and recognized text never appear in logs, and that the response body stays unchanged, and verify `npm run test` passes
+- [x] 6.2 Document the diagnostic log lines and the common OpenRouter causes in the README, and verify `npm run lint`, `npm run format`, and `npm run build` pass
+
 ## Workflow follow-up
 
 - Archive the change on the feature branch after review, before merging to `master`.

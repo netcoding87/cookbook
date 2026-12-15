@@ -468,6 +468,22 @@ timeout, not through the safe fetcher used for user-supplied links, so private
 network addresses such as a local Ollama are allowed. Keep the API key in the
 deployment environment; it is never sent to browsers or written to logs.
 
+Users only see a general message when recognition fails. The server log names
+the cause, without the photo, recognized text, or API key, for example:
+
+```text
+Foto-Import fehlgeschlagen: recognition-unavailable (HTTP 404: No endpoints found matching your data policy)
+Foto-Import fehlgeschlagen: recognition-unavailable (timeout after 60 s)
+Foto-Import fehlgeschlagen: recognition-unavailable (network ECONNREFUSED)
+Foto-Import fehlgeschlagen: no-recipe (model output does not match the schema at steps, finish_reason length)
+```
+
+Common OpenRouter causes are a misspelled model ID (`HTTP 400`), an invalid key
+(`HTTP 401`), missing credits or a reached key limit (`HTTP 402`), and
+`HTTP 404` "No endpoints found" when the model lacks image input or strict
+`json_schema` output, or when the account's privacy settings exclude all of its
+providers.
+
 Configure `DATABASE_URL` and `ELECTRIC_URL` for the app separately from the
 backend's `APP_DB_URL_HOST` and `APP_DB_URL_PORT`. URL-encode special characters
 in database credentials used in connection URLs. Keep all credentials and

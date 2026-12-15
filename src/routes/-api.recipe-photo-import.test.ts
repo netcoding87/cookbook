@@ -5,7 +5,10 @@ import { postRecipePhotoImport } from './api.recipe-photo-import'
 import type * as ClientModule from '@/lib/recipe-import/recognition-client.server'
 import type { RecognizedRecipe } from '@/lib/recipe-import/recognition-schema'
 import { getRecipeSession } from '@/lib/auth'
-import { RecipeImportError } from '@/lib/recipe-import/model'
+import {
+  RecipeImportError,
+  recipeImportErrorMessages,
+} from '@/lib/recipe-import/model'
 import { recognizeRecipe } from '@/lib/recipe-import/recognition-client.server'
 
 vi.mock('@/lib/auth', () => ({ getRecipeSession: vi.fn() }))
@@ -198,6 +201,25 @@ describe('POST /api/recipe-photo-import', () => {
       await postRecipePhotoImport({ request: await photoRequest() }),
       502,
       'recognition-unavailable',
+    )
+  })
+
+  it('logs the diagnostic detail but responds with the code only', async () => {
+    vi.mocked(recognizeRecipe).mockRejectedValue(
+      new RecipeImportError(
+        'recognition-unavailable',
+        'HTTP 404: No endpoints found matching your data policy',
+      ),
+    )
+    const response = await postRecipePhotoImport({
+      request: await photoRequest(),
+    })
+    expect(await response.json()).toEqual({
+      code: 'recognition-unavailable',
+      error: recipeImportErrorMessages['recognition-unavailable'],
+    })
+    expect(warn).toHaveBeenCalledWith(
+      'Foto-Import fehlgeschlagen: recognition-unavailable (HTTP 404: No endpoints found matching your data policy)',
     )
   })
 

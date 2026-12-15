@@ -13,7 +13,9 @@ function lines(values: Array<string>) {
 /** Maps a recognized recipe onto imported recipe data. */
 export function toImportedRecipe(recognized: RecognizedRecipe): ImportedRecipe {
   const name = recognized.name?.trim()
-  if (!recognized.recipeFound || !name) throw new RecipeImportError('no-recipe')
+  if (!recognized.recipeFound)
+    throw new RecipeImportError('no-recipe', 'model reported no recipe')
+  if (!name) throw new RecipeImportError('no-recipe', 'model returned no name')
 
   return {
     name,
@@ -38,7 +40,10 @@ export function toRecognizedRecipeDraft(
     return toRecipeImportDraft(toImportedRecipe(recognized))
   } catch (error) {
     if (error instanceof RecipeImportError && error.code === 'unsupported')
-      throw new RecipeImportError('no-recipe')
+      throw new RecipeImportError(
+        'no-recipe',
+        'recognized recipe failed validation',
+      )
     throw error
   }
 }

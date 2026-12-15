@@ -20,7 +20,9 @@ function codeOf(run: () => unknown) {
   try {
     run()
   } catch (error) {
-    return error instanceof RecipeImportError ? error.code : 'other'
+    return error instanceof RecipeImportError
+      ? `${error.code}: ${error.detail}`
+      : 'other'
   }
   return null
 }
@@ -80,13 +82,13 @@ describe('toRecognizedRecipeDraft', () => {
       codeOf(() =>
         toRecognizedRecipeDraft({ ...recognized, recipeFound: false }),
       ),
-    ).toBe('no-recipe')
+    ).toBe('no-recipe: model reported no recipe')
   })
 
   it('reports a recipe without a name', () => {
     expect(
       codeOf(() => toRecognizedRecipeDraft({ ...recognized, name: '  ' })),
-    ).toBe('no-recipe')
+    ).toBe('no-recipe: model returned no name')
   })
 
   it('escapes and sanitizes markup in steps', () => {

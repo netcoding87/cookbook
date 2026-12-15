@@ -22,10 +22,14 @@ type RecognitionOptions = {
   maxResponseBytes?: number
 }
 
+const maxDiagnosticLength = 200
+const maxErrorBodyBytes = 16 * 1024
+
 const completionSchema = z.object({
   choices: z
     .array(
       z.object({
+        finish_reason: z.string().nullish(),
         message: z.object({
           content: z.union([
             z.string(),
@@ -78,6 +82,61 @@ export function recognitionRequestBody(
   }
 }
 
+const providerErrorSchema = z.object({
+  error: z.object({
+    message: z.string().optional(),
+    metadata: z.object({ provider_name: z.string().optional() }).nullish(),
+  }),
+})
+
+/** Shortens a diagnostic and removes anything that looks like a credential. */
+export function diagnosticText(value: string, apiKey?: string | null) {
+  let text = value.replace(/\s+/g, ' ').trim()
+  if (apiKey) text = text.split(apiKey).join('[redacted]')
+  text = text
+    .replace(/\bBearer\s+\S+/gi, 'Bearer [redacted]')
+    .replace(/\bsk-[\w-]{8,}/g, '[redacted]')
+  return text.length > maxDiagnosticLength
+    ? `${text.slice(0, maxDiagnosticLength - 1)}…`
+    : text
+}
+
+/** Extracts an OpenAI-style `{ error: { message } }` from a response body. */
+function providerError(body: string) {
+  try {
+    const parsed = providerErrorSchema.safeParse(JSON.parse(body))
+    if (!parsed.success) return null
+    const { message, metadata } = parsed.data.error
+    const provider = metadata?.provider_name
+    return (
+      [message, provider ? `(provider ${provider})` : null]
+        .filter(Boolean)
+        .join(' ') || null
+    )
+  } catch {
+    return null
+  }
+}
+
+type ErrorWithCode = Error & { code?: unknown; errors?: Array<unknown> }
+
+function failureCause(error: unknown): string {
+  if (error instanceof Error && error.name === 'TimeoutError') return 'timeout'
+  const cause =
+    error instanceof Error && error.cause instanceof Error
+      ? (error.cause as ErrorWithCode)
+      : null
+  const nested = cause?.errors?.find(
+    (item): item is ErrorWithCode =>
+      item instanceof Error && typeof (item as ErrorWithCode).code === 'string',
+  )
+  const code =
+    typeof cause?.code === 'string' ? cause.code : (nested?.code as string)
+  if (code) return `network ${code}`
+  if (cause?.message) return `network ${cause.message}`
+  return error instanceof Error ? `${error.name}: ${error.message}` : 'unknown'
+}
+
 async function readLimitedText(response: Response, maxBytes: number) {
   if (!response.body) return ''
   const reader = response.body.getReader()
@@ -89,7 +148,10 @@ async function readLimitedText(response: Response, maxBytes: number) {
     size += value.byteLength
     if (size > maxBytes) {
       await reader.cancel()
-      throw new RecipeImportError('recognition-unavailable')
+      throw new RecipeImportError(
+        'recognition-unavailable',
+        `response larger than ${maxBytes} bytes`,
+      )
     }
     chunks.push(value)
   }
@@ -110,17 +172,35 @@ function messageText(
 }
 
 /** Parses the model's JSON answer, tolerating a surrounding code fence. */
-export function parseRecognizedRecipe(text: string): RecognizedRecipe {
+export function parseRecognizedRecipe(
+  text: string,
+  finishReason?: string | null,
+): RecognizedRecipe {
   const fenced = /^\s*```(?:json)?\s*([\s\S]*?)\s*```\s*$/i.exec(text)
+  const reason = finishReason ? `, finish_reason ${finishReason}` : ''
+  let value: unknown
   try {
-    const result = recognizedRecipeSchema.safeParse(
-      JSON.parse(fenced ? fenced[1] : text),
-    )
-    if (result.success) return result.data
+    value = JSON.parse(fenced ? fenced[1] : text)
   } catch {
-    // Reported below.
+    // The model's text is recipe content and is never logged.
+    throw new RecipeImportError(
+      'no-recipe',
+      text.trim()
+        ? `model output is not JSON${reason}`
+        : `model output is empty${reason}`,
+    )
   }
-  throw new RecipeImportError('no-recipe')
+  const result = recognizedRecipeSchema.safeParse(value)
+  if (result.success) return result.data
+  const paths = [
+    ...new Set(
+      result.error.issues.map((issue) => issue.path.join('.') || '(root)'),
+    ),
+  ]
+  throw new RecipeImportError(
+    'no-recipe',
+    `model output does not match the schema at ${paths.slice(0, 5).join(', ')}${reason}`,
+  )
 }
 
 /**
@@ -151,24 +231,57 @@ export async function recognizeRecipe(
       signal: AbortSignal.timeout(timeoutMs),
     })
     if (!response.ok) {
-      await response.body?.cancel()
-      throw new RecipeImportError('recognition-unavailable')
+      const body = await readLimitedText(response, maxErrorBodyBytes).catch(
+        () => '',
+      )
+      const message = providerError(body)
+      throw new RecipeImportError(
+        'recognition-unavailable',
+        diagnosticText(
+          `HTTP ${response.status}${message ? `: ${message}` : ''}`,
+          config.apiKey,
+        ),
+      )
     }
     text = await readLimitedText(response, maxResponseBytes)
   } catch (error) {
     if (error instanceof RecipeImportError) throw error
-    throw new RecipeImportError('recognition-unavailable')
+    const cause = failureCause(error)
+    throw new RecipeImportError(
+      'recognition-unavailable',
+      diagnosticText(
+        cause === 'timeout' ? `timeout after ${timeoutMs / 1000} s` : cause,
+        config.apiKey,
+      ),
+    )
   }
 
-  let completion: z.infer<typeof completionSchema>
+  let json: unknown
   try {
-    const parsed = completionSchema.safeParse(JSON.parse(text))
-    if (!parsed.success) throw new Error('Invalid completion')
-    completion = parsed.data
+    json = JSON.parse(text)
   } catch {
-    throw new RecipeImportError('recognition-unavailable')
+    throw new RecipeImportError(
+      'recognition-unavailable',
+      'response is not JSON',
+    )
   }
+  const parsed = completionSchema.safeParse(json)
+  if (!parsed.success) {
+    // Some gateways answer errors with status 200 and an error object.
+    const message = providerError(text)
+    throw new RecipeImportError(
+      'recognition-unavailable',
+      diagnosticText(
+        message
+          ? `error in response: ${message}`
+          : 'response is not a chat completion',
+        config.apiKey,
+      ),
+    )
+  }
+  const [choice] = parsed.data.choices
   return parseRecognizedRecipe(
-    messageText(completion.choices[0].message.content),
+    messageText(choice.message.content),
+    choice.finish_reason,
   )
 }

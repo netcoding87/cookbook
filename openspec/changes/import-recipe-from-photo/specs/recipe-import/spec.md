@@ -127,6 +127,13 @@ and stripped of metadata such as location data.
 - **WHEN** a photo import fails
 - **THEN** logs contain the kind of failure but not the photo or recognized text
 
+#### Scenario: Diagnose an unavailable recognition service
+
+- **WHEN** the recognition service cannot be reached, times out, rejects the request, or answers in an unexpected format
+- **THEN** the server log names the cause, such as the HTTP status with a shortened error message of the service, a timeout, or the kind of network error
+- **AND** the log contains neither the photo, recognized text, nor the API key
+- **AND** the user still sees only the general message that the recognition is unavailable
+
 ### Requirement: Limit photo import frequency
 
 The system SHALL limit photo imports per user within a time window and for all

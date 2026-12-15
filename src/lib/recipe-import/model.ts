@@ -80,7 +80,15 @@ export const recipeImportErrorStatus: Record<RecipeImportErrorCode, number> = {
 }
 
 export class RecipeImportError extends Error {
-  constructor(readonly code: RecipeImportErrorCode) {
+  /**
+   * @param detail Server-only diagnostic for logs, such as an HTTP status of
+   * the recognition service. Never sent to the browser and never containing
+   * imported content, photos, links, or credentials.
+   */
+  constructor(
+    readonly code: RecipeImportErrorCode,
+    readonly detail?: string,
+  ) {
     super(recipeImportErrorMessages[code])
     this.name = 'RecipeImportError'
   }
