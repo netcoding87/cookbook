@@ -22,6 +22,7 @@ import {
   isValidPassword,
   passwordMaxLength,
 } from '@/lib/password-policy'
+import { FormActions } from '@/components/FormActions'
 
 type AuthMode = 'sign-in' | 'sign-up'
 
@@ -221,31 +222,35 @@ export function AuthPage({
                     {error}
                   </Text>
                 )}
-                <Button
-                  loading={pending}
-                  loadingText="Bitte warten …"
-                  type="submit"
-                >
-                  Link anfordern
-                </Button>
+                <FormActions stacked>
+                  <Button
+                    loading={pending}
+                    loadingText="Bitte warten …"
+                    type="submit"
+                  >
+                    Link anfordern
+                  </Button>
+                </FormActions>
               </Stack>
             </Box>
           )}
-          <Button
-            disabled={pending}
-            onClick={() => {
-              if (initialRecovery) {
-                window.location.assign('/')
-                return
-              }
-              setRecovering(false)
-              setRecoveryRequested(false)
-              setError('')
-            }}
-            variant="outline"
-          >
-            Zur Anmeldung
-          </Button>
+          <FormActions stacked>
+            <Button
+              disabled={pending}
+              onClick={() => {
+                if (initialRecovery) {
+                  window.location.assign('/')
+                  return
+                }
+                setRecovering(false)
+                setRecoveryRequested(false)
+                setError('')
+              }}
+              variant="outline"
+            >
+              Zur Anmeldung
+            </Button>
+          </FormActions>
         </Stack>
       </AuthLayout>
     )
@@ -274,26 +279,28 @@ export function AuthPage({
           {verificationMessage && (
             <Text role="status">{verificationMessage}</Text>
           )}
-          <Button
-            loading={pending}
-            loadingText="Bitte warten …"
-            onClick={() => void resendVerification()}
-            variant="outline"
-          >
-            Bestätigungslink erneut senden
-          </Button>
-          <Button
-            disabled={pending}
-            onClick={() => {
-              setVerificationSent(false)
-              setError('')
-              setVerificationMessage('')
-              setShowPassword(false)
-              setMode('sign-in')
-            }}
-          >
-            Zur Anmeldung
-          </Button>
+          <FormActions stacked>
+            <Button
+              loading={pending}
+              loadingText="Bitte warten …"
+              onClick={() => void resendVerification()}
+              variant="outline"
+            >
+              Bestätigungslink erneut senden
+            </Button>
+            <Button
+              disabled={pending}
+              onClick={() => {
+                setVerificationSent(false)
+                setError('')
+                setVerificationMessage('')
+                setShowPassword(false)
+                setMode('sign-in')
+              }}
+            >
+              Zur Anmeldung
+            </Button>
+          </FormActions>
         </Stack>
       </AuthLayout>
     )
@@ -372,13 +379,15 @@ export function AuthPage({
                 {error}
               </Text>
             )}
-            <Button
-              loading={pending}
-              loadingText="Bitte warten …"
-              type="submit"
-            >
-              {mode === 'sign-in' ? 'Anmelden' : 'Registrieren'}
-            </Button>
+            <FormActions stacked>
+              <Button
+                loading={pending}
+                loadingText="Bitte warten …"
+                type="submit"
+              >
+                {mode === 'sign-in' ? 'Anmelden' : 'Registrieren'}
+              </Button>
+            </FormActions>
           </Stack>
         </Box>
         <Text color="fg.muted" textAlign="center">

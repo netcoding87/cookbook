@@ -15,6 +15,7 @@ import { AvatarSettings } from './AvatarSettings'
 import { PasswordSettings } from './PasswordSettings'
 import { useSignedIn } from '@/components/auth/SignedInContext'
 import { getAuthErrorMessage } from '@/lib/auth-errors'
+import { FormActions } from '@/components/FormActions'
 
 const deletionResultSchema = z.object({
   success: z.literal(true),
@@ -134,11 +135,13 @@ export function SettingsPage() {
             open={confirmingDeletion}
             role="alertdialog"
           >
-            <Dialog.Trigger asChild>
-              <Button alignSelf="end" colorPalette="red" variant="outline">
-                Konto löschen
-              </Button>
-            </Dialog.Trigger>
+            <FormActions>
+              <Dialog.Trigger asChild>
+                <Button colorPalette="red" variant="outline">
+                  Konto löschen
+                </Button>
+              </Dialog.Trigger>
+            </FormActions>
             <Portal>
               <Dialog.Backdrop />
               <Dialog.Positioner>
@@ -176,29 +179,27 @@ export function SettingsPage() {
                       )}
                     </Stack>
                   </Dialog.Body>
-                  <Dialog.Footer
-                    alignItems={{ base: 'end', sm: 'center' }}
-                    flexDir={{ base: 'column', sm: 'row' }}
-                    gap={2}
-                  >
-                    <Dialog.ActionTrigger asChild>
+                  <Dialog.Footer>
+                    <FormActions>
+                      <Dialog.ActionTrigger asChild>
+                        <Button
+                          disabled={deletionPending}
+                          ref={cancelDeletionRef}
+                          variant="outline"
+                        >
+                          Abbrechen
+                        </Button>
+                      </Dialog.ActionTrigger>
                       <Button
-                        disabled={deletionPending}
-                        ref={cancelDeletionRef}
-                        variant="outline"
+                        colorPalette="red"
+                        disabled={confirmationEmail !== email}
+                        loading={deletionPending}
+                        loadingText="Konto wird gelöscht …"
+                        onClick={() => void requestAccountDeletion()}
                       >
-                        Abbrechen
+                        Konto endgültig löschen
                       </Button>
-                    </Dialog.ActionTrigger>
-                    <Button
-                      colorPalette="red"
-                      disabled={confirmationEmail !== email}
-                      loading={deletionPending}
-                      loadingText="Konto wird gelöscht …"
-                      onClick={() => void requestAccountDeletion()}
-                    >
-                      Konto endgültig löschen
-                    </Button>
+                    </FormActions>
                   </Dialog.Footer>
                 </Dialog.Content>
               </Dialog.Positioner>

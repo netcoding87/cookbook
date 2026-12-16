@@ -8,6 +8,7 @@ import { authClient } from '@/lib/auth-client'
 import { getAuthErrorMessage } from '@/lib/auth-errors'
 import { PasswordRequirements } from '@/components/auth/PasswordRequirements'
 import { isValidPassword, passwordMaxLength } from '@/lib/password-policy'
+import { FormActions } from '@/components/FormActions'
 
 const availabilitySchema = z.object({ hasPassword: z.boolean() })
 
@@ -178,14 +179,15 @@ export function PasswordSettings({
               Dein Passwort wurde geändert.
             </Text>
           )}
-          <Button
-            alignSelf="end"
-            loading={pending}
-            loadingText="Passwort wird geändert …"
-            type="submit"
-          >
-            Passwort ändern
-          </Button>
+          <FormActions>
+            <Button
+              loading={pending}
+              loadingText="Passwort wird geändert …"
+              type="submit"
+            >
+              Passwort ändern
+            </Button>
+          </FormActions>
         </Stack>
       </Box>
     </Stack>

@@ -6,6 +6,7 @@ import { SignedInContent } from './SignedInContent'
 import { Loading } from '@/components/Loading'
 import { ErrorState } from '@/components/ErrorState'
 import { authClient } from '@/lib/auth-client'
+import { FormActions } from '@/components/FormActions'
 
 export function AuthenticatedApp({ children }: { children: React.ReactNode }) {
   const {
@@ -143,9 +144,11 @@ export function AuthenticatedApp({ children }: { children: React.ReactNode }) {
               wurde trotzdem gelöscht.
             </Text>
           )}
-          <Button alignSelf="end" onClick={() => setDeletionResult(null)}>
-            Zur Anmeldung
-          </Button>
+          <FormActions>
+            <Button onClick={() => setDeletionResult(null)}>
+              Zur Anmeldung
+            </Button>
+          </FormActions>
         </Stack>
       </Container>
     )

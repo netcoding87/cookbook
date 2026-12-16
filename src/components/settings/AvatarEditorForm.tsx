@@ -20,6 +20,7 @@ import {
   LuRotateCw,
   LuX,
 } from 'react-icons/lu'
+import { FormActions } from '@/components/FormActions'
 
 const maxFileSize = 10_000_000
 const supportedTypes = ['image/jpeg', 'image/png', 'image/webp']
@@ -242,37 +243,17 @@ export function AvatarEditorForm({ disabled, onMessage, onSave }: Props) {
                   )}
                 </Stack>
               </Dialog.Body>
-              <Dialog.Footer
-                flexWrap="wrap"
-                gap={2}
-                px={{ base: 4, sm: 6 }}
-                rowGap={{ base: 4, md: 2 }}
-              >
-                {file && (
-                  <Box
-                    display="flex"
-                    justifyContent="center"
-                    mr={{ md: 'auto' }}
-                    width={{ base: 'full', md: 'auto' }}
-                  >
-                    <FileUpload.Trigger asChild>
-                      <Button
-                        disabled={pending}
-                        maxW={{ base: '272px', md: 'none' }}
-                        size="sm"
-                        variant="outline"
-                        width={{ base: 'full', md: 'auto' }}
-                      >
-                        Anderes Bild auswählen
-                      </Button>
-                    </FileUpload.Trigger>
-                  </Box>
-                )}
-                <HStack
-                  flexWrap="wrap"
-                  gap={2}
-                  justify="flex-end"
-                  width={{ base: 'full', md: 'auto' }}
+              <Dialog.Footer px={{ base: 4, sm: 6 }}>
+                <FormActions
+                  auxiliary={
+                    file && (
+                      <FileUpload.Trigger asChild>
+                        <Button disabled={pending} variant="outline">
+                          Anderes Bild auswählen
+                        </Button>
+                      </FileUpload.Trigger>
+                    )
+                  }
                 >
                   <Button
                     disabled={Boolean(pending)}
@@ -289,7 +270,7 @@ export function AvatarEditorForm({ disabled, onMessage, onSave }: Props) {
                   >
                     Avatar speichern
                   </Button>
-                </HStack>
+                </FormActions>
               </Dialog.Footer>
             </FileUpload.Root>
           </Dialog.Content>

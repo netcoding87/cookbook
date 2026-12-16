@@ -1363,9 +1363,9 @@ describe('RecipesPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Filter' }))
 
     const dialog = screen.getByRole('dialog', { name: 'Filter' })
-    const footer = within(dialog).getByRole('button', {
-      name: 'Abbrechen',
-    }).parentElement
+    const footer = within(dialog)
+      .getByRole('button', { name: 'Abbrechen' })
+      .closest('.chakra-drawer__footer')
     const body = footer?.previousElementSibling
     expect(footer).toBeVisible()
     expect(body).toBeVisible()
