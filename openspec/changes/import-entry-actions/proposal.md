@@ -4,21 +4,18 @@
 
 The import entries above the new-recipe form are a sentence with two inline
 links ("Rezept schon vorhanden? Aus Link importieren oder aus Foto
-importieren"). On narrow displays the sentence wraps mid-phrase, the links are
-small touch targets, and the entries do not look like the actions they are.
+importieren"). On narrow displays the sentence wraps raggedly after the first
+link, which looks unbalanced. On wide displays the single line works well.
 
 ## What Changes
 
-- Replace the inline link sentence with the question "Rezept schon vorhanden?"
-  on its own line followed by small outline buttons with an icon: "Aus Link"
-  and, when photo recognition is configured, "Aus Foto".
-- Use the same presentation on all display sizes: the buttons stay
-  start-aligned at their natural width, as contextual actions, and fit on one
-  line on narrow displays.
-- Keep the full action names "Aus Link importieren" and "Aus Foto importieren"
-  as the buttons' accessible names.
-- Keep the dialogs, their behavior, and the photo dialog's two actions
-  unchanged.
+- On narrow displays, place the question "Rezept schon vorhanden?" on its own
+  line and the import links on the line below it.
+- On wide displays, keep the current single line.
+- Keep each import link together as a whole, so a line break with larger text
+  only ever falls between the links, never within one.
+- Keep the discreet inline links, their wording, the dialogs, and their
+  behavior unchanged.
 
 ## Capabilities
 
@@ -28,12 +25,11 @@ None.
 
 ### Modified Capabilities
 
-- `recipe-import`: the link and photo import entries above the new-recipe form
-  become small labelled buttons below the question instead of inline links.
+- `recipe-import`: adds a requirement for the line layout of the import entries
+  above the new-recipe form on narrow and wide displays.
 
 ## Impact
 
 - `src/components/recipes/RecipeImport.tsx` (import entry markup) and its
-  co-located tests, including `RecipePhotoImport.test.tsx`, which opens the
-  photo dialog through the entry.
+  co-located tests.
 - No API, data, or dependency changes.

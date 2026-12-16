@@ -3,62 +3,49 @@
 ## Context
 
 `RecipeImport.tsx` renders the import entries as one muted `Text` containing
-two Chakra `Link`s, each wrapping a native `button`. They open the link and
-photo dialogs and are disabled while an import runs. The `action-placement`
-capability treats actions within content as contextual: start-aligned at
-natural width. See proposal.md for the motivation.
+the question and two Chakra `Link`s, each wrapping a native `button`, joined
+by "oder". They open the link and photo dialogs and are disabled while an
+import runs. See proposal.md for the motivation.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- Import entries that read as actions, do not wrap mid-phrase, and fit on one
-  line on a 390px wide display.
-- One layout for all display sizes.
+- A balanced two-line layout on narrow displays and the existing single line
+  on wide displays.
+- No line break within an import link.
 
 **Non-Goals:**
 
-- Changing the link or photo dialogs, including the photo dialog's two
-  actions.
-- Changing when the entries are shown or disabled.
+- Changing the visual weight, wording, or behavior of the entries or dialogs.
 
 ## Decisions
 
-### Small outline buttons below the question
+### Responsive question span
 
-Render the question as its own muted line and below it a wrapping row of
-`size="xs"` or `size="sm"` outline buttons with a leading icon (`LuLink`,
-`LuCamera`). The row is start-aligned with natural-width buttons, matching the
-contextual action rule, and keeps the same layout from `base` upward.
+Wrap the question in a Chakra `Span` that is `display: block` below `md` and
+`inline` from `md`. Below `md` the links therefore start on a new line; from
+`md` the sentence stays on one line as before. The `md` breakpoint matches the
+one used by `action-placement`.
+
+### Keep each link together
+
+Give each link `whiteSpace="nowrap"`. At 390px both links with "oder" need
+about 305px of roughly 318px available, so they fit on one line; with larger
+text the remaining wrap point is the space around "oder".
 
 Alternatives considered:
 
-- A single "Importieren" menu button: most compact, but hides the photo
-  import behind an extra step.
-- Keeping the inline links with a forced line break: least effort, but the
-  links remain small text targets that do not look like actions.
-- Full-width or grid buttons on mobile: would contradict the contextual
-  action rule from `action-placement`.
-
-### Short visible labels, full accessible names
-
-The visible labels are "Aus Link" and "Aus Foto" so both buttons fit on one
-narrow line; the question above supplies the context. Each button keeps the
-full name ("Aus Link importieren", "Aus Foto importieren") through
-`aria-label`, which contains the visible label as required for speech input.
-Existing tests and the photo test helper keep finding the buttons by these
-names.
-
-### Keep the existing disabled state
-
-The buttons stay disabled while an import is running and keep their current
-`aria-haspopup="dialog"` and click handlers; synchronization failures continue
-to be reported inside the dialogs.
+- Small outline buttons below the question: implemented first and rejected
+  after review because they drew too much attention compared with the
+  discreet links.
+- The two-line layout on all display sizes: unnecessary on wide displays,
+  where the single line already reads well.
+- A dot separator instead of "oder": more horizontal room, but changes the
+  wording without need.
 
 ## Risks / Trade-offs
 
-- [The buttons draw more attention than the discreet links] → Use the outline
-  variant at a small size and keep the question muted so the form stays the
-  focus.
-- [Short labels are less descriptive on their own] → The question directly
-  above provides the context, and the accessible names stay complete.
+- [The second line is close to the available width at 390px] → The links
+  never break internally; with enlarged text the photo link moves to a third
+  line as a whole.
