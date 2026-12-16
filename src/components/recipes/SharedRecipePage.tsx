@@ -7,6 +7,7 @@ import { RecipeEmptyState } from './RecipeEmptyState'
 import type { Recipe } from '@/lib/recipe'
 import { AppHeader, AppPanel, AppShell } from '@/components/AppLayout'
 import { ErrorState } from '@/components/ErrorState'
+import { Loading } from '@/components/Loading'
 import { authClient } from '@/lib/auth-client'
 import { recipeSchema } from '@/lib/recipe'
 
@@ -76,7 +77,7 @@ export function SharedRecipePage({
       <AppHeader />
       <AppPanel>
         {!current ? (
-          <Text>Rezept wird geladen …</Text>
+          <Loading label="Rezept wird geladen …" />
         ) : current.status === 'unavailable' ? (
           <RecipeEmptyState
             description="Der Link ist ungültig oder das Rezept wird nicht mehr geteilt."

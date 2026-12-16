@@ -10,7 +10,6 @@ import {
 import { Link as RouterLink, useLocation } from '@tanstack/react-router'
 import { LuInfo, LuLogOut, LuSettings, LuUserRound } from 'react-icons/lu'
 import { SignedInContext } from './SignedInContext'
-import { Loading } from './Loading'
 import { RecipeScopeProvider } from './RecipeScopeContext'
 import {
   UnsavedChangesContext,
@@ -18,6 +17,7 @@ import {
 } from './UnsavedChangesContext'
 import type { RecipeDraft } from '@/components/recipes/RecipeDraftContext'
 import type { RecipeOverviewSearch } from '@/lib/recipe-overview-search'
+import { Loading } from '@/components/Loading'
 import {
   RecipeDraftContext,
   isRecipeDraftDirty,

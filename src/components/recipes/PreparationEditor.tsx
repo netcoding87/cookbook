@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef } from 'react'
-import { Box, Field, Text } from '@chakra-ui/react'
+import { Box, Field, Skeleton, VisuallyHidden } from '@chakra-ui/react'
 import type { JoditEditorProps } from 'jodit-react'
 import { useColorMode } from '@/components/ui/color-mode'
 
@@ -75,9 +75,11 @@ export function PreparationEditor({
       >
         <Suspense
           fallback={
-            <Text color="fg.muted" role="status">
-              Zubereitungseditor wird geladen …
-            </Text>
+            <Box role="status">
+              <VisuallyHidden>Zubereitungseditor wird geladen …</VisuallyHidden>
+              {/* Jodit's minimum height of 240px includes its toolbar. */}
+              <Skeleton aria-hidden="true" h="60" rounded="md" w="full" />
+            </Box>
           }
         >
           <JoditEditor

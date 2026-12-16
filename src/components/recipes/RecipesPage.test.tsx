@@ -1819,9 +1819,8 @@ describe('RecipesPage', () => {
 
   it('shows edit feedback on the reading view', async () => {
     renderViewPage(mocks.recipes[0].id, 'Rezept erfolgreich gespeichert.')
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'Rezept erfolgreich gespeichert.',
-    )
+    const feedback = await screen.findByText('Rezept erfolgreich gespeichert.')
+    expect(feedback).toHaveAttribute('role', 'status')
   })
 
   it.each([
@@ -1971,6 +1970,29 @@ describe('RecipesPage', () => {
     expect(mocks.load).not.toHaveBeenCalled()
   })
 
+  it('shows a spinner instead of the form while the edited recipe loads', async () => {
+    let resolveLoad: (() => void) | undefined
+    mocks.load.mockImplementationOnce(
+      () =>
+        new Promise<Recipe>((resolve) => {
+          resolveLoad = () => resolve(defaultRecipes[0])
+        }),
+    )
+    renderEditorPage(defaultRecipes[0].id)
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Rezept wird geladen …',
+    )
+    expect(
+      screen.queryByRole('textbox', { name: /Rezeptname/ }),
+    ).not.toBeInTheDocument()
+    resolveLoad?.()
+    expect(
+      await screen.findByRole('textbox', { name: /Rezeptname/ }),
+    ).toBeVisible()
+    expect(screen.queryByText('Rezept wird geladen …')).not.toBeInTheDocument()
+  })
+
   it('verifies a directly opened recipe before the first synchronization', async () => {
     let resolveLoad: (() => void) | undefined
     mocks.load.mockImplementationOnce(
@@ -1981,7 +2003,12 @@ describe('RecipesPage', () => {
     )
     renderViewPage()
 
-    expect(screen.getByText('Rezept wird geladen …')).toBeVisible()
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Rezept wird geladen …',
+    )
+    expect(
+      screen.getByRole('link', { name: 'Zurück zu den Rezepten' }),
+    ).toBeVisible()
     expect(mocks.load).toHaveBeenCalledWith(defaultRecipes[0].id)
     resolveLoad?.()
     expect(await screen.findByRole('heading', { name: 'Suppe' })).toBeVisible()
@@ -3125,16 +3152,71 @@ describe('RecipesPage', () => {
     expect(name).toHaveValue('Entwurf')
   })
 
-  it('does not present an empty state while recipes are loading', () => {
+  it('shows placeholder tiles below the toolbar while recipes are loading', () => {
     mocks.recipes = []
     mocks.isLoading = true
     renderListPage()
-    expect(screen.getByText('Rezepte werden geladen …')).toBeVisible()
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Rezepte werden geladen …',
+    )
+    expect(
+      screen.getByRole('searchbox', { name: 'Rezepte durchsuchen' }),
+    ).toBeVisible()
+    expect(
+      screen.getByRole('link', { name: 'Rezept anlegen' }),
+    ).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.queryAllByRole('listitem')).toHaveLength(0)
     expect(
       screen.queryByText('Noch keine Rezepte vorhanden.'),
     ).not.toBeInTheDocument()
     expect(
       screen.queryByText('Keine passenden Rezepte gefunden.'),
     ).not.toBeInTheDocument()
+  })
+
+  it('replaces the placeholder tiles with recipes, the empty state, or a synchronization error', () => {
+    mocks.isLoading = true
+    const page = renderListPage()
+    const rerender = () =>
+      page.rerender(
+        <ChakraProvider value={defaultSystem}>
+          <RecipeDraftContext.Provider value={{ current: null }}>
+            <RecipeOverviewSearchContext.Provider value={{ current: {} }}>
+              <RecipeFeedbackContext.Provider
+                value={{ message: '', setMessage: mocks.setFeedback }}
+              >
+                <ListPageHarness initialSearch={{}} />
+              </RecipeFeedbackContext.Provider>
+            </RecipeOverviewSearchContext.Provider>
+          </RecipeDraftContext.Provider>
+        </ChakraProvider>,
+      )
+    expect(screen.getByText('Rezepte werden geladen …')).toBeInTheDocument()
+
+    mocks.isLoading = false
+    rerender()
+    expect(
+      screen.queryByText('Rezepte werden geladen …'),
+    ).not.toBeInTheDocument()
+    expect(screen.getAllByRole('listitem')).toHaveLength(2)
+
+    mocks.recipes = []
+    mocks.isLoading = true
+    rerender()
+    expect(screen.getByText('Rezepte werden geladen …')).toBeInTheDocument()
+    mocks.isLoading = false
+    rerender()
+    expect(screen.getByText('Noch keine Rezepte vorhanden.')).toBeVisible()
+
+    mocks.isLoading = true
+    rerender()
+    act(() => setSyncStatus({ failed: true, synced: false }))
+    expect(
+      screen.queryByText('Rezepte werden geladen …'),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByText('Rezepte können nicht geladen werden.'),
+    ).toBeVisible()
   })
 })

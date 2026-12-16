@@ -40,6 +40,7 @@ import {
 import { RecipeEmptyState } from './RecipeEmptyState'
 import { RecipeFeedbackContext } from './RecipeFeedbackContext'
 import { useRecipeOverviewSearchMemory } from './RecipeOverviewSearchContext'
+import { RecipeTileSkeletonGrid } from './RecipeTileSkeleton'
 import type { RecipeScope } from '@/db/collections'
 import type {
   RecipeFilters,
@@ -718,7 +719,7 @@ export function RecipesPage({
               </Button>
             </Grid>
           </Stack>
-          {isLoading && !syncFailed && <Text>Rezepte werden geladen …</Text>}
+          {isLoading && !syncFailed && <RecipeTileSkeletonGrid />}
           {showStaleRecipes && (
             <Alert.Root role="alert" status="warning">
               <Alert.Indicator />

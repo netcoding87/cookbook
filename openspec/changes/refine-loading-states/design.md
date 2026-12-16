@@ -68,7 +68,7 @@ visible explanation.
 
 Replace the `Suspense` fallback with a `Skeleton` of the editor's height
 inside a `role="status"` container labelled "Zubereitungseditor wird
-geladen …". Use the editor's configured minimum height so the form does not
+geladen …". Use the editor's configured minimum height (240px, toolbar included) so the form does not
 shift when Jodit mounts.
 
 ### Reading view keeps its back action

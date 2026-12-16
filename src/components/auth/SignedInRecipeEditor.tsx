@@ -1,5 +1,5 @@
-import { Loading } from './Loading'
 import { useRecipeScopeContext } from './RecipeScopeContext'
+import { Loading } from '@/components/Loading'
 import { RecipeEditorPage } from '@/components/recipes/RecipeEditorPage'
 
 export function SignedInRecipeEditor({

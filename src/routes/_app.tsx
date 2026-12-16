@@ -1,6 +1,6 @@
 import { Outlet, createFileRoute } from '@tanstack/react-router'
 import { AuthenticatedApp } from '@/components/auth/AuthenticatedApp'
-import { Loading } from '@/components/auth/Loading'
+import { Loading } from '@/components/Loading'
 
 export const Route = createFileRoute('/_app')({
   component: AppLayout,

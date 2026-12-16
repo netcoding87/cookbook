@@ -43,6 +43,12 @@ dependencies, commands, or conventions change.
 - Show a running request on the button that started it with Chakra's
   `loading` state and a `loadingText` naming the action; a button without
   loading text keeps its accessible name through `aria-label`.
+- Never show plain loading text. A page waiting for its content shows the
+  shared `Loading` spinner (`src/components/Loading.tsx`) with a `label`
+  naming what loads; a section inside a displayed page shows a small inline
+  spinner with its status text; the recipe overview shows
+  `RecipeTileSkeletonGrid` and a lazily loaded field reserves its size with a
+  `Skeleton`. Every loading state is a `role="status"`.
 - During a synchronization failure, keep already synchronized recipes of the
   verified session readable with a stale warning, and block recipe and sharing
   mutations at both the controls and the mutation entry points until the
