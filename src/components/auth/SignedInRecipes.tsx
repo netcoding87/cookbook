@@ -1,13 +1,13 @@
 import { getRouteApi } from '@tanstack/react-router'
 import { Loading } from './Loading'
-import { useRecipeScope } from './useRecipeScope'
+import { useRecipeScopeContext } from './RecipeScopeContext'
 import type { RecipeOverviewSearch } from '@/lib/recipe-overview-search'
 import { RecipesPage } from '@/components/recipes/RecipesPage'
 
 const overviewRoute = getRouteApi('/_app/')
 
 export function SignedInRecipes() {
-  const scope = useRecipeScope()
+  const scope = useRecipeScopeContext()
   const search = overviewRoute.useSearch()
   const navigate = overviewRoute.useNavigate()
 

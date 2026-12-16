@@ -29,7 +29,9 @@ TanStack Start API             ElectricSQL
 
 - **Persistence:** PostgreSQL is the durable source of truth.
 - **Synchronization:** ElectricSQL streams only the signed-in user's recipes to
-  that user's TanStack DB collection.
+  that user's TanStack DB collection. One collection lives for the whole
+  verified session and is shared by all signed-in pages, so returning to the
+  overview or opening a recipe needs no new initial synchronization.
 - **Writes:** The app API writes to PostgreSQL and returns a transaction ID so
   the collection can wait for synchronization.
 - **Type safety:** Strict TypeScript and server-side validation provide

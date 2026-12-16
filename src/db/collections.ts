@@ -160,6 +160,9 @@ export function createRecipeScope(sessionId: string) {
     electricCollectionOptions({
       schema: recipeSchema,
       getKey: (recipe) => recipe.id,
+      // The scope lives for the whole verified session and is shared by all
+      // signed-in routes; only dispose() may clean it up, not idle GC.
+      gcTime: 0,
       startSync: false,
       shapeOptions: {
         url: url.toString(),

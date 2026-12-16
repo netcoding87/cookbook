@@ -49,6 +49,10 @@ dependencies, commands, or conventions change.
   stream recovers. An open recipe form keeps its draft locally editable.
 - Scope recipe synchronization to the verified session and prevent authenticated
   shape responses from being stored in browser or intermediary caches.
+  `RecipeScopeProvider` in the signed-in shell owns one recipe scope per
+  session; signed-in routes read it with `useRecipeScopeContext()` and never
+  create their own, so navigation keeps synchronized recipes. Only `dispose()`
+  on session end cleans the collection up (idle GC is disabled).
 - Keep share tokens out of synchronization and logs, serve shared content with
   no-store and no-referrer policies, and strip metadata from public images.
 - Keep the PWA service worker limited to precaching static build assets: no

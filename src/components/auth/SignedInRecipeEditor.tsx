@@ -1,5 +1,5 @@
 import { Loading } from './Loading'
-import { useRecipeScope } from './useRecipeScope'
+import { useRecipeScopeContext } from './RecipeScopeContext'
 import { RecipeEditorPage } from '@/components/recipes/RecipeEditorPage'
 
 export function SignedInRecipeEditor({
@@ -9,7 +9,7 @@ export function SignedInRecipeEditor({
   photoImportEnabled?: boolean
   recipeId?: string
 }) {
-  const scope = useRecipeScope()
+  const scope = useRecipeScopeContext()
 
   if (!scope) return <Loading />
   return (

@@ -1949,6 +1949,44 @@ describe('RecipesPage', () => {
     expect(await screen.findByRole('heading', { name: 'Suppe' })).toBeVisible()
   })
 
+  it('shows a synchronized recipe immediately without another request', () => {
+    mocks.syncStatus = { failed: false, synced: true }
+    renderViewPage()
+
+    expect(screen.getByRole('heading', { name: 'Suppe' })).toBeVisible()
+    expect(screen.queryByText('Rezept wird geladen …')).not.toBeInTheDocument()
+    expect(mocks.load).not.toHaveBeenCalled()
+  })
+
+  it('reports a recipe missing from the synchronized recipes as unavailable', () => {
+    mocks.syncStatus = { failed: false, synced: true }
+    const missingId = mocks.recipes[0].id
+    mocks.recipes = []
+    renderViewPage(missingId)
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Das Rezept wurde gelöscht oder ist nicht mehr verfügbar.',
+    )
+    expect(screen.queryByText('Rezept wird geladen …')).not.toBeInTheDocument()
+    expect(mocks.load).not.toHaveBeenCalled()
+  })
+
+  it('verifies a directly opened recipe before the first synchronization', async () => {
+    let resolveLoad: (() => void) | undefined
+    mocks.load.mockImplementationOnce(
+      () =>
+        new Promise<Recipe>((resolve) => {
+          resolveLoad = () => resolve(defaultRecipes[0])
+        }),
+    )
+    renderViewPage()
+
+    expect(screen.getByText('Rezept wird geladen …')).toBeVisible()
+    expect(mocks.load).toHaveBeenCalledWith(defaultRecipes[0].id)
+    resolveLoad?.()
+    expect(await screen.findByRole('heading', { name: 'Suppe' })).toBeVisible()
+  })
+
   it('reports an initial synchronization failure instead of showing the recipe', () => {
     mocks.syncStatus = { failed: true, synced: false }
     renderViewPage()
@@ -2267,6 +2305,27 @@ describe('RecipesPage', () => {
     const options = mocks.blocker.mock.lastCall?.[0]
     expect(options.shouldBlockFn()).toBe(false)
     expect(confirm).toHaveBeenCalledTimes(2)
+  })
+
+  it('bases an edit on the freshly loaded revision even when the session is synchronized', async () => {
+    mocks.syncStatus = { failed: false, synced: true }
+    mocks.load.mockResolvedValueOnce({ ...mocks.recipes[0], revision: 3 })
+    mocks.update.mockResolvedValue(undefined)
+    renderEditorPage(mocks.recipes[0].id)
+
+    const name = await screen.findByRole('textbox', { name: /Rezeptname/ })
+    expect(mocks.load).toHaveBeenCalledWith(mocks.recipes[0].id)
+    await userEvent.clear(name)
+    await userEvent.type(name, 'Aktuelle Suppe')
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Rezept speichern' }),
+    )
+
+    expect(mocks.update).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'Aktuelle Suppe' }),
+      3,
+      { action: 'keep' },
+    )
   })
 
   it('reopens the saved recipe at its current revision for a second edit', async () => {
