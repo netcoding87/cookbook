@@ -59,8 +59,15 @@ export function RecipeViewPage({
   const [dialogOpen, setDialogOpen] = useState(false)
   const cancelRef = useRef<HTMLButtonElement>(null)
   const menuTriggerRef = useRef<HTMLButtonElement>(null)
+  const syncFailed = syncStatus.failed || isError
+  const staleReadable = syncFailed && syncStatus.synced
+  // Once the session's recipes are synchronized, the collection is
+  // authoritative; a separate request is only needed before that, e.g. when
+  // the recipe is opened directly.
+  const sessionSynced = syncStatus.synced && !syncFailed
 
   useEffect(() => {
+    if (sessionSynced) return
     let active = true
     setLoadResult(null)
     void scope.loadRecipe(recipeId).then(
@@ -80,7 +87,7 @@ export function RecipeViewPage({
     return () => {
       active = false
     }
-  }, [recipeId, scope, loadAttempt])
+  }, [recipeId, scope, loadAttempt, sessionSynced])
 
   useEffect(() => {
     if (!dialogOpen) return
@@ -96,8 +103,6 @@ export function RecipeViewPage({
     deletingRecipe?.id === recipeId
       ? deletingRecipe
       : recipes.find((item) => item.id === recipeId)
-  const syncFailed = syncStatus.failed || isError
-  const staleReadable = syncFailed && syncStatus.synced
   const backToRecipes = (
     <Button asChild variant="outline">
       <RouterLink
@@ -128,7 +133,7 @@ export function RecipeViewPage({
     )
   }
 
-  if (!staleReadable && currentLoad?.error) {
+  if (!staleReadable && !sessionSynced && currentLoad?.error) {
     return (
       <ErrorState
         action={
@@ -151,7 +156,12 @@ export function RecipeViewPage({
     )
   }
 
-  if (!staleReadable && currentLoad && !isLoading && !recipe) {
+  if (
+    !staleReadable &&
+    (sessionSynced || currentLoad) &&
+    !isLoading &&
+    !recipe
+  ) {
     return (
       <ErrorState
         action={backToRecipes}
@@ -162,7 +172,10 @@ export function RecipeViewPage({
     )
   }
 
-  if ((!staleReadable && (!currentLoad || isLoading)) || !recipe)
+  if (
+    (!staleReadable && !sessionSynced && (!currentLoad || isLoading)) ||
+    !recipe
+  )
     return (
       <Stack alignItems="start" gap={4}>
         {backToRecipes}

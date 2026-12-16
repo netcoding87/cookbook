@@ -241,6 +241,119 @@ describe('session recipe scopes', () => {
     await ready
   })
 
+  it('rolls back failed saves so the shared collection keeps its synchronized state', async () => {
+    const id = '98bfbf4a-5d4a-4771-8dce-e68f949c688f'
+    const newId = 'c0ad6b0a-a003-40b5-b9a2-65a832f0be82'
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(input.toString(), window.location.origin)
+        if (url.pathname === '/api/recipes')
+          return Promise.resolve(
+            Response.json(
+              { error: 'Speichern fehlgeschlagen.' },
+              { status: 500 },
+            ),
+          )
+        if (url.searchParams.get('offset') === '-1')
+          return Promise.resolve(
+            new Response(
+              JSON.stringify([
+                {
+                  key: `"recipes"/"${id}"`,
+                  value: { id, name: 'Suppe', revision: '1' },
+                  headers: { operation: 'insert' },
+                },
+                { headers: { control: 'up-to-date' } },
+              ]),
+              {
+                headers: {
+                  'content-type': 'application/json',
+                  'electric-handle': 'test-handle',
+                  'electric-offset': '0_0',
+                  'electric-schema': JSON.stringify({
+                    id: { type: 'uuid' },
+                    name: { type: 'text' },
+                    revision: { type: 'int4' },
+                  }),
+                  'electric-up-to-date': 'true',
+                },
+              },
+            ),
+          )
+        return new Promise<Response>((_, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('Aborted', 'AbortError'))
+          })
+        })
+      }),
+    )
+    const scope = createRecipeScope('session-a')
+    await scope.collection.preload()
+
+    await expect(
+      scope.updateRecipe({ id, name: 'Geänderte Suppe' }, 1, {
+        action: 'keep',
+      }),
+    ).rejects.toThrow('Speichern fehlgeschlagen.')
+    await expect(
+      scope.createRecipe(
+        { id: newId, name: 'Neues Rezept' },
+        { action: 'keep' },
+      ),
+    ).rejects.toThrow('Speichern fehlgeschlagen.')
+
+    expect(scope.collection.get(id)).toMatchObject({
+      name: 'Suppe',
+      revision: 1,
+    })
+    expect(scope.collection.has(newId)).toBe(false)
+    expect(scope.collection.size).toBe(1)
+    await scope.dispose()
+  })
+
+  it('keeps synchronized recipes without subscribers until the scope is disposed', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify([{ headers: { control: 'up-to-date' } }]), {
+          headers: {
+            'content-type': 'application/json',
+            'electric-handle': 'test-handle',
+            'electric-offset': '0_0',
+            'electric-schema': '{}',
+            'electric-up-to-date': 'true',
+          },
+        }),
+      )
+      .mockImplementation(
+        () =>
+          new Promise<Response>(() => {
+            // The live request remains open until the test disposes the scope.
+          }),
+      )
+    vi.stubGlobal('fetch', fetchMock)
+    const scope = createRecipeScope('session-a')
+    await scope.collection.preload()
+    vi.useFakeTimers()
+    try {
+      scope.collection.subscribeChanges(() => {}).unsubscribe()
+      await vi.advanceTimersByTimeAsync(60 * 60 * 1000)
+
+      expect(scope.collection.status).toBe('ready')
+      const initialRequests = fetchMock.mock.calls.filter(
+        ([input]) =>
+          new URL(input.toString()).searchParams.get('offset') === '-1',
+      )
+      expect(initialRequests).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
+
+    await scope.dispose()
+    expect(scope.collection.status).toBe('cleaned-up')
+  })
+
   it('marks a successful empty synchronization as confirmed', async () => {
     const fetchMock = vi
       .fn()

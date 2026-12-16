@@ -11,6 +11,7 @@ import { Link as RouterLink, useLocation } from '@tanstack/react-router'
 import { LuInfo, LuLogOut, LuSettings, LuUserRound } from 'react-icons/lu'
 import { SignedInContext } from './SignedInContext'
 import { Loading } from './Loading'
+import { RecipeScopeProvider } from './RecipeScopeContext'
 import {
   UnsavedChangesContext,
   discardChangesMessage,
@@ -199,7 +200,9 @@ export function SignedInContent({
                     setMessage: setRecipeFeedback,
                   }}
                 >
-                  <AppPanel>{children}</AppPanel>
+                  <RecipeScopeProvider sessionId={sessionId}>
+                    <AppPanel>{children}</AppPanel>
+                  </RecipeScopeProvider>
                 </RecipeFeedbackContext.Provider>
               </RecipeOverviewSearchContext.Provider>
             </RecipeDraftContext.Provider>
