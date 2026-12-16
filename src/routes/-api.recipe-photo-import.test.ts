@@ -193,6 +193,43 @@ describe('POST /api/recipe-photo-import', () => {
     expect(recognizeRecipe).not.toHaveBeenCalled()
   })
 
+  it('stops recognition when the client cancels and keeps the limit used', async () => {
+    vi.stubEnv('RECIPE_PHOTO_IMPORT_DAILY_LIMIT', '1')
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {})
+    let recognitionSignal: AbortSignal | undefined
+    vi.mocked(recognizeRecipe).mockImplementation(
+      (_config, _images, options) =>
+        new Promise((_resolve, reject) => {
+          recognitionSignal = options?.signal
+          options?.signal?.addEventListener('abort', () =>
+            reject(options.signal?.reason),
+          )
+        }),
+    )
+    const controller = new AbortController()
+    const original = await photoRequest()
+    const running = postRecipePhotoImport({
+      request: new Request(original, { signal: controller.signal }),
+    })
+    await vi.waitFor(() => expect(recognitionSignal).toBeDefined())
+    controller.abort()
+
+    const response = await running
+    expect(response.status).toBe(499)
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    expect(recognitionSignal?.aborted).toBe(true)
+    expect(info).toHaveBeenCalledWith('Foto-Import abgebrochen')
+    expect(warn).not.toHaveBeenCalled()
+    expect(error).not.toHaveBeenCalled()
+
+    vi.mocked(getRecipeSession).mockResolvedValue(session(randomUUID()))
+    await expectError(
+      await postRecipePhotoImport({ request: await photoRequest() }),
+      429,
+      'rate-limited',
+    )
+  })
+
   it('reports an unavailable recognition service', async () => {
     vi.mocked(recognizeRecipe).mockRejectedValue(
       new RecipeImportError('recognition-unavailable'),

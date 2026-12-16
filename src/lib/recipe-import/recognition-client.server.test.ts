@@ -156,6 +156,33 @@ describe('recognizeRecipe', () => {
     )
   })
 
+  it('stops the call when the signal is aborted', async () => {
+    let closed: () => void = () => {}
+    const connectionClosed = new Promise<void>((resolve) => {
+      closed = resolve
+    })
+    let started: () => void = () => {}
+    const requestReceived = new Promise<void>((resolve) => {
+      started = resolve
+    })
+    handler = (_request, _body, response) => {
+      // Never answers; records when the client goes away.
+      response.on('close', closed)
+      started()
+    }
+    const controller = new AbortController()
+    const running = recognizeRecipe(
+      { baseUrl, model: 'vision-model', apiKey: null },
+      [image],
+      { signal: controller.signal },
+    )
+    await requestReceived
+    controller.abort()
+
+    await expect(running).rejects.toMatchObject({ name: 'AbortError' })
+    await connectionClosed
+  })
+
   it('reports an oversized response as unavailable', async () => {
     answer(JSON.stringify(recipe))
     expect(

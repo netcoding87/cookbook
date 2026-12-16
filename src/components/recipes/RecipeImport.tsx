@@ -31,9 +31,13 @@ import {
   recipeImportErrorMessages,
 } from '@/lib/recipe-import/model'
 
-type ImportOutcome = 'imported' | 'declined' | 'failed'
+type ImportOutcome = 'imported' | 'declined' | 'failed' | 'cancelled'
 
-/** Runs a link or photo import and stores the result as the new-recipe draft. */
+/**
+ * Runs a link or photo import and stores the result as the new-recipe draft.
+ * A running import can be cancelled; it then leaves the draft, the error and
+ * the feedback untouched, even when its response still arrives.
+ */
 export function useRecipeImport(scope: RecipeScope, onImported: () => void) {
   const cache = useContext(RecipeDraftContext)
   const feedback = useContext(RecipeFeedbackContext)
@@ -41,6 +45,9 @@ export function useRecipeImport(scope: RecipeScope, onImported: () => void) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const running = useRef(false)
+  const controller = useRef<AbortController | null>(null)
+  // Leaving the page cancels a running import, so no draft is stored later.
+  useEffect(() => () => controller.current?.abort(), [])
   const syncFailed = useSyncExternalStore(
     scope.subscribeToSync,
     () => scope.getSyncStatus().failed,
@@ -48,17 +55,20 @@ export function useRecipeImport(scope: RecipeScope, onImported: () => void) {
   )
 
   async function execute(
-    load: () => Promise<RecipeImportResult>,
+    load: (signal: AbortSignal) => Promise<RecipeImportResult>,
   ): Promise<ImportOutcome> {
     if (scope.getSyncStatus().failed) {
       setError(syncBlockedMessage)
       return 'failed'
     }
+    const current = new AbortController()
+    controller.current = current
     running.current = true
     setPending(true)
     setError('')
     try {
-      const result = await load()
+      const result = await load(current.signal)
+      if (current.signal.aborted) return 'cancelled'
       if (scope.getSyncStatus().failed) {
         setError(syncBlockedMessage)
         return 'failed'
@@ -68,6 +78,7 @@ export function useRecipeImport(scope: RecipeScope, onImported: () => void) {
       onImported()
       return 'imported'
     } catch (cause) {
+      if (current.signal.aborted) return 'cancelled'
       setError(
         cause instanceof RecipeImportError ||
           (cause instanceof Error && cause.message === syncBlockedMessage)
@@ -76,9 +87,25 @@ export function useRecipeImport(scope: RecipeScope, onImported: () => void) {
       )
       return 'failed'
     } finally {
-      running.current = false
-      setPending(false)
+      // A cancelled import already released the state; a newer import may
+      // own it now.
+      if (controller.current === current) {
+        controller.current = null
+        running.current = false
+        setPending(false)
+      }
     }
+  }
+
+  /** Cancels the running import, if any, and clears its state. */
+  function cancel() {
+    const current = controller.current
+    if (!current) return
+    controller.current = null
+    current.abort()
+    running.current = false
+    setPending(false)
+    setError('')
   }
 
   /** Imports a recipe from a link. */
@@ -88,18 +115,20 @@ export function useRecipeImport(scope: RecipeScope, onImported: () => void) {
       setError(recipeImportErrorMessages['invalid-url'])
       return 'failed'
     }
-    return execute(() => scope.importRecipe(link.trim()))
+    return execute((signal) => scope.importRecipe(link.trim(), signal))
   }
 
   /** Downscales a photo in the browser and imports the recognized recipe. */
   async function runPhoto(photo: Blob): Promise<ImportOutcome> {
     if (running.current) return 'failed'
-    return execute(async () =>
-      scope.importRecipePhoto(await downscalePhoto(photo)),
-    )
+    return execute(async (signal) => {
+      const scaled = await downscalePhoto(photo)
+      signal.throwIfAborted()
+      return scope.importRecipePhoto(scaled, signal)
+    })
   }
 
-  return { error, pending, run, runPhoto, setError, syncFailed }
+  return { cancel, error, pending, run, runPhoto, setError, syncFailed }
 }
 
 type FormProps = {
@@ -205,7 +234,7 @@ export function RecipeImportSection({
     setPhotoOpen(false)
     onImported()
   })
-  const { error, pending, run, setError } = recipeImport
+  const { cancel, error, pending, run, setError } = recipeImport
   const [shareToken, setShareToken] = useState<string | null>(null)
   const started = useRef(false)
 
@@ -301,12 +330,12 @@ export function RecipeImportSection({
         />
       )}
       <Dialog.Root
-        closeOnEscape={!pending}
-        closeOnInteractOutside={!pending}
         lazyMount
         onExitComplete={() => setError('')}
         onOpenChange={({ open: next }) => {
-          if (!pending) setOpen(next)
+          // Closing during an import cancels it.
+          if (!next) cancel()
+          setOpen(next)
         }}
         open={open}
         unmountOnExit
@@ -327,9 +356,7 @@ export function RecipeImportSection({
                   <RecipeImportForm
                     actions={
                       <Dialog.ActionTrigger asChild>
-                        <Button disabled={pending} variant="outline">
-                          Abbrechen
-                        </Button>
+                        <Button variant="outline">Abbrechen</Button>
                       </Dialog.ActionTrigger>
                     }
                     onUrlChange={setUrl}

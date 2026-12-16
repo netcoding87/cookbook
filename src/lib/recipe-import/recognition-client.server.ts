@@ -20,6 +20,8 @@ export type RecognitionImage = { contentType: string; data: Buffer }
 type RecognitionOptions = {
   timeoutMs?: number
   maxResponseBytes?: number
+  /** Aborts the call, for example when the client closed the request. */
+  signal?: AbortSignal
 }
 
 const maxDiagnosticLength = 300
@@ -245,7 +247,8 @@ export function parseRecognizedRecipe(
  * Asks the configured OpenAI-compatible service to recognize a recipe. The
  * endpoint is operator configuration, not user input, so it is requested
  * directly rather than through `safeFetch`, which would block private
- * networks such as a local Ollama.
+ * networks such as a local Ollama. An aborted `signal` rejects with its
+ * reason instead of a `RecipeImportError`.
  */
 export async function recognizeRecipe(
   config: Pick<RecognitionConfig, 'baseUrl' | 'model' | 'apiKey'>,
@@ -253,6 +256,7 @@ export async function recognizeRecipe(
   {
     timeoutMs = recognitionTimeoutMs,
     maxResponseBytes = maxRecognitionResponseBytes,
+    signal,
   }: RecognitionOptions = {},
 ): Promise<RecognizedRecipe> {
   let text: string
@@ -266,7 +270,9 @@ export async function recognizeRecipe(
       },
       body: JSON.stringify(recognitionRequestBody(config.model, images)),
       redirect: 'error',
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)])
+        : AbortSignal.timeout(timeoutMs),
     })
     if (!response.ok) {
       const body = await readLimitedText(response, maxErrorBodyBytes).catch(
@@ -283,6 +289,7 @@ export async function recognizeRecipe(
     }
     text = await readLimitedText(response, maxResponseBytes)
   } catch (error) {
+    signal?.throwIfAborted()
     if (error instanceof RecipeImportError) throw error
     const cause = failureCause(error)
     throw new RecipeImportError(

@@ -48,7 +48,8 @@ const result: RecipeImportResult = {
 
 let syncStatus = { failed: false, synced: true }
 const importRecipe = vi.fn()
-const importRecipePhoto = vi.fn<(photo: Blob) => Promise<RecipeImportResult>>()
+const importRecipePhoto =
+  vi.fn<(photo: Blob, signal?: AbortSignal) => Promise<RecipeImportResult>>()
 const scope = {
   importRecipe,
   importRecipePhoto,
@@ -62,7 +63,7 @@ const scaled = new Blob(['scaled'], { type: 'image/jpeg' })
 function renderSection(photoImportEnabled = true) {
   const onImported = vi.fn()
   const cache = { current: null as RecipeDraft | null }
-  render(
+  const { unmount } = render(
     <ChakraProvider value={defaultSystem}>
       <RecipeDraftContext.Provider value={cache}>
         <RecipeFeedbackContext.Provider
@@ -77,7 +78,7 @@ function renderSection(photoImportEnabled = true) {
       </RecipeDraftContext.Provider>
     </ChakraProvider>,
   )
-  return { cache, onImported }
+  return { cache, onImported, unmount }
 }
 
 async function openDialog() {
@@ -177,7 +178,10 @@ describe('photo import', () => {
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
       )
       expect(downscalePhoto).toHaveBeenCalledWith(photo)
-      expect(importRecipePhoto).toHaveBeenCalledWith(scaled)
+      expect(importRecipePhoto).toHaveBeenCalledWith(
+        scaled,
+        expect.any(AbortSignal),
+      )
       expect(cache.current?.draft.name).toBe('Apfelkuchen')
     },
   )
@@ -203,6 +207,66 @@ describe('photo import', () => {
     importRecipePhoto.mockResolvedValueOnce(result)
     await userEvent.upload(fileInputs(dialog).picker, photo)
     await waitFor(() => expect(onImported).toHaveBeenCalled())
+  })
+
+  it.each([
+    [
+      'the cancel button',
+      () => userEvent.click(screen.getByRole('button', { name: 'Abbrechen' })),
+    ],
+    ['Escape', () => userEvent.keyboard('{Escape}')],
+  ])('cancels a running photo import with %s', async (_kind, close) => {
+    let finish: (value: RecipeImportResult) => void = () => {}
+    importRecipePhoto.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+    )
+    const { cache, onImported } = renderSection()
+    const dialog = await openDialog()
+    await userEvent.upload(fileInputs(dialog).picker, photo)
+    await screen.findByRole('status')
+    expect(screen.getByRole('button', { name: 'Abbrechen' })).toBeEnabled()
+    const signal = importRecipePhoto.mock.calls[0][1]
+
+    await close()
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    )
+    expect(signal?.aborted).toBe(true)
+    finish(result)
+    await new Promise((done) => setTimeout(done, 0))
+    expect(cache.current).toBeNull()
+    expect(onImported).not.toHaveBeenCalled()
+
+    const reopened = await openDialog()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Foto auswählen' })).toBeEnabled()
+    importRecipePhoto.mockResolvedValueOnce(result)
+    await userEvent.upload(fileInputs(reopened).picker, photo)
+    await waitFor(() => expect(onImported).toHaveBeenCalled())
+  })
+
+  it('cancels a running photo import when the page is left', async () => {
+    let finish: (value: RecipeImportResult) => void = () => {}
+    importRecipePhoto.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+    )
+    const { cache, onImported, unmount } = renderSection()
+    const dialog = await openDialog()
+    await userEvent.upload(fileInputs(dialog).picker, photo)
+    await screen.findByRole('status')
+    const signal = importRecipePhoto.mock.calls[0][1]
+
+    unmount()
+    expect(signal?.aborted).toBe(true)
+    finish(result)
+    await new Promise((done) => setTimeout(done, 0))
+    expect(cache.current).toBeNull()
+    expect(onImported).not.toHaveBeenCalled()
   })
 
   it('blocks photo imports during a synchronization failure', async () => {

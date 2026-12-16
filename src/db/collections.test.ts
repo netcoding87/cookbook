@@ -452,6 +452,45 @@ describe('session recipe scopes', () => {
     await scope.dispose()
   })
 
+  it('cancels an import with its own signal', async () => {
+    const fetchMock = vi.fn(
+      (_url: string, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () =>
+            reject(new DOMException('Aborted', 'AbortError')),
+          )
+        }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const scope = createRecipeScope('session-a')
+    const controller = new AbortController()
+    const running = scope.importRecipePhoto(new Blob(['x']), controller.signal)
+    controller.abort()
+
+    await expect(running).rejects.toMatchObject({ name: 'AbortError' })
+    expect(fetchMock.mock.calls[0][1]?.signal?.aborted).toBe(true)
+    await scope.dispose()
+  })
+
+  it('ignores a response that arrives after cancelling', async () => {
+    const controller = new AbortController()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => {
+        controller.abort()
+        return Promise.resolve(
+          new Response(JSON.stringify({ recipe: { name: 'Spät' } })),
+        )
+      }),
+    )
+    const scope = createRecipeScope('session-a')
+
+    await expect(
+      scope.importRecipe('https://example.com/rezept', controller.signal),
+    ).rejects.toMatchObject({ name: 'AbortError' })
+    await scope.dispose()
+  })
+
   it.each([
     ['no-recipe', 422, 'Auf dem Foto wurde kein Rezept erkannt.'],
     [

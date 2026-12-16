@@ -82,7 +82,8 @@ export function RecipePhotoImportDialog({
   open,
   recipeImport,
 }: Props) {
-  const { error, pending, runPhoto, setError, syncFailed } = recipeImport
+  const { cancel, error, pending, runPhoto, setError, syncFailed } =
+    recipeImport
   // Remounts the pickers after each selection so the same photo can be
   // chosen again for a retry.
   const [selection, setSelection] = useState(0)
@@ -98,12 +99,12 @@ export function RecipePhotoImportDialog({
 
   return (
     <Dialog.Root
-      closeOnEscape={!pending}
-      closeOnInteractOutside={!pending}
       lazyMount
       onExitComplete={() => setError('')}
       onOpenChange={({ open: next }) => {
-        if (!pending) onOpenChange(next)
+        // Closing during an import cancels it.
+        if (!next) cancel()
+        onOpenChange(next)
       }}
       open={open}
       unmountOnExit
@@ -158,9 +159,7 @@ export function RecipePhotoImportDialog({
                   key={selection}
                 >
                   <Dialog.ActionTrigger asChild>
-                    <Button disabled={pending} variant="outline">
-                      Abbrechen
-                    </Button>
+                    <Button variant="outline">Abbrechen</Button>
                   </Dialog.ActionTrigger>
                   <PhotoPicker
                     disabled={disabled}

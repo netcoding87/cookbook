@@ -152,7 +152,9 @@ and do not cache shared pages or API responses.
 On the **Rezept anlegen** page, choose **Aus Link importieren** above the form
 and enter a link in the dialog, or **aus Foto importieren** to import a photo (see
 [Importing from a photo](#importing-from-a-photo)). The import is not offered
-when editing an existing recipe. Supported link sources are:
+when editing an existing recipe. Closing a dialog while an import is running,
+or leaving the page, cancels the import: the form stays unchanged and a
+response that still arrives is ignored. Supported link sources are:
 
 - Share links of this Cookbook instance, read directly from the database. The
   copy keeps the recipe content, tags, category, difficulty, and image, but not
@@ -196,8 +198,8 @@ share token.
 #### Importing from a photo
 
 When a recognition service is configured (see
-[Photo recognition](#photo-recognition)), the import line also offers **Foto
-scannen**. Its dialog offers **Foto aufnehmen**, which opens the device camera,
+[Photo recognition](#photo-recognition)), the import line also offers **aus Foto
+importieren**. Its dialog offers **Foto aufnehmen**, which opens the device camera,
 and **Foto auswählen**, which opens the file or photo library picker; on devices
 without a camera both open the picker. One photo is imported per scan.
 
@@ -223,7 +225,10 @@ open for another photo.
 Each user can start five photo imports per ten minutes, and all users together
 `RECIPE_PHOTO_IMPORT_DAILY_LIMIT` per day (default 100). These in-memory limits
 are separate from the link import limit, local to one application instance,
-and reset on restart. Requests beyond a limit never reach the service.
+and reset on restart. Requests beyond a limit never reach the service. A
+cancelled photo import still counts against these limits; the server stops
+waiting for the recognition service once it notices the closed request and
+logs `Foto-Import abgebrochen` instead of a failure.
 
 ### Printing and PDF
 

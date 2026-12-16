@@ -87,12 +87,19 @@ export async function postRecipePhotoImport({ request }: { request: Request }) {
     const photo = await readPhoto(request)
     if (!photo) throw new RecipeImportError('invalid-image')
     const image = await preparePhotoForRecognition(photo)
-    const recognized = await recognizeRecipe(config, [image])
+    const recognized = await recognizeRecipe(config, [image], {
+      signal: request.signal,
+    })
     const result: RecipeImportResult = {
       recipe: toRecognizedRecipeDraft(recognized),
     }
     return Response.json(result, { headers: noStore })
   } catch (error) {
+    if (request.signal.aborted) {
+      // The client cancelled the import; nobody reads this response.
+      console.info('Foto-Import abgebrochen')
+      return new Response(null, { status: 499, headers: noStore })
+    }
     const code = error instanceof RecipeImportError ? error.code : 'unexpected'
     // Diagnostics name the cause only; they never contain the photo,
     // recognized text, or credentials. The response carries only the code.

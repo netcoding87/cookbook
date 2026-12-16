@@ -192,10 +192,17 @@ export function createRecipeScope(sessionId: string) {
     }),
   )
 
+  /**
+   * Posts an import request. The optional signal cancels this import only;
+   * a cancelled import rejects with the signal's reason and never resolves
+   * with a result, even when the response already arrived.
+   */
   async function postRecipeImport(
     endpoint: string,
     init: { headers?: Record<string, string>; body: BodyInit },
+    signal?: AbortSignal,
   ): Promise<RecipeImportResult> {
+    signal?.throwIfAborted()
     if (syncStatus.failed) throw new Error(syncBlockedMessage)
     let response: Response
     try {
@@ -203,13 +210,17 @@ export function createRecipeScope(sessionId: string) {
         method: 'POST',
         headers: { ...init.headers, 'X-Cookbook-Session': sessionId },
         body: init.body,
-        signal: abortController.signal,
+        signal: signal
+          ? AbortSignal.any([abortController.signal, signal])
+          : abortController.signal,
         cache: 'no-store',
       })
     } catch {
+      signal?.throwIfAborted()
       throw new RecipeImportError('unexpected')
     }
     const data: unknown = await response.json().catch(() => null)
+    signal?.throwIfAborted()
     if (abortController.signal.aborted)
       throw new Error('Die Sitzung wurde beendet.')
     if (!response.ok) {
@@ -259,15 +270,19 @@ export function createRecipeScope(sessionId: string) {
         throw new Error('Die Sitzung wurde beendet.')
       return shareStateSchema.parse(data)
     },
-    importRecipe: (link: string) =>
-      postRecipeImport('/api/recipe-import', {
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: link }),
-      }),
-    importRecipePhoto: (photo: Blob) => {
+    importRecipe: (link: string, signal?: AbortSignal) =>
+      postRecipeImport(
+        '/api/recipe-import',
+        {
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: link }),
+        },
+        signal,
+      ),
+    importRecipePhoto: (photo: Blob, signal?: AbortSignal) => {
       const body = new FormData()
       body.set('photo', photo, 'photo.jpg')
-      return postRecipeImport('/api/recipe-photo-import', { body })
+      return postRecipeImport('/api/recipe-photo-import', { body }, signal)
     },
     loadRecipe: async (id: string) => {
       const recipeUrl = new URL('/api/recipes', window.location.origin)
