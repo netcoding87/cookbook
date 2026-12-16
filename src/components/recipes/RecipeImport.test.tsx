@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { ChakraProvider, defaultSystem } from '@chakra-ui/react'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RecipeImportSection } from './RecipeImport'
@@ -50,7 +56,8 @@ const result: RecipeImportResult = {
 
 let syncStatus = { failed: false, synced: true }
 const listeners = new Set<() => void>()
-const importRecipe = vi.fn<(url: string) => Promise<RecipeImportResult>>()
+const importRecipe =
+  vi.fn<(url: string, signal?: AbortSignal) => Promise<RecipeImportResult>>()
 const scope = {
   importRecipe,
   getSyncStatus: () => syncStatus,
@@ -63,7 +70,7 @@ const scope = {
 function renderSection(cache = { current: null as RecipeDraft | null }) {
   const onImported = vi.fn()
   const setMessage = vi.fn()
-  render(
+  const { unmount } = render(
     <ChakraProvider value={defaultSystem}>
       <RecipeDraftContext.Provider value={cache}>
         <RecipeFeedbackContext.Provider value={{ message: '', setMessage }}>
@@ -72,7 +79,7 @@ function renderSection(cache = { current: null as RecipeDraft | null }) {
       </RecipeDraftContext.Provider>
     </ChakraProvider>,
   )
-  return { cache, onImported, setMessage }
+  return { cache, onImported, setMessage, unmount }
 }
 
 async function openForm() {
@@ -103,7 +110,7 @@ afterEach(() => {
 describe('RecipeImportSection', () => {
   it('opens the import dialog and cancels without a request', async () => {
     renderSection()
-    expect(screen.getByText(/Rezept schon online\?/)).toBeInTheDocument()
+    expect(screen.getByText(/Rezept schon vorhanden\?/)).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     await openForm()
     expect(
@@ -145,10 +152,68 @@ describe('RecipeImportSection', () => {
     })
     expect(button).toBeDisabled()
     expect(screen.getByLabelText('Link zum Rezept')).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Abbrechen' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Abbrechen' })).toBeEnabled()
     expect(importRecipe).toHaveBeenCalledTimes(1)
     resolve(result)
     await waitFor(() => expect(onImported).toHaveBeenCalled())
+  })
+
+  it.each([
+    [
+      'the cancel button',
+      () => userEvent.click(screen.getByRole('button', { name: 'Abbrechen' })),
+    ],
+    ['Escape', () => userEvent.keyboard('{Escape}')],
+  ])('cancels a running import with %s', async (_kind, close) => {
+    let resolve: (value: RecipeImportResult) => void = () => {}
+    importRecipe.mockReturnValue(
+      new Promise((done) => {
+        resolve = done
+      }),
+    )
+    const { cache, onImported } = renderSection()
+    await openForm()
+    await submit(link)
+    await screen.findByRole('button', { name: /Wird importiert/ })
+    const signal = importRecipe.mock.calls[0][1]
+
+    await close()
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    )
+    expect(signal?.aborted).toBe(true)
+    resolve(result)
+    await new Promise((done) => setTimeout(done, 0))
+    expect(cache.current).toBeNull()
+    expect(onImported).not.toHaveBeenCalled()
+
+    await openForm()
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
+    expect(
+      within(dialog).getByRole('button', { name: 'Importieren' }),
+    ).toBeEnabled()
+  })
+
+  it('cancels a running import when the page is left', async () => {
+    let resolve: (value: RecipeImportResult) => void = () => {}
+    importRecipe.mockReturnValue(
+      new Promise((done) => {
+        resolve = done
+      }),
+    )
+    const { cache, onImported, unmount } = renderSection()
+    await openForm()
+    await submit(link)
+    await screen.findByRole('button', { name: /Wird importiert/ })
+    const signal = importRecipe.mock.calls[0][1]
+
+    unmount()
+    expect(signal?.aborted).toBe(true)
+    resolve(result)
+    await new Promise((done) => setTimeout(done, 0))
+    expect(cache.current).toBeNull()
+    expect(onImported).not.toHaveBeenCalled()
   })
 
   it('shows import errors inline and keeps the link for a retry', async () => {
@@ -185,7 +250,7 @@ describe('RecipeImportSection', () => {
     await openForm()
     await submit(`  ${link} `)
     await waitFor(() => expect(onImported).toHaveBeenCalledTimes(1))
-    expect(importRecipe).toHaveBeenCalledWith(link)
+    expect(importRecipe).toHaveBeenCalledWith(link, expect.any(AbortSignal))
     expect(cache.current?.draft.name).toBe('Suppe')
     expect(setMessage).toHaveBeenCalledWith('')
     await waitFor(() =>
@@ -259,6 +324,7 @@ describe('RecipeImportSection', () => {
       expect(JSON.stringify(mocks.navigate.mock.calls)).not.toContain(token)
       expect(importRecipe).toHaveBeenCalledWith(
         `${window.location.origin}/share/${token}`,
+        expect.any(AbortSignal),
       )
       expect(screen.queryByLabelText('Link zum Rezept')).not.toBeInTheDocument()
       expect(

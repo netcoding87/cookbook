@@ -40,3 +40,46 @@ export const recipeImportRateLimiter = createRateLimiter({
   limit: 10,
   windowMs: 10 * 60 * 1000,
 })
+
+const tenMinutesMs = 10 * 60 * 1000
+const dayMs = 24 * 60 * 60 * 1000
+
+/**
+ * Photo import limits: per user within ten minutes and for all users
+ * together per day. The per-user check runs first so that a user at their
+ * own limit does not consume the shared daily budget.
+ */
+export function createPhotoImportLimiter({
+  perUserLimit = 5,
+  dailyLimit,
+}: {
+  perUserLimit?: number
+  dailyLimit: number
+}) {
+  const perUser = createRateLimiter({
+    limit: perUserLimit,
+    windowMs: tenMinutesMs,
+  })
+  const daily = createRateLimiter({ limit: dailyLimit, windowMs: dayMs })
+  return {
+    tryAcquire(userId: string): boolean {
+      return perUser.tryAcquire(userId) && daily.tryAcquire('global')
+    },
+  }
+}
+
+let photoImportLimiter: {
+  dailyLimit: number
+  limiter: ReturnType<typeof createPhotoImportLimiter>
+} | null = null
+
+/** Shared photo import limiter for the configured daily limit. */
+export function recipePhotoImportLimiter(dailyLimit: number) {
+  if (photoImportLimiter?.dailyLimit !== dailyLimit) {
+    photoImportLimiter = {
+      dailyLimit,
+      limiter: createPhotoImportLimiter({ dailyLimit }),
+    }
+  }
+  return photoImportLimiter.limiter
+}

@@ -6,6 +6,7 @@ import { importRecipeFromLink } from '@/lib/recipe-import/import.server'
 import {
   RecipeImportError,
   recipeImportErrorMessages,
+  recipeImportErrorStatus,
 } from '@/lib/recipe-import/model'
 import { recipeImportRateLimiter } from '@/lib/recipe-import/rate-limit.server'
 
@@ -15,20 +16,10 @@ const importRequestSchema = z.object({
 })
 const noStore = { 'Cache-Control': 'no-store' }
 
-const errorStatus: Record<RecipeImportErrorCode, number> = {
-  'invalid-url': 400,
-  'share-unavailable': 404,
-  'fetch-failed': 502,
-  'blocked-address': 400,
-  unsupported: 422,
-  'rate-limited': 429,
-  unexpected: 500,
-}
-
 function importError(code: RecipeImportErrorCode) {
   return Response.json(
     { error: recipeImportErrorMessages[code], code },
-    { status: errorStatus[code], headers: noStore },
+    { status: recipeImportErrorStatus[code], headers: noStore },
   )
 }
 

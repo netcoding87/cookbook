@@ -133,4 +133,17 @@ describe('storeImportedRecipeDraft', () => {
     expect(storeImportedRecipeDraft(cache, result, () => false)).toBe(false)
     expect(cache.current).toBe(existing)
   })
+
+  it('removes a form image when a photo import without image replaces it', () => {
+    const previous = createImportedRecipeDraft(result)
+    expect(previous.image.action).toBe('replace')
+    const cache = { current: previous as RecipeDraft | null }
+    const photoResult: RecipeImportResult = {
+      recipe: { ...result.recipe, name: 'Apfelkuchen', source: null },
+    }
+    expect(storeImportedRecipeDraft(cache, photoResult, () => true)).toBe(true)
+    expect(cache.current?.draft.name).toBe('Apfelkuchen')
+    expect(cache.current?.draft.hasImage).toBe(false)
+    expect(cache.current?.image).toEqual({ action: 'keep' })
+  })
 })

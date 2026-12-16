@@ -178,8 +178,13 @@ export function PasswordSettings({
               Dein Passwort wurde geändert.
             </Text>
           )}
-          <Button alignSelf="end" disabled={pending} type="submit">
-            {pending ? 'Passwort wird geändert …' : 'Passwort ändern'}
+          <Button
+            alignSelf="end"
+            loading={pending}
+            loadingText="Passwort wird geändert …"
+            type="submit"
+          >
+            Passwort ändern
           </Button>
         </Stack>
       </Box>

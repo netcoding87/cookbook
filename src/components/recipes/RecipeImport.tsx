@@ -19,18 +19,25 @@ import {
 import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { RecipeDraftContext } from './RecipeDraftContext'
 import { RecipeFeedbackContext } from './RecipeFeedbackContext'
+import { RecipePhotoImportDialog } from './RecipePhotoImport'
 import { storeImportedRecipeDraft } from './importedRecipeDraft'
 import type { RecipeScope } from '@/db/collections'
+import type { RecipeImportResult } from '@/lib/recipe-import/model'
 import { initialRecipeSyncStatus, syncBlockedMessage } from '@/db/collections'
 import { parseImportUrl } from '@/lib/recipe-import/link'
+import { downscalePhoto } from '@/lib/recipe-import/photo-downscale'
 import {
   RecipeImportError,
   recipeImportErrorMessages,
 } from '@/lib/recipe-import/model'
 
-type ImportOutcome = 'imported' | 'declined' | 'failed'
+type ImportOutcome = 'imported' | 'declined' | 'failed' | 'cancelled'
 
-/** Runs a link import and stores the result as the new-recipe draft. */
+/**
+ * Runs a link or photo import and stores the result as the new-recipe draft.
+ * A running import can be cancelled; it then leaves the draft, the error and
+ * the feedback untouched, even when its response still arrives.
+ */
 export function useRecipeImport(scope: RecipeScope, onImported: () => void) {
   const cache = useContext(RecipeDraftContext)
   const feedback = useContext(RecipeFeedbackContext)
@@ -38,27 +45,30 @@ export function useRecipeImport(scope: RecipeScope, onImported: () => void) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const running = useRef(false)
+  const controller = useRef<AbortController | null>(null)
+  // Leaving the page cancels a running import, so no draft is stored later.
+  useEffect(() => () => controller.current?.abort(), [])
   const syncFailed = useSyncExternalStore(
     scope.subscribeToSync,
     () => scope.getSyncStatus().failed,
     () => initialRecipeSyncStatus.failed,
   )
 
-  async function run(link: string): Promise<ImportOutcome> {
-    if (running.current) return 'failed'
-    if (!parseImportUrl(link)) {
-      setError(recipeImportErrorMessages['invalid-url'])
-      return 'failed'
-    }
+  async function execute(
+    load: (signal: AbortSignal) => Promise<RecipeImportResult>,
+  ): Promise<ImportOutcome> {
     if (scope.getSyncStatus().failed) {
       setError(syncBlockedMessage)
       return 'failed'
     }
+    const current = new AbortController()
+    controller.current = current
     running.current = true
     setPending(true)
     setError('')
     try {
-      const result = await scope.importRecipe(link.trim())
+      const result = await load(current.signal)
+      if (current.signal.aborted) return 'cancelled'
       if (scope.getSyncStatus().failed) {
         setError(syncBlockedMessage)
         return 'failed'
@@ -68,6 +78,7 @@ export function useRecipeImport(scope: RecipeScope, onImported: () => void) {
       onImported()
       return 'imported'
     } catch (cause) {
+      if (current.signal.aborted) return 'cancelled'
       setError(
         cause instanceof RecipeImportError ||
           (cause instanceof Error && cause.message === syncBlockedMessage)
@@ -76,12 +87,48 @@ export function useRecipeImport(scope: RecipeScope, onImported: () => void) {
       )
       return 'failed'
     } finally {
-      running.current = false
-      setPending(false)
+      // A cancelled import already released the state; a newer import may
+      // own it now.
+      if (controller.current === current) {
+        controller.current = null
+        running.current = false
+        setPending(false)
+      }
     }
   }
 
-  return { error, pending, run, setError, syncFailed }
+  /** Cancels the running import, if any, and clears its state. */
+  function cancel() {
+    const current = controller.current
+    if (!current) return
+    controller.current = null
+    current.abort()
+    running.current = false
+    setPending(false)
+    setError('')
+  }
+
+  /** Imports a recipe from a link. */
+  async function run(link: string): Promise<ImportOutcome> {
+    if (running.current) return 'failed'
+    if (!parseImportUrl(link)) {
+      setError(recipeImportErrorMessages['invalid-url'])
+      return 'failed'
+    }
+    return execute((signal) => scope.importRecipe(link.trim(), signal))
+  }
+
+  /** Downscales a photo in the browser and imports the recognized recipe. */
+  async function runPhoto(photo: Blob): Promise<ImportOutcome> {
+    if (running.current) return 'failed'
+    return execute(async (signal) => {
+      const scaled = await downscalePhoto(photo)
+      signal.throwIfAborted()
+      return scope.importRecipePhoto(scaled, signal)
+    })
+  }
+
+  return { cancel, error, pending, run, runPhoto, setError, syncFailed }
 }
 
 type FormProps = {
@@ -124,7 +171,7 @@ export function RecipeImportForm({
             value={url}
           />
           <Field.HelperText>
-            Rezeptseiten wie Chefkoch oder ein geteilter Cookbook-Link
+            Funktioniert mit den meisten Rezeptseiten und geteilten Rezepten
           </Field.HelperText>
           {error && <Field.ErrorText>{error}</Field.ErrorText>}
         </Field.Root>
@@ -161,6 +208,7 @@ function shareLinkFor(token: string) {
 
 type SectionProps = {
   onImported: () => void
+  photoImportEnabled?: boolean
   scope: RecipeScope
 }
 
@@ -169,18 +217,24 @@ type SectionProps = {
  * dialog that closes after a successful import. A share token passed in
  * history state by the shared-recipe page is imported once automatically.
  */
-export function RecipeImportSection({ onImported, scope }: SectionProps) {
+export function RecipeImportSection({
+  onImported,
+  photoImportEnabled = false,
+  scope,
+}: SectionProps) {
   const navigate = useNavigate()
   const stateToken = useRouterState({
     select: (state) => state.location.state.importShareToken,
   })
   const [open, setOpen] = useState(false)
+  const [photoOpen, setPhotoOpen] = useState(false)
   const [url, setUrl] = useState('')
   const recipeImport = useRecipeImport(scope, () => {
     setOpen(false)
+    setPhotoOpen(false)
     onImported()
   })
-  const { error, pending, run, setError } = recipeImport
+  const { cancel, error, pending, run, setError } = recipeImport
   const [shareToken, setShareToken] = useState<string | null>(null)
   const started = useRef(false)
 
@@ -233,7 +287,7 @@ export function RecipeImportSection({ onImported, scope }: SectionProps) {
           </Alert.Root>
         ))}
       <Text color="fg.muted" fontSize="sm">
-        Rezept schon online?{' '}
+        Rezept schon vorhanden?{' '}
         <Link asChild color="fg.info" textDecoration="underline">
           <button
             aria-haspopup="dialog"
@@ -248,14 +302,40 @@ export function RecipeImportSection({ onImported, scope }: SectionProps) {
             Aus Link importieren
           </button>
         </Link>
+        {photoImportEnabled && (
+          <>
+            {' oder '}
+            <Link asChild color="fg.info" textDecoration="underline">
+              <button
+                aria-haspopup="dialog"
+                disabled={pending}
+                onClick={() => {
+                  setShareToken(null)
+                  setError('')
+                  setPhotoOpen(true)
+                }}
+                type="button"
+              >
+                aus Foto importieren
+              </button>
+            </Link>
+          </>
+        )}
       </Text>
+      {photoImportEnabled && (
+        <RecipePhotoImportDialog
+          onOpenChange={setPhotoOpen}
+          open={photoOpen}
+          recipeImport={recipeImport}
+        />
+      )}
       <Dialog.Root
-        closeOnEscape={!pending}
-        closeOnInteractOutside={!pending}
         lazyMount
         onExitComplete={() => setError('')}
         onOpenChange={({ open: next }) => {
-          if (!pending) setOpen(next)
+          // Closing during an import cancels it.
+          if (!next) cancel()
+          setOpen(next)
         }}
         open={open}
         unmountOnExit
@@ -276,9 +356,7 @@ export function RecipeImportSection({ onImported, scope }: SectionProps) {
                   <RecipeImportForm
                     actions={
                       <Dialog.ActionTrigger asChild>
-                        <Button disabled={pending} variant="outline">
-                          Abbrechen
-                        </Button>
+                        <Button variant="outline">Abbrechen</Button>
                       </Dialog.ActionTrigger>
                     }
                     onUrlChange={setUrl}

@@ -221,8 +221,12 @@ export function AuthPage({
                     {error}
                   </Text>
                 )}
-                <Button disabled={pending} type="submit">
-                  {pending ? 'Bitte warten …' : 'Link anfordern'}
+                <Button
+                  loading={pending}
+                  loadingText="Bitte warten …"
+                  type="submit"
+                >
+                  Link anfordern
                 </Button>
               </Stack>
             </Box>
@@ -271,7 +275,8 @@ export function AuthPage({
             <Text role="status">{verificationMessage}</Text>
           )}
           <Button
-            disabled={pending}
+            loading={pending}
+            loadingText="Bitte warten …"
             onClick={() => void resendVerification()}
             variant="outline"
           >
@@ -367,12 +372,12 @@ export function AuthPage({
                 {error}
               </Text>
             )}
-            <Button disabled={pending} type="submit">
-              {pending
-                ? 'Bitte warten …'
-                : mode === 'sign-in'
-                  ? 'Anmelden'
-                  : 'Registrieren'}
+            <Button
+              loading={pending}
+              loadingText="Bitte warten …"
+              type="submit"
+            >
+              {mode === 'sign-in' ? 'Anmelden' : 'Registrieren'}
             </Button>
           </Stack>
         </Box>

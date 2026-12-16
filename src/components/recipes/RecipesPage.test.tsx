@@ -2135,6 +2135,30 @@ describe('RecipesPage', () => {
     )
   })
 
+  it('shows the loading state on the save button while saving', async () => {
+    let finish: () => void = () => {}
+    mocks.create.mockReturnValue(
+      new Promise<void>((resolve) => {
+        finish = resolve
+      }),
+    )
+    renderEditorPage()
+    await userEvent.type(
+      screen.getByRole('textbox', { name: /Rezeptname/ }),
+      'Suppe',
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Rezept speichern' }),
+    )
+    const saving = screen.getByRole('button', { name: 'Speichern …' })
+    expect(saving).toHaveAttribute('data-loading')
+    expect(saving).toBeDisabled()
+    finish()
+    await waitFor(() =>
+      expect(mocks.navigate).toHaveBeenCalledWith({ to: '/', search: {} }),
+    )
+  })
+
   it('returns to the overview with the selections remembered for the session', async () => {
     mocks.delete.mockReturnValue({
       isPersisted: { promise: Promise.resolve() },

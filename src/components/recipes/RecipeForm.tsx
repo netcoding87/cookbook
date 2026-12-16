@@ -106,6 +106,7 @@ export function RecipeForm({
   const [conflict, setConflict] = useState(() => saved?.conflict ?? false)
   const [imported] = useState(() => saved?.imported)
   const [pending, setPending] = useState(false)
+  const [reloading, setReloading] = useState(false)
   const [editorKey, setEditorKey] = useState(0)
   const mounted = useRef(false)
   const leaveApproved = useRef(false)
@@ -250,6 +251,7 @@ export function RecipeForm({
   async function reload() {
     if (!window.confirm(discardChangesMessage)) return
     setPending(true)
+    setReloading(true)
     try {
       const next = initialRecipe(await scope.loadRecipe(initial.id))
       if (!mounted.current) return
@@ -266,7 +268,10 @@ export function RecipeForm({
       if (!mounted.current) return
       setError('Das Rezept konnte nicht erneut geladen werden.')
     } finally {
-      if (mounted.current) setPending(false)
+      if (mounted.current) {
+        setPending(false)
+        setReloading(false)
+      }
     }
   }
 
@@ -578,6 +583,8 @@ export function RecipeForm({
             <Button
               alignSelf="start"
               disabled={pending}
+              loading={reloading}
+              loadingText="Wird geladen …"
               onClick={() => void reload()}
               type="button"
               variant="outline"
@@ -586,8 +593,13 @@ export function RecipeForm({
             </Button>
           )}
           <HStack flexWrap="wrap">
-            <Button disabled={pending || syncStatus.failed} type="submit">
-              {pending ? 'Speichern …' : 'Rezept speichern'}
+            <Button
+              disabled={pending || syncStatus.failed}
+              loading={pending && !reloading}
+              loadingText="Speichern …"
+              type="submit"
+            >
+              Rezept speichern
             </Button>
             <Button
               disabled={pending}

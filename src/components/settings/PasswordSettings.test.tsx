@@ -83,6 +83,40 @@ describe('PasswordSettings', () => {
     expect(screen.getByLabelText('Neues Passwort wiederholen')).toHaveValue('')
   })
 
+  it('shows the loading state while the password is changed', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(Response.json({ hasPassword: true })),
+    )
+    let finish: (value: unknown) => void = () => {}
+    mocks.changePassword.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+    )
+    renderSettings()
+    const user = userEvent.setup()
+    await user.type(
+      await screen.findByLabelText('Aktuelles Passwort'),
+      'Old-Password123',
+    )
+    await user.type(screen.getByLabelText('Neues Passwort'), 'New-Password123')
+    await user.type(
+      screen.getByLabelText('Neues Passwort wiederholen'),
+      'New-Password123',
+    )
+    await user.click(screen.getByRole('button', { name: 'Passwort ändern' }))
+    const changing = screen.getByRole('button', {
+      name: 'Passwort wird geändert …',
+    })
+    expect(changing).toHaveAttribute('data-loading')
+    expect(changing).toBeDisabled()
+    finish({ data: { user: {} }, error: null })
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Passwort wurde geändert',
+    )
+  })
+
   it('updates the password requirements while typing', async () => {
     vi.stubGlobal(
       'fetch',

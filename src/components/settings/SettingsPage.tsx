@@ -192,12 +192,12 @@ export function SettingsPage() {
                     </Dialog.ActionTrigger>
                     <Button
                       colorPalette="red"
-                      disabled={deletionPending || confirmationEmail !== email}
+                      disabled={confirmationEmail !== email}
+                      loading={deletionPending}
+                      loadingText="Konto wird gelöscht …"
                       onClick={() => void requestAccountDeletion()}
                     >
-                      {deletionPending
-                        ? 'Konto wird gelöscht …'
-                        : 'Konto endgültig löschen'}
+                      Konto endgültig löschen
                     </Button>
                   </Dialog.Footer>
                 </Dialog.Content>

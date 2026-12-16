@@ -55,11 +55,13 @@ export function AvatarSettings({ avatar, email, providerUrl }: Props) {
         {avatar.url && (
           <Button
             colorPalette="red"
-            disabled={avatar.loading || removing}
+            disabled={avatar.loading}
+            loading={removing}
+            loadingText="Avatar wird entfernt …"
             onClick={() => void remove()}
             variant="ghost"
           >
-            {removing ? 'Avatar wird entfernt …' : 'Avatar entfernen'}
+            Avatar entfernen
           </Button>
         )}
       </Flex>

@@ -389,12 +389,11 @@ export function RecipeViewPage({
                     </Dialog.ActionTrigger>
                     <Button
                       colorPalette="red"
-                      disabled={Boolean(deletingRecipe)}
+                      loading={Boolean(deletingRecipe)}
+                      loadingText="Rezept wird gelöscht …"
                       onClick={() => void deleteRecipe()}
                     >
-                      {deletingRecipe
-                        ? 'Rezept wird gelöscht …'
-                        : 'Rezept endgültig löschen'}
+                      Rezept endgültig löschen
                     </Button>
                   </Dialog.Footer>
                 </Dialog.Content>

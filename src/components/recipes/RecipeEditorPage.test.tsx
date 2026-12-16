@@ -41,9 +41,15 @@ vi.mock('./RecipeForm', async () => {
 })
 
 vi.mock('./RecipeImport', () => ({
-  RecipeImportSection: ({ onImported }: { onImported: () => void }) => {
+  RecipeImportSection: ({
+    onImported,
+    photoImportEnabled,
+  }: {
+    onImported: () => void
+    photoImportEnabled?: boolean
+  }) => {
     mocks.imported.current = onImported
-    return <p>Importbereich</p>
+    return <p>Importbereich{photoImportEnabled ? ' mit Foto-Import' : ''}</p>
   },
 }))
 
@@ -55,7 +61,7 @@ const scope = {
   subscribeToSync: () => () => {},
 } as unknown as RecipeScope
 
-function renderEditor(recipeId?: string) {
+function renderEditor(recipeId?: string, photoImportEnabled = false) {
   const cache = { current: null as RecipeDraft | null }
   render(
     <ChakraProvider value={defaultSystem}>
@@ -64,7 +70,11 @@ function renderEditor(recipeId?: string) {
           <RecipeFeedbackContext.Provider
             value={{ message: '', setMessage: vi.fn() }}
           >
-            <RecipeEditorPage recipeId={recipeId} scope={scope} />
+            <RecipeEditorPage
+              photoImportEnabled={photoImportEnabled}
+              recipeId={recipeId}
+              scope={scope}
+            />
           </RecipeFeedbackContext.Provider>
         </RecipeOverviewSearchContext.Provider>
       </RecipeDraftContext.Provider>
@@ -100,8 +110,15 @@ describe('RecipeEditorPage import section', () => {
     expect(mocks.formMounts).toEqual([undefined, 'Suppe'])
   })
 
-  it('does not offer the import when editing a recipe', () => {
-    renderEditor('recipe-1')
-    expect(screen.queryByText('Importbereich')).not.toBeInTheDocument()
+  it('passes the photo import availability to the import section', () => {
+    renderEditor(undefined, true)
+    expect(
+      screen.getByText('Importbereich mit Foto-Import'),
+    ).toBeInTheDocument()
+  })
+
+  it('does not offer any import when editing a recipe', () => {
+    renderEditor('recipe-1', true)
+    expect(screen.queryByText(/Importbereich/)).not.toBeInTheDocument()
   })
 })

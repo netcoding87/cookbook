@@ -130,8 +130,12 @@ export function ResetPasswordPage({ token }: { token: string | null }) {
                   {error}
                 </Text>
               )}
-              <Button disabled={pending} type="submit">
-                {pending ? 'Bitte warten …' : 'Passwort zurücksetzen'}
+              <Button
+                loading={pending}
+                loadingText="Bitte warten …"
+                type="submit"
+              >
+                Passwort zurücksetzen
               </Button>
             </Stack>
           </Box>

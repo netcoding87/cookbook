@@ -19,6 +19,7 @@ import { Route as AppSettingsRouteImport } from './routes/_app.settings'
 import { Route as ApiAvatarRouteImport } from './routes/api.avatar'
 import { Route as ApiRecipeImageRouteImport } from './routes/api.recipe-image'
 import { Route as ApiRecipeImportRouteImport } from './routes/api.recipe-import'
+import { Route as ApiRecipePhotoImportRouteImport } from './routes/api.recipe-photo-import'
 import { Route as ApiRecipeShareRouteImport } from './routes/api.recipe-share'
 import { Route as ApiRecipesRouteImport } from './routes/api.recipes'
 import { Route as ApiSharedRecipeRouteImport } from './routes/api.shared-recipe'
@@ -77,6 +78,11 @@ const ApiRecipeImageRoute = ApiRecipeImageRouteImport.update({
 const ApiRecipeImportRoute = ApiRecipeImportRouteImport.update({
   id: '/api/recipe-import',
   path: '/api/recipe-import',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiRecipePhotoImportRoute = ApiRecipePhotoImportRouteImport.update({
+  id: '/api/recipe-photo-import',
+  path: '/api/recipe-photo-import',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiRecipeShareRoute = ApiRecipeShareRouteImport.update({
@@ -140,6 +146,7 @@ export interface FileRoutesByFullPath {
   '/api/avatar': typeof ApiAvatarRoute
   '/api/recipe-image': typeof ApiRecipeImageRoute
   '/api/recipe-import': typeof ApiRecipeImportRoute
+  '/api/recipe-photo-import': typeof ApiRecipePhotoImportRoute
   '/api/recipe-share': typeof ApiRecipeShareRoute
   '/api/recipes': typeof ApiRecipesRoute
   '/api/shared-recipe': typeof ApiSharedRecipeRoute
@@ -160,6 +167,7 @@ export interface FileRoutesByTo {
   '/api/avatar': typeof ApiAvatarRoute
   '/api/recipe-image': typeof ApiRecipeImageRoute
   '/api/recipe-import': typeof ApiRecipeImportRoute
+  '/api/recipe-photo-import': typeof ApiRecipePhotoImportRoute
   '/api/recipe-share': typeof ApiRecipeShareRoute
   '/api/recipes': typeof ApiRecipesRoute
   '/api/shared-recipe': typeof ApiSharedRecipeRoute
@@ -183,6 +191,7 @@ export interface FileRoutesById {
   '/api/avatar': typeof ApiAvatarRoute
   '/api/recipe-image': typeof ApiRecipeImageRoute
   '/api/recipe-import': typeof ApiRecipeImportRoute
+  '/api/recipe-photo-import': typeof ApiRecipePhotoImportRoute
   '/api/recipe-share': typeof ApiRecipeShareRoute
   '/api/recipes': typeof ApiRecipesRoute
   '/api/shared-recipe': typeof ApiSharedRecipeRoute
@@ -207,6 +216,7 @@ export interface FileRouteTypes {
     | '/api/avatar'
     | '/api/recipe-image'
     | '/api/recipe-import'
+    | '/api/recipe-photo-import'
     | '/api/recipe-share'
     | '/api/recipes'
     | '/api/shared-recipe'
@@ -227,6 +237,7 @@ export interface FileRouteTypes {
     | '/api/avatar'
     | '/api/recipe-image'
     | '/api/recipe-import'
+    | '/api/recipe-photo-import'
     | '/api/recipe-share'
     | '/api/recipes'
     | '/api/shared-recipe'
@@ -249,6 +260,7 @@ export interface FileRouteTypes {
     | '/api/avatar'
     | '/api/recipe-image'
     | '/api/recipe-import'
+    | '/api/recipe-photo-import'
     | '/api/recipe-share'
     | '/api/recipes'
     | '/api/shared-recipe'
@@ -269,6 +281,7 @@ export interface RootRouteChildren {
   ApiAvatarRoute: typeof ApiAvatarRoute
   ApiRecipeImageRoute: typeof ApiRecipeImageRoute
   ApiRecipeImportRoute: typeof ApiRecipeImportRoute
+  ApiRecipePhotoImportRoute: typeof ApiRecipePhotoImportRoute
   ApiRecipeShareRoute: typeof ApiRecipeShareRoute
   ApiRecipesRoute: typeof ApiRecipesRoute
   ApiSharedRecipeRoute: typeof ApiSharedRecipeRoute
@@ -349,6 +362,13 @@ declare module '@tanstack/react-router' {
       path: '/api/recipe-import'
       fullPath: '/api/recipe-import'
       preLoaderRoute: typeof ApiRecipeImportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/recipe-photo-import': {
+      id: '/api/recipe-photo-import'
+      path: '/api/recipe-photo-import'
+      fullPath: '/api/recipe-photo-import'
+      preLoaderRoute: typeof ApiRecipePhotoImportRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/recipe-share': {
@@ -451,6 +471,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAvatarRoute: ApiAvatarRoute,
   ApiRecipeImageRoute: ApiRecipeImageRoute,
   ApiRecipeImportRoute: ApiRecipeImportRoute,
+  ApiRecipePhotoImportRoute: ApiRecipePhotoImportRoute,
   ApiRecipeShareRoute: ApiRecipeShareRoute,
   ApiRecipesRoute: ApiRecipesRoute,
   ApiSharedRecipeRoute: ApiSharedRecipeRoute,
