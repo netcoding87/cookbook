@@ -84,7 +84,7 @@ on OpenRouter for handwriting and names Haiku as the cheaper option for printed
 recipes.
 
 The `/new` route loader calls a `createServerFn` that returns only
-`{ photoImportEnabled: boolean }`. The client shows the "Foto scannen" entry
+`{ photoImportEnabled: boolean }`. The client shows the "aus Foto importieren" entry
 from that flag; the photo route also rejects requests when disabled, so the
 flag is a presentation hint, not the guard.
 
@@ -235,10 +235,14 @@ a link or a photo import, so sync gating, the double-start guard, draft
 replacement with the edited-form confirmation, and feedback handling stay in
 one place.
 
-The import line becomes "Rezept schon online? Aus Link importieren oder Foto
-scannen" when photo import is enabled, with both parts as link-styled buttons
-opening their own dialogs. The photo dialog shows the privacy note, the two
-actions, a pending state ("Rezept wird erkannt …"), the sync warning, and inline
+The import line becomes "Rezept schon vorhanden? Aus Link importieren oder aus
+Foto importieren" when photo import is enabled and "Rezept schon vorhanden? Aus
+Link importieren" otherwise, with each entry as a link-styled button opening its
+own dialog. The trigger names the import rather than one of the dialog's two
+actions. The photo dialog "Rezept aus Foto importieren" shows the privacy note,
+its actions in one row like the link dialog (cancel, "Foto auswählen", and
+"Foto aufnehmen" as the primary action; stacked with the primary action on top
+on small screens), a pending state ("Rezept wird erkannt …"), the sync warning, and inline
 errors; it closes on success like the link dialog.
 
 ## Risks / Trade-offs

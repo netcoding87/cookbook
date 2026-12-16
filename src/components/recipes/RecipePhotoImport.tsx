@@ -23,10 +23,17 @@ type PickerProps = {
   children: React.ReactNode
   disabled: boolean
   onSelect: (photo: File) => void
+  variant: 'outline' | 'solid'
 }
 
 /** One photo picker; the camera variant opens the device camera directly. */
-function PhotoPicker({ capture, children, disabled, onSelect }: PickerProps) {
+function PhotoPicker({
+  capture,
+  children,
+  disabled,
+  onSelect,
+  variant,
+}: PickerProps) {
   return (
     <FileUpload.Root
       accept="image/*"
@@ -40,7 +47,7 @@ function PhotoPicker({ capture, children, disabled, onSelect }: PickerProps) {
     >
       <FileUpload.HiddenInput />
       <FileUpload.Trigger asChild>
-        <Button disabled={disabled} variant="outline" width="full">
+        <Button disabled={disabled} variant={variant} width="full">
           {children}
         </Button>
       </FileUpload.Trigger>
@@ -86,7 +93,7 @@ export function RecipePhotoImportDialog({
         <Dialog.Positioner>
           <Dialog.Content mx={4}>
             <Dialog.Header>
-              <Dialog.Title>Rezept aus Foto scannen</Dialog.Title>
+              <Dialog.Title>Rezept aus Foto importieren</Dialog.Title>
             </Dialog.Header>
             <Dialog.Body pb={6}>
               <Stack gap={4}>
@@ -101,24 +108,6 @@ export function RecipePhotoImportDialog({
                   gesendet und nicht gespeichert. Am besten gelingt ein gut
                   beleuchtetes, gerades Foto von genau einem Rezept.
                 </Text>
-                <Stack
-                  direction={{ base: 'column', sm: 'row' }}
-                  gap={2}
-                  key={selection}
-                >
-                  <PhotoPicker
-                    capture="environment"
-                    disabled={disabled}
-                    onSelect={select}
-                  >
-                    <LuCamera aria-hidden="true" />
-                    Foto aufnehmen
-                  </PhotoPicker>
-                  <PhotoPicker disabled={disabled} onSelect={select}>
-                    <LuImage aria-hidden="true" />
-                    Foto auswählen
-                  </PhotoPicker>
-                </Stack>
                 {pending && <Text role="status">Rezept wird erkannt …</Text>}
                 {error && !(syncFailed && error === syncBlockedMessage) && (
                   <Alert.Root role="alert" status="error">
@@ -132,12 +121,34 @@ export function RecipePhotoImportDialog({
                     <Alert.Description>{syncBlockedMessage}</Alert.Description>
                   </Alert.Root>
                 )}
-                <Stack direction="row" justify="flex-end">
+                <Stack
+                  direction={{ base: 'column-reverse', md: 'row' }}
+                  gap={2}
+                  justify="flex-end"
+                  key={selection}
+                >
                   <Dialog.ActionTrigger asChild>
                     <Button disabled={pending} variant="outline">
                       Abbrechen
                     </Button>
                   </Dialog.ActionTrigger>
+                  <PhotoPicker
+                    disabled={disabled}
+                    onSelect={select}
+                    variant="outline"
+                  >
+                    <LuImage aria-hidden="true" />
+                    Foto auswählen
+                  </PhotoPicker>
+                  <PhotoPicker
+                    capture="environment"
+                    disabled={disabled}
+                    onSelect={select}
+                    variant="solid"
+                  >
+                    <LuCamera aria-hidden="true" />
+                    Foto aufnehmen
+                  </PhotoPicker>
                 </Stack>
               </Stack>
             </Dialog.Body>

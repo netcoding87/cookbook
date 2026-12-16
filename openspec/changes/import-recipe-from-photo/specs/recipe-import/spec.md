@@ -14,7 +14,7 @@ not configured.
 #### Scenario: Open the photo import
 
 - **WHEN** a signed-in user opens the page for creating a new recipe and photo recognition is configured
-- **THEN** a discreet entry "Foto scannen" appears next to the link import entry above the form
+- **THEN** a discreet entry "aus Foto importieren" appears next to the link import entry above the form
 - **WHEN** the user selects it
 - **THEN** a dialog opens with an action to take a photo and an action to choose an existing photo
 - **AND** the dialog states that the photo is sent to a recognition service and is not saved

@@ -81,8 +81,10 @@ function renderSection(photoImportEnabled = true) {
 }
 
 async function openDialog() {
-  await userEvent.click(screen.getByRole('button', { name: 'Foto scannen' }))
-  return screen.findByRole('dialog', { name: 'Rezept aus Foto scannen' })
+  await userEvent.click(
+    screen.getByRole('button', { name: 'aus Foto importieren' }),
+  )
+  return screen.findByRole('dialog', { name: 'Rezept aus Foto importieren' })
 }
 
 function fileInputs(dialog: HTMLElement) {
@@ -108,9 +110,9 @@ afterEach(() => {
 describe('photo import', () => {
   it('is not offered without a configured recognition service', () => {
     renderSection(false)
-    expect(screen.getByText(/Rezept schon online\?/)).toBeInTheDocument()
+    expect(screen.getByText(/Rezept schon vorhanden\?/)).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Foto scannen' }),
+      screen.queryByRole('button', { name: 'aus Foto importieren' }),
     ).not.toBeInTheDocument()
   })
 

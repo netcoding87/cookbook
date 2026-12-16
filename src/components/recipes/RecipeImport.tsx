@@ -142,7 +142,7 @@ export function RecipeImportForm({
             value={url}
           />
           <Field.HelperText>
-            Rezeptseiten wie Chefkoch oder ein geteilter Cookbook-Link
+            Funktioniert mit den meisten Rezeptseiten und geteilten Rezepten
           </Field.HelperText>
           {error && <Field.ErrorText>{error}</Field.ErrorText>}
         </Field.Root>
@@ -258,7 +258,7 @@ export function RecipeImportSection({
           </Alert.Root>
         ))}
       <Text color="fg.muted" fontSize="sm">
-        Rezept schon online?{' '}
+        Rezept schon vorhanden?{' '}
         <Link asChild color="fg.info" textDecoration="underline">
           <button
             aria-haspopup="dialog"
@@ -287,7 +287,7 @@ export function RecipeImportSection({
                 }}
                 type="button"
               >
-                Foto scannen
+                aus Foto importieren
               </button>
             </Link>
           </>

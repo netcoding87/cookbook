@@ -150,7 +150,7 @@ and do not cache shared pages or API responses.
 ### Importing recipes
 
 On the **Rezept anlegen** page, choose **Aus Link importieren** above the form
-and enter a link in the dialog, or **Foto scannen** to import a photo (see
+and enter a link in the dialog, or **aus Foto importieren** to import a photo (see
 [Importing from a photo](#importing-from-a-photo)). The import is not offered
 when editing an existing recipe. Supported link sources are:
 

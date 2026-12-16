@@ -103,7 +103,7 @@ afterEach(() => {
 describe('RecipeImportSection', () => {
   it('opens the import dialog and cancels without a request', async () => {
     renderSection()
-    expect(screen.getByText(/Rezept schon online\?/)).toBeInTheDocument()
+    expect(screen.getByText(/Rezept schon vorhanden\?/)).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     await openForm()
     expect(

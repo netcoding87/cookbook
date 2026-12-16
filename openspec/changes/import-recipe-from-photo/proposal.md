@@ -11,7 +11,7 @@ replacement).
 ## What Changes
 
 - Add a photo import on the "Rezept anlegen" page: the existing import line
-  above the form gains a second entry, "Foto scannen", that opens a dialog with
+  above the form gains a second entry, "aus Foto importieren", that opens a dialog with
   two actions: take a photo with the device camera or choose an existing photo.
   Exactly one photo is imported per scan.
 - Recognize the recipe with a vision-capable language model reached through a
