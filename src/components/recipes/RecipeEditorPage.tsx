@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState, useSyncExternalStore } from 'react'
-import { Button, Container, Separator, Stack, Text } from '@chakra-ui/react'
+import { Button, Container, Separator, Stack } from '@chakra-ui/react'
 import { useLiveQuery } from '@tanstack/react-db'
 import { Link as RouterLink, useNavigate } from '@tanstack/react-router'
 import { RecipeForm } from './RecipeForm'
@@ -10,6 +10,7 @@ import { RecipeImportSection } from './RecipeImport'
 import type { RecipeScope } from '@/db/collections'
 import type { Recipe } from '@/lib/recipe'
 import { ErrorState } from '@/components/ErrorState'
+import { Loading } from '@/components/Loading'
 import { initialRecipeSyncStatus } from '@/db/collections'
 
 export function RecipeEditorPage({
@@ -104,11 +105,7 @@ export function RecipeEditorPage({
     )
 
   if (recipeId && !recipe && !loadError)
-    return (
-      <Container maxW="full" px={0}>
-        <Text>Rezept wird geladen …</Text>
-      </Container>
-    )
+    return <Loading label="Rezept wird geladen …" />
 
   if (loadError)
     return (

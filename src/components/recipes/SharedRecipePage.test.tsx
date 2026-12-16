@@ -147,6 +147,36 @@ describe('shared recipe reading view', () => {
     expect(await screen.findByRole('heading', { name: 'Neu' })).toBeVisible()
   })
 
+  it('shows a spinner while the shared recipe loads', async () => {
+    let respond: ((response: Response) => void) | undefined
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            respond = resolve
+          }),
+      ),
+    )
+    render(
+      <ChakraProvider value={defaultSystem}>
+        <SharedRecipePage token="share-token" />
+      </ChakraProvider>,
+    )
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Rezept wird geladen …',
+    )
+    respond?.(
+      Response.json({
+        id: 'c0ad6b0a-a003-40b5-b9a2-65a832f0be82',
+        name: 'Suppe',
+      }),
+    )
+    expect(await screen.findByRole('heading', { name: 'Suppe' })).toBeVisible()
+    expect(screen.queryByText('Rezept wird geladen …')).not.toBeInTheDocument()
+  })
+
   it('defaults to the system theme and lets visitors change it', async () => {
     vi.stubGlobal(
       'fetch',

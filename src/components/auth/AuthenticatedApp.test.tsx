@@ -1189,6 +1189,59 @@ describe('AuthenticatedApp', () => {
     expect(fetchMock).toHaveBeenCalledWith('/about/sbom.json')
   })
 
+  it('shows spinners while transparency data and the inventory load', async () => {
+    let releaseMetadata: () => void = () => {}
+    let releaseInventory: () => void = () => {}
+    const metadata = new Promise<void>((resolve) => {
+      releaseMetadata = resolve
+    })
+    const inventory = new Promise<void>((resolve) => {
+      releaseInventory = resolve
+    })
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = input.toString()
+      if (url === '/about/sbom.json') {
+        await inventory
+        return Response.json({ bomFormat: 'CycloneDX', components: [] })
+      }
+      await metadata
+      return Response.json(
+        url === '/about/version.json'
+          ? {
+              buildDate: '2026-12-08',
+              commit: 'abcdef0',
+              version: '2026-12-08 (abcdef0)',
+            }
+          : [],
+      )
+    })
+    renderAboutPage()
+
+    const pageStatus = screen
+      .getByText('Transparenzdaten werden geladen …')
+      .closest('[role="status"]')
+    expect(pageStatus).not.toBeNull()
+    expect(pageStatus?.querySelector('.chakra-spinner')).not.toBeNull()
+    await act(() => releaseMetadata())
+    await screen.findByText('2026-12-08 (abcdef0)')
+    expect(
+      screen.queryByText('Transparenzdaten werden geladen …'),
+    ).not.toBeInTheDocument()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Abhängigkeiten anzeigen' }),
+    )
+    const sectionText = screen.getByText('Abhängigkeiten werden geladen …')
+    expect(sectionText).toBeVisible()
+    const sectionStatus = sectionText.closest('[role="status"]')
+    expect(sectionStatus?.querySelector('.chakra-spinner')).not.toBeNull()
+    expect(screen.getByText('2026-12-08 (abcdef0)')).toBeVisible()
+    await act(() => releaseInventory())
+    expect(
+      await screen.findByText('Keine Abhängigkeiten gefunden.'),
+    ).toBeVisible()
+  })
+
   it('shows an empty state when the software inventory has no components', async () => {
     stubAboutAssets([], { bomFormat: 'CycloneDX', components: [] })
     renderAboutPage()

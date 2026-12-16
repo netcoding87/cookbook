@@ -1,6 +1,6 @@
 import { createFileRoute, stripSearchParams } from '@tanstack/react-router'
 import { SignedInRecipes } from '@/components/auth/SignedInRecipes'
-import { Loading } from '@/components/auth/Loading'
+import { Loading } from '@/components/Loading'
 import {
   recipeOverviewSearchDefaults,
   validateRecipeOverviewSearch,

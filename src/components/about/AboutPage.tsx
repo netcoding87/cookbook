@@ -3,13 +3,16 @@ import {
   Box,
   Button,
   Flex,
+  HStack,
   Heading,
   Separator,
+  Spinner,
   Stack,
   Text,
 } from '@chakra-ui/react'
 import { z } from 'zod'
 import { ErrorState } from '@/components/ErrorState'
+import { Loading } from '@/components/Loading'
 
 const CHANGELOG_BATCH_SIZE = 10
 
@@ -193,7 +196,7 @@ export function AboutPage() {
   return (
     <Stack gap={8}>
       {state.status === 'loading' && (
-        <Text role="status">Transparenzdaten werden geladen …</Text>
+        <Loading label="Transparenzdaten werden geladen …" />
       )}
       {state.status === 'error' && (
         <ErrorState
@@ -306,7 +309,10 @@ export function AboutPage() {
             {inventoryExpanded && (
               <Stack gap={4} id="software-inventory">
                 {inventoryState.status === 'loading' && (
-                  <Text role="status">Abhängigkeiten werden geladen …</Text>
+                  <HStack gap={2} role="status">
+                    <Spinner aria-hidden="true" size="sm" />
+                    <Text>Abhängigkeiten werden geladen …</Text>
+                  </HStack>
                 )}
                 {inventoryState.status === 'error' && (
                   <ErrorState

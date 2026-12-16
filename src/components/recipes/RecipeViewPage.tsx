@@ -28,6 +28,7 @@ import { RecipeSharingControls } from './RecipeSharingControls'
 import type { RecipeScope } from '@/db/collections'
 import type { Recipe } from '@/lib/recipe'
 import { ErrorState } from '@/components/ErrorState'
+import { Loading } from '@/components/Loading'
 import { initialRecipeSyncStatus, syncBlockedMessage } from '@/db/collections'
 
 export function RecipeViewPage({
@@ -120,7 +121,7 @@ export function RecipeViewPage({
       return (
         <Stack alignItems="start" gap={4}>
           {backToRecipes}
-          <Text>Rezept wird geladen …</Text>
+          <Loading label="Rezept wird geladen …" />
         </Stack>
       )
     return (
@@ -179,7 +180,7 @@ export function RecipeViewPage({
     return (
       <Stack alignItems="start" gap={4}>
         {backToRecipes}
-        <Text>Rezept wird geladen …</Text>
+        <Loading label="Rezept wird geladen …" />
       </Stack>
     )
 

@@ -3,7 +3,7 @@ import { Box, Button, Container, Heading, Stack, Text } from '@chakra-ui/react'
 import { getGlobalBroadcastChannel } from 'better-auth/client'
 import { AuthPage } from './AuthPage'
 import { SignedInContent } from './SignedInContent'
-import { Loading } from './Loading'
+import { Loading } from '@/components/Loading'
 import { ErrorState } from '@/components/ErrorState'
 import { authClient } from '@/lib/auth-client'
 
