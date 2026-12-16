@@ -4,7 +4,6 @@ import {
   Button,
   Dialog,
   FileUpload,
-  HStack,
   Portal,
   Spinner,
   Stack,
@@ -130,10 +129,12 @@ export function RecipePhotoImportDialog({
                   beleuchtetes, gerades Foto von genau einem Rezept.
                 </Text>
                 {pending && (
-                  <HStack gap={2} role="status">
-                    <Spinner color="fg.muted" size="sm" />
-                    <Text>Rezept wird erkannt …</Text>
-                  </HStack>
+                  <Alert.Root role="status" status="info">
+                    <Alert.Indicator>
+                      <Spinner size="sm" />
+                    </Alert.Indicator>
+                    <Alert.Title>Rezept wird erkannt …</Alert.Title>
+                  </Alert.Root>
                 )}
                 {error && !(syncFailed && error === syncBlockedMessage) && (
                   <Alert.Root role="alert" status="error">
