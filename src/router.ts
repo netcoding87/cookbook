@@ -1,5 +1,6 @@
 import { createRouter } from '@tanstack/react-router'
 import { routeTree } from './routeTree.gen'
+import { routerNavigationOptions } from '@/lib/router-navigation'
 import {
   RouterErrorFallback,
   RouterNotFound,
@@ -7,6 +8,7 @@ import {
 
 export function getRouter() {
   return createRouter({
+    ...routerNavigationOptions,
     routeTree,
     scrollRestoration: true,
     defaultErrorComponent: RouterErrorFallback,

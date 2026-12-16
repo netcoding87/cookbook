@@ -329,6 +329,9 @@ export function RecipeViewPage({
                     setMessage('')
                   }}
                   params={{ id: recipe.id }}
+                  // Load the editor's code while the recipe is read, so
+                  // editing does not wait for it.
+                  preload="render"
                   tabIndex={syncFailed ? -1 : undefined}
                   to="/$id/edit"
                 >

@@ -49,6 +49,11 @@ dependencies, commands, or conventions change.
   spinner with its status text; the recipe overview shows
   `RecipeTileSkeletonGrid` and a lazily loaded field reserves its size with a
   `Skeleton`. Every loading state is a `role="status"`.
+- Routes load their code lazily, so a signed-in route that loads code or data
+  defines a `pendingComponent` with a labelled `Loading`; never let the
+  previous page stay visible under a new URL. Keep the shared navigation
+  timing and intent preloading in `src/lib/router-navigation.ts`, and preload
+  a likely next route with the `Link` `preload` prop instead of custom code.
 - During a synchronization failure, keep already synchronized recipes of the
   verified session readable with a stale warning, and block recipe and sharing
   mutations at both the controls and the mutation entry points until the

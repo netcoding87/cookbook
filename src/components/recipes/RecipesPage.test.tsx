@@ -87,11 +87,13 @@ vi.mock('@tanstack/react-router', async () => {
     Link: ({
       children,
       params,
+      preload,
       search,
       to,
       ...props
     }: React.AnchorHTMLAttributes<HTMLAnchorElement> & {
       params?: { id: string }
+      preload?: string
       search?: Record<string, unknown>
       to: string
     }) => {
@@ -107,7 +109,7 @@ vi.mock('@tanstack/react-router', async () => {
           : ''
       return React.createElement(
         'a',
-        { href: `${path}${query}`, ...props },
+        { 'data-preload': preload, href: `${path}${query}`, ...props },
         children,
       )
     },
@@ -414,6 +416,14 @@ describe('RecipesPage', () => {
         .getByRole('link', { name: 'Bearbeiten' })
         .closest('[data-print-hide]'),
     ).not.toBeNull()
+  })
+
+  it('prepares the editor while the recipe is read', async () => {
+    renderViewPage()
+
+    expect(
+      await screen.findByRole('link', { name: 'Bearbeiten' }),
+    ).toHaveAttribute('data-preload', 'render')
   })
 
   it('enables sharing and copies the link', async () => {
@@ -2038,6 +2048,11 @@ describe('RecipesPage', () => {
     expect(screen.getByRole('link', { name: 'Bearbeiten' })).toHaveAttribute(
       'aria-disabled',
       'true',
+    )
+    // Preloading only fetches the editor's code; the link stays blocked.
+    expect(screen.getByRole('link', { name: 'Bearbeiten' })).toHaveAttribute(
+      'data-preload',
+      'render',
     )
     expect(
       screen.getByRole('checkbox', { name: 'Rezept über Link teilen' }),
