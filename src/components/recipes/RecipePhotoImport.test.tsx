@@ -160,9 +160,16 @@ describe('photo import', () => {
       expect(await screen.findByRole('status')).toHaveTextContent(
         'Rezept wird erkannt …',
       )
-      expect(
-        screen.getByRole('button', { name: 'Foto auswählen' }),
-      ).toBeDisabled()
+      const used = source === 'camera' ? 'Foto aufnehmen' : 'Foto auswählen'
+      const other = source === 'camera' ? 'Foto auswählen' : 'Foto aufnehmen'
+      expect(screen.getByRole('button', { name: used })).toHaveAttribute(
+        'data-loading',
+      )
+      expect(screen.getByRole('button', { name: used })).toBeDisabled()
+      expect(screen.getByRole('button', { name: other })).not.toHaveAttribute(
+        'data-loading',
+      )
+      expect(screen.getByRole('button', { name: other })).toBeDisabled()
       finish(result)
 
       await waitFor(() => expect(onImported).toHaveBeenCalled())
@@ -187,9 +194,9 @@ describe('photo import', () => {
     const dialog = await openDialog()
     await userEvent.upload(fileInputs(dialog).picker, photo)
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      recipeImportErrorMessages[code],
-    )
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Rezepterkennung fehlgeschlagen')
+    expect(alert).toHaveTextContent(recipeImportErrorMessages[code])
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     expect(onImported).not.toHaveBeenCalled()
 

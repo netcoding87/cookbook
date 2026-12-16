@@ -40,6 +40,9 @@ dependencies, commands, or conventions change.
   unavailable content, unexpected errors). Keep form and action errors inline,
   prefer targeted retries, and warn before any recovery action discards an
   unsaved recipe draft.
+- Show a running request on the button that started it with Chakra's
+  `loading` state and a `loadingText` naming the action; a button without
+  loading text keeps its accessible name through `aria-label`.
 - During a synchronization failure, keep already synchronized recipes of the
   verified session readable with a stale warning, and block recipe and sharing
   mutations at both the controls and the mutation entry points until the

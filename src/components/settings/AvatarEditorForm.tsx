@@ -282,10 +282,12 @@ export function AvatarEditorForm({ disabled, onMessage, onSave }: Props) {
                     Abbrechen
                   </Button>
                   <Button
-                    disabled={!file || !ready || Boolean(pending)}
+                    disabled={!file || !ready}
+                    loading={Boolean(pending)}
+                    loadingText="Avatar wird gespeichert …"
                     onClick={() => void save()}
                   >
-                    {pending ? 'Avatar wird gespeichert …' : 'Avatar speichern'}
+                    Avatar speichern
                   </Button>
                 </HStack>
               </Dialog.Footer>

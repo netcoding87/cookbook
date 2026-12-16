@@ -242,8 +242,9 @@ own dialog. The trigger names the import rather than one of the dialog's two
 actions. The photo dialog "Rezept aus Foto importieren" shows the privacy note,
 its actions in one row like the link dialog (cancel, "Foto auswählen", and
 "Foto aufnehmen" as the primary action; stacked with the primary action on top
-on small screens), a pending state ("Rezept wird erkannt …"), the sync warning, and inline
-errors; it closes on success like the link dialog.
+on small screens), a pending state ("Rezept wird erkannt …" with a spinner, and
+the loading state on the action that started the import), the sync warning, and
+inline errors in an alert titled "Rezepterkennung fehlgeschlagen"; it closes on success like the link dialog.
 
 ## Risks / Trade-offs
 

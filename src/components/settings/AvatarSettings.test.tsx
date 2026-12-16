@@ -127,9 +127,11 @@ describe('AvatarSettings', () => {
       screen.getByRole('button', { name: 'Avatar entfernen' }),
     )
     expect(screen.getByRole('button', { name: 'Bearbeiten' })).toBeDisabled()
-    expect(
-      screen.getByRole('button', { name: 'Avatar wird entfernt …' }),
-    ).toBeDisabled()
+    const removing = screen.getByRole('button', {
+      name: 'Avatar wird entfernt …',
+    })
+    expect(removing).toBeDisabled()
+    expect(removing).toHaveAttribute('data-loading')
     finishRemove()
     expect(await screen.findByRole('status')).toHaveTextContent('entfernt')
   })

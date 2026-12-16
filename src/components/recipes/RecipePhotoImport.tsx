@@ -4,7 +4,9 @@ import {
   Button,
   Dialog,
   FileUpload,
+  HStack,
   Portal,
+  Spinner,
   Stack,
   Text,
 } from '@chakra-ui/react'
@@ -20,17 +22,26 @@ type Props = {
 
 type PickerProps = {
   capture?: 'environment'
-  children: React.ReactNode
   disabled: boolean
+  icon: React.ReactNode
+  label: string
+  loading: boolean
   onSelect: (photo: File) => void
   variant: 'outline' | 'solid'
 }
 
-/** One photo picker; the camera variant opens the device camera directly. */
+type PhotoSource = 'camera' | 'file'
+
+/**
+ * One photo picker; the camera variant opens the device camera directly. The
+ * label stays the accessible name while the loading spinner hides the text.
+ */
 function PhotoPicker({
   capture,
-  children,
   disabled,
+  icon,
+  label,
+  loading,
   onSelect,
   variant,
 }: PickerProps) {
@@ -47,8 +58,15 @@ function PhotoPicker({
     >
       <FileUpload.HiddenInput />
       <FileUpload.Trigger asChild>
-        <Button disabled={disabled} variant={variant} width="full">
-          {children}
+        <Button
+          aria-label={label}
+          disabled={disabled}
+          loading={loading}
+          variant={variant}
+          width="full"
+        >
+          {icon}
+          {label}
         </Button>
       </FileUpload.Trigger>
     </FileUpload.Root>
@@ -69,10 +87,13 @@ export function RecipePhotoImportDialog({
   // Remounts the pickers after each selection so the same photo can be
   // chosen again for a retry.
   const [selection, setSelection] = useState(0)
+  // The picker that started the running import shows the loading state.
+  const [source, setSource] = useState<PhotoSource | null>(null)
   const disabled = pending || syncFailed
 
-  function select(photo: File) {
+  function select(nextSource: PhotoSource, photo: File) {
     setSelection((value) => value + 1)
+    setSource(nextSource)
     void runPhoto(photo)
   }
 
@@ -108,11 +129,19 @@ export function RecipePhotoImportDialog({
                   gesendet und nicht gespeichert. Am besten gelingt ein gut
                   beleuchtetes, gerades Foto von genau einem Rezept.
                 </Text>
-                {pending && <Text role="status">Rezept wird erkannt …</Text>}
+                {pending && (
+                  <HStack gap={2} role="status">
+                    <Spinner color="fg.muted" size="sm" />
+                    <Text>Rezept wird erkannt …</Text>
+                  </HStack>
+                )}
                 {error && !(syncFailed && error === syncBlockedMessage) && (
                   <Alert.Root role="alert" status="error">
                     <Alert.Indicator />
-                    <Alert.Description>{error}</Alert.Description>
+                    <Alert.Content>
+                      <Alert.Title>Rezepterkennung fehlgeschlagen</Alert.Title>
+                      <Alert.Description>{error}</Alert.Description>
+                    </Alert.Content>
                   </Alert.Root>
                 )}
                 {syncFailed && (
@@ -134,21 +163,21 @@ export function RecipePhotoImportDialog({
                   </Dialog.ActionTrigger>
                   <PhotoPicker
                     disabled={disabled}
-                    onSelect={select}
+                    loading={pending && source === 'file'}
+                    onSelect={(photo) => select('file', photo)}
+                    icon={<LuImage aria-hidden="true" />}
+                    label="Foto auswählen"
                     variant="outline"
-                  >
-                    <LuImage aria-hidden="true" />
-                    Foto auswählen
-                  </PhotoPicker>
+                  />
                   <PhotoPicker
                     capture="environment"
                     disabled={disabled}
-                    onSelect={select}
+                    loading={pending && source === 'camera'}
+                    onSelect={(photo) => select('camera', photo)}
+                    icon={<LuCamera aria-hidden="true" />}
+                    label="Foto aufnehmen"
                     variant="solid"
-                  >
-                    <LuCamera aria-hidden="true" />
-                    Foto aufnehmen
-                  </PhotoPicker>
+                  />
                 </Stack>
               </Stack>
             </Dialog.Body>
