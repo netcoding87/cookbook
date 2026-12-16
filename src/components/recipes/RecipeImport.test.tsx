@@ -82,6 +82,26 @@ function renderSection(cache = { current: null as RecipeDraft | null }) {
   return { cache, onImported, setMessage, unmount }
 }
 
+/** Declarations that apply to the element from the `md` breakpoint on. */
+function mdStyle(element: Element) {
+  const style: Record<string, string> = {}
+  for (const sheet of document.styleSheets) {
+    for (const rule of sheet.cssRules) {
+      if (!(rule instanceof CSSMediaRule)) continue
+      if (!rule.conditionText.includes('min-width: 48rem')) continue
+      for (const inner of rule.cssRules) {
+        if (!(inner instanceof CSSStyleRule)) continue
+        if (!element.matches(inner.selectorText)) continue
+        for (let index = 0; index < inner.style.length; index++) {
+          const property = inner.style.item(index)
+          style[property] = inner.style.getPropertyValue(property)
+        }
+      }
+    }
+  }
+  return style
+}
+
 async function openForm() {
   await userEvent.click(
     screen.getByRole('button', { name: 'Aus Link importieren' }),
@@ -108,6 +128,16 @@ afterEach(() => {
 })
 
 describe('RecipeImportSection', () => {
+  it('puts the question on its own line only on narrow displays', () => {
+    renderSection()
+    const question = screen.getByText('Rezept schon vorhanden?')
+    expect(question).toHaveStyle({ display: 'block' })
+    expect(mdStyle(question)).toMatchObject({ display: 'inline' })
+    expect(
+      screen.getByRole('button', { name: 'Aus Link importieren' }),
+    ).toHaveStyle({ whiteSpace: 'nowrap' })
+  })
+
   it('opens the import dialog and cancels without a request', async () => {
     renderSection()
     expect(screen.getByText(/Rezept schon vorhanden\?/)).toBeInTheDocument()

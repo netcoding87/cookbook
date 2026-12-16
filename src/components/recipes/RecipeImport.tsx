@@ -13,6 +13,7 @@ import {
   Input,
   Link,
   Portal,
+  Span,
   Stack,
   Text,
 } from '@chakra-ui/react'
@@ -284,8 +285,15 @@ export function RecipeImportSection({
           </Alert.Root>
         ))}
       <Text color="fg.muted" fontSize="sm">
-        Rezept schon vorhanden?{' '}
-        <Link asChild color="fg.info" textDecoration="underline">
+        <Span display={{ base: 'block', md: 'inline' }}>
+          Rezept schon vorhanden?
+        </Span>{' '}
+        <Link
+          asChild
+          color="fg.info"
+          textDecoration="underline"
+          whiteSpace="nowrap"
+        >
           <button
             aria-haspopup="dialog"
             disabled={pending}
@@ -302,7 +310,12 @@ export function RecipeImportSection({
         {photoImportEnabled && (
           <>
             {' oder '}
-            <Link asChild color="fg.info" textDecoration="underline">
+            <Link
+              asChild
+              color="fg.info"
+              textDecoration="underline"
+              whiteSpace="nowrap"
+            >
               <button
                 aria-haspopup="dialog"
                 disabled={pending}
