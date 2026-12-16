@@ -63,6 +63,7 @@ import {
   createRecipeSearchMatcher,
   recipeSearchMaxLength,
 } from '@/lib/recipe-search'
+import { FormActions } from '@/components/FormActions'
 
 function getCategoryAndDescendantIds(categoryId: string) {
   const categoryIds = new Set([categoryId])
@@ -668,20 +669,22 @@ export function RecipesPage({
                           </Stack>
                         </Drawer.Body>
                         <Drawer.Footer borderTopWidth="1px" flexShrink={0}>
-                          <Button
-                            onClick={() => setFiltersOpen(false)}
-                            variant="outline"
-                          >
-                            Abbrechen
-                          </Button>
-                          <Button
-                            onClick={() => {
-                              applyFilters(copyFilters(draftFilters))
-                              setFiltersOpen(false)
-                            }}
-                          >
-                            Filter anwenden
-                          </Button>
+                          <FormActions>
+                            <Button
+                              onClick={() => setFiltersOpen(false)}
+                              variant="outline"
+                            >
+                              Abbrechen
+                            </Button>
+                            <Button
+                              onClick={() => {
+                                applyFilters(copyFilters(draftFilters))
+                                setFiltersOpen(false)
+                              }}
+                            >
+                              Filter anwenden
+                            </Button>
+                          </FormActions>
                         </Drawer.Footer>
                       </Drawer.Content>
                     </Drawer.Positioner>

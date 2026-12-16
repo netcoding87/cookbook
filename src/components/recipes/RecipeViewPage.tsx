@@ -30,6 +30,7 @@ import type { Recipe } from '@/lib/recipe'
 import { ErrorState } from '@/components/ErrorState'
 import { Loading } from '@/components/Loading'
 import { initialRecipeSyncStatus, syncBlockedMessage } from '@/db/collections'
+import { FormActions } from '@/components/FormActions'
 
 export function RecipeViewPage({
   recipeId,
@@ -393,25 +394,27 @@ export function RecipeViewPage({
                       kann nicht rückgängig gemacht werden.
                     </Dialog.Description>
                   </Dialog.Body>
-                  <Dialog.Footer gap={2}>
-                    <Dialog.ActionTrigger asChild>
+                  <Dialog.Footer>
+                    <FormActions>
+                      <Dialog.ActionTrigger asChild>
+                        <Button
+                          data-autofocus
+                          disabled={Boolean(deletingRecipe)}
+                          ref={cancelRef}
+                          variant="outline"
+                        >
+                          Abbrechen
+                        </Button>
+                      </Dialog.ActionTrigger>
                       <Button
-                        data-autofocus
-                        disabled={Boolean(deletingRecipe)}
-                        ref={cancelRef}
-                        variant="outline"
+                        colorPalette="red"
+                        loading={Boolean(deletingRecipe)}
+                        loadingText="Rezept wird gelöscht …"
+                        onClick={() => void deleteRecipe()}
                       >
-                        Abbrechen
+                        Rezept endgültig löschen
                       </Button>
-                    </Dialog.ActionTrigger>
-                    <Button
-                      colorPalette="red"
-                      loading={Boolean(deletingRecipe)}
-                      loadingText="Rezept wird gelöscht …"
-                      onClick={() => void deleteRecipe()}
-                    >
-                      Rezept endgültig löschen
-                    </Button>
+                    </FormActions>
                   </Dialog.Footer>
                 </Dialog.Content>
               </Dialog.Positioner>

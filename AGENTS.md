@@ -43,6 +43,17 @@ dependencies, commands, or conventions change.
 - Show a running request on the button that started it with Chakra's
   `loading` state and a `loadingText` naming the action; a button without
   loading text keeps its accessible name through `aria-label`.
+- Place the closing actions of a form, section, dialog, or drawer (its final
+  action or action group, also when it opens a follow-up dialog) with the
+  shared `FormActions` (`src/components/FormActions.tsx`): pass secondary
+  actions first and the primary last, so they are right-aligned with the
+  primary rightmost from `md` and full width with the primary on top below
+  it. Auth cards use `stacked`; an action that changes a dialog's content
+  instead of closing it goes in `auxiliary`. Contextual actions within
+  content (image or avatar removal, conflict reload, retry in an alert,
+  disclosure toggles) stay start-aligned at natural width. `ErrorState`
+  actions and the shared recipe's call to action stay centered; the recipe
+  reading view header keeps its own layout.
 - Never show plain loading text. A page waiting for its content shows the
   shared `Loading` spinner (`src/components/Loading.tsx`) with a `label`
   naming what loads; a section inside a displayed page shows a small inline

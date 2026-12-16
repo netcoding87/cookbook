@@ -12,6 +12,7 @@ import {
 import { LuCamera, LuImage } from 'react-icons/lu'
 import type { useRecipeImport } from './RecipeImport'
 import { syncBlockedMessage } from '@/db/collections'
+import { FormActions } from '@/components/FormActions'
 
 type Props = {
   onOpenChange: (open: boolean) => void
@@ -152,12 +153,7 @@ export function RecipePhotoImportDialog({
                     <Alert.Description>{syncBlockedMessage}</Alert.Description>
                   </Alert.Root>
                 )}
-                <Stack
-                  direction={{ base: 'column-reverse', md: 'row' }}
-                  gap={2}
-                  justify="flex-end"
-                  key={selection}
-                >
+                <FormActions key={selection}>
                   <Dialog.ActionTrigger asChild>
                     <Button variant="outline">Abbrechen</Button>
                   </Dialog.ActionTrigger>
@@ -178,7 +174,7 @@ export function RecipePhotoImportDialog({
                     label="Foto aufnehmen"
                     variant="solid"
                   />
-                </Stack>
+                </FormActions>
               </Stack>
             </Dialog.Body>
           </Dialog.Content>

@@ -15,6 +15,7 @@ import { ErrorState } from '@/components/ErrorState'
 import { PasswordInput } from '@/components/ui/password-input'
 import { authClient } from '@/lib/auth-client'
 import { isValidPassword, passwordMaxLength } from '@/lib/password-policy'
+import { FormActions } from '@/components/FormActions'
 
 export function ResetPasswordPage({ token }: { token: string | null }) {
   const [password, setPassword] = useState('')
@@ -130,13 +131,15 @@ export function ResetPasswordPage({ token }: { token: string | null }) {
                   {error}
                 </Text>
               )}
-              <Button
-                loading={pending}
-                loadingText="Bitte warten …"
-                type="submit"
-              >
-                Passwort zurücksetzen
-              </Button>
+              <FormActions stacked>
+                <Button
+                  loading={pending}
+                  loadingText="Bitte warten …"
+                  type="submit"
+                >
+                  Passwort zurücksetzen
+                </Button>
+              </FormActions>
             </Stack>
           </Box>
         )}

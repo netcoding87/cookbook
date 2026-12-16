@@ -31,6 +31,7 @@ import { PreparationEditor } from './PreparationEditor'
 import { RecipeDraftContext, isRecipeDraftDirty } from './RecipeDraftContext'
 import type { RecipeImageChange, RecipeScope } from '@/db/collections'
 import type { Recipe } from '@/lib/recipe'
+import { FormActions } from '@/components/FormActions'
 import {
   UnsavedChangesContext,
   discardChangesMessage,
@@ -592,15 +593,7 @@ export function RecipeForm({
               Gespeicherte Version neu laden
             </Button>
           )}
-          <HStack flexWrap="wrap">
-            <Button
-              disabled={pending || syncStatus.failed}
-              loading={pending && !reloading}
-              loadingText="Speichern …"
-              type="submit"
-            >
-              Rezept speichern
-            </Button>
+          <FormActions>
             <Button
               disabled={pending}
               onClick={() => {
@@ -615,7 +608,15 @@ export function RecipeForm({
             >
               Abbrechen
             </Button>
-          </HStack>
+            <Button
+              disabled={pending || syncStatus.failed}
+              loading={pending && !reloading}
+              loadingText="Speichern …"
+              type="submit"
+            >
+              Rezept speichern
+            </Button>
+          </FormActions>
         </Stack>
       </fieldset>
     </Box>

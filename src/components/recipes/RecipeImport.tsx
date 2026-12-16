@@ -30,6 +30,7 @@ import {
   RecipeImportError,
   recipeImportErrorMessages,
 } from '@/lib/recipe-import/model'
+import { FormActions } from '@/components/FormActions'
 
 type ImportOutcome = 'imported' | 'declined' | 'failed' | 'cancelled'
 
@@ -181,11 +182,7 @@ export function RecipeImportForm({
             <Alert.Description>{syncBlockedMessage}</Alert.Description>
           </Alert.Root>
         )}
-        <Stack
-          direction={{ base: 'column-reverse', md: 'row' }}
-          gap={2}
-          justify="flex-end"
-        >
+        <FormActions>
           {actions}
           <Button
             disabled={syncFailed}
@@ -195,7 +192,7 @@ export function RecipeImportForm({
           >
             Importieren
           </Button>
-        </Stack>
+        </FormActions>
       </Stack>
     </form>
   )

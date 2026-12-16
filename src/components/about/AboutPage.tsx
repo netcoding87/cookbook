@@ -297,6 +297,7 @@ export function AboutPage() {
               automatisch erzeugt.
             </Text>
             <Button
+              alignSelf="start"
               aria-controls="software-inventory"
               aria-expanded={inventoryExpanded}
               onClick={toggleInventory}
