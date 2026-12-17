@@ -17,10 +17,10 @@
 
 ## 3. Integration level
 
-- [ ] 3.1 Remove the `skipIf` guards and `*_TEST_DATABASE_URL` handling from the four integration suites, point them at the global setup, and verify all 29 tests run and pass
-- [ ] 3.2 Split `src/lib/auth.integration.test.ts` by topic (account and name invariant, passwords and recovery, recipes and ownership, images and revisions, avatar, account deletion, Electric shape filter), and verify the integration test count is unchanged or higher
-- [ ] 3.3 Move route tests marked "lift" in the inventory (DB-mocked authorization or persistence cases) to the integration level, and verify the inventory rows are marked done
-- [ ] 3.4 Ensure every integration file creates its own users and recipes with random identifiers, and verify `npm run test:integration` passes twice in a row against the same container and in shuffled file order
+- [x] 3.1 Remove the `skipIf` guards and `*_TEST_DATABASE_URL` handling from the four integration suites, point them at the global setup, and verify all 29 tests run and pass
+- [x] 3.2 Split `src/lib/auth.integration.test.ts` by topic (account and name invariant, passwords and recovery, recipes and ownership, images and revisions, avatar, account deletion, Electric shape filter), and verify the integration test count is unchanged or higher
+- [x] 3.3 Move route tests marked "lift" in the inventory (DB-mocked authorization or persistence cases) to the integration level, and verify the inventory rows are marked done
+- [x] 3.4 Isolate integration files from each other (own database per file cloned from a migrated template; files that need ElectricSQL opt into the replicated database and use random identifiers), and verify `npm run test:integration` passes in repeated runs with shuffled file and test order
 
 ## 4. End-to-end level
 

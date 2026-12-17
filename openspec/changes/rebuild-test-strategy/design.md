@@ -124,10 +124,17 @@ would differ) and a test Compose file (needs orchestration scripts, port
 conflicts with the development override). Testcontainers is the established
 library for exactly this and keeps one code path.
 
-Each integration file works on its own users and recipes (random emails and
-IDs) so files can share one database; truncation between files is not
-needed. If isolation problems appear, a template database per file is the
-fallback.
+Each integration file works in its own database, cloned from a migrated
+template that is taken before ElectricSQL connects (PostgreSQL clones only
+databases without connections). Sharing one database with random
+identifiers was the first plan, but the existing suites query whole tables,
+delete all users before each test and apply a data migration to every row;
+running them in parallel failed intermittently. Cloning costs milliseconds
+and keeps future tests free of cross-file assumptions. ElectricSQL
+replicates only the main database, so the few files that need real
+synchronization opt into it explicitly and must use random identifiers and
+clean up after themselves. Sent emails are captured by a nodemailer
+replacement in the integration setup.
 
 ### D6 End-to-end runtime
 

@@ -12,6 +12,8 @@ export const electricImage = 'electricsql/electric:1.8.1'
 export const postgresImage = 'postgres:17-alpine'
 export const mailpitImage = 'axllent/mailpit:v1.27.4'
 
+const templateDatabase = 'cookbook_template'
+
 const migrationsFolder = fileURLToPath(
   new URL('../../../drizzle', import.meta.url),
 )
@@ -24,7 +26,13 @@ export type TestStackOptions = {
 }
 
 export type TestStack = {
+  /** The migrated database ElectricSQL replicates. */
   databaseUrl: string
+  /**
+   * Maintenance database URL for `createIsolatedDatabase`, which clones the
+   * migrated template.
+   */
+  adminDatabaseUrl: string
   electricUrl: string | null
   /** SMTP and HTTP API endpoints of Mailpit, when started. */
   mailpit: { smtpHost: string; smtpPort: number; apiUrl: string } | null
@@ -64,6 +72,15 @@ export async function startTestStack(
     } finally {
       await pool.end()
     }
+    // PostgreSQL clones only databases without connections, so the template
+    // is taken before ElectricSQL connects to the main database.
+    const adminDatabaseUrl = withDatabase(databaseUrl, 'postgres')
+    const admin = new Pool({ connectionString: adminDatabaseUrl })
+    try {
+      await admin.query(`CREATE DATABASE ${templateDatabase} TEMPLATE cookbook`)
+    } finally {
+      await admin.end()
+    }
 
     let electric: StartedTestContainer | null = null
     if (options.electric) {
@@ -99,6 +116,7 @@ export async function startTestStack(
 
     return {
       databaseUrl,
+      adminDatabaseUrl,
       electricUrl: electric
         ? `http://${electric.getHost()}:${electric.getMappedPort(3000)}`
         : null,
@@ -116,6 +134,28 @@ export async function startTestStack(
     await network.stop().catch(() => {})
     throw error
   }
+}
+
+function withDatabase(databaseUrl: string, name: string) {
+  const url = new URL(databaseUrl)
+  url.pathname = `/${name}`
+  return url.toString()
+}
+
+/**
+ * Creates a database cloned from the migrated template and returns its URL.
+ * Each integration test file works in its own database, so files cannot
+ * see or delete each other's data. ElectricSQL does not replicate it.
+ */
+export async function createIsolatedDatabase(adminDatabaseUrl: string) {
+  const name = `cookbook_${randomBytes(6).toString('hex')}`
+  const admin = new Pool({ connectionString: adminDatabaseUrl })
+  try {
+    await admin.query(`CREATE DATABASE ${name} TEMPLATE ${templateDatabase}`)
+  } finally {
+    await admin.end()
+  }
+  return withDatabase(adminDatabaseUrl, name)
 }
 
 /**

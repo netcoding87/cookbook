@@ -45,8 +45,9 @@ Coverage per directory (statements and branches in percent; generated code,
   `verification` before each test. Running it in parallel with the other
   integration files against one database made
   `-api.recipe-share.integration.test.ts` fail intermittently with a foreign
-  key violation (observed in run 2's first attempt). Task 3.4 removes the
-  global deletes.
+  key violation (observed in run 2's first attempt). Resolved by giving
+  each integration file its own database cloned from a migrated template
+  (design D5); the deletes now only affect their own file.
 - The three largest files (`RecipesPage`, `AuthenticatedApp`,
   `auth.integration`) hold 167 of 663 tests. The first two alone take about
   16 s of worker time, more than all other files together.
@@ -97,9 +98,9 @@ split (see below).
 | `src/components/settings/useAvatar.test.tsx` | component (jsdom) | 5 | 290 | 0 | 4 | keep, MSW | - | Replace fetch stubs with MSW. | open |
 | `src/components/settings/UserAvatar.test.tsx` | component (jsdom) | 2 | 103 | 1 | 0 | keep | - | Focused. | open |
 | `src/components/ShellErrorBoundary.test.tsx` | component (jsdom) | 3 | 166 | 0 | 0 | keep | - | Focused; draft warning is component behavior. | open |
-| `src/db/collections.integration.test.ts` | integration (skipped) | 1 | 0 | 1 | 0 | keep | integration project | Real shape sync against Electric; needs an Electric container in the integration setup or moves to e2e coverage (decided in 3.1). | open |
+| `src/db/collections.integration.test.ts` | integration (skipped) | 1 | 0 | 1 | 0 | keep | integration project | Real shape sync against Electric; needs an Electric container in the integration setup or moves to e2e coverage (decided in 3.1). | done |
 | `src/db/collections.test.ts` | component (jsdom) | 20 | 1048 | 0 | 11 | keep, MSW | - | Scope behavior; 11 fetch stubs to MSW. | open |
-| `src/lib/auth.integration.test.ts` | integration (skipped) | 22 | 0 | 1 | 0 | split | see Split detail | 1650 lines, wipes all users before each test (breaks parallel files). | open |
+| `src/lib/auth.integration.test.ts` | integration (skipped) | 22 | 0 | 1 | 0 | split | see Split detail | 1650 lines, wipes all users before each test (breaks parallel files). | done |
 | `src/lib/auth.test.ts` | unit (node) | 6 | 33 | 1 | 0 | keep | - | Auth configuration unit. | open |
 | `src/lib/password-policy.test.ts` | unit (node) | 2 | 3 | 0 | 0 | keep | - | Pure. | open |
 | `src/lib/recipe-image.server.test.ts` | unit (node) | 6 | 35 | 0 | 0 | keep | - | Pure image validation. | open |
@@ -121,7 +122,7 @@ split (see below).
 | `src/lib/recipe-import/recognition-schema.test.ts` | unit (node) | 2 | 3 | 0 | 0 | keep | - | Pure. | open |
 | `src/lib/recipe-import/schema-org.test.ts` | unit (node) | 10 | 6 | 0 | 0 | keep | - | Pure. | open |
 | `src/lib/recipe-import/share-link.test.ts` | unit (node) | 7 | 3 | 0 | 0 | keep | - | Pure. | open |
-| `src/lib/recipe-import/share-source.server.integration.test.ts` | integration (skipped) | 2 | 0 | 0 | 0 | keep | integration project | Own share link resolution needs the real query (design D6). | open |
+| `src/lib/recipe-import/share-source.server.integration.test.ts` | integration (skipped) | 2 | 0 | 0 | 0 | keep | integration project | Own share link resolution needs the real query (design D6). | done |
 | `src/lib/recipe-overview-search.test.ts` | unit (node) | 9 | 2 | 0 | 0 | keep | - | Pure. | open |
 | `src/lib/recipe-preparation.test.ts` | unit (node) | 2 | 2 | 0 | 0 | keep | - | Pure. | open |
 | `src/lib/recipe-search.test.ts` | unit (node) | 8 | 2 | 0 | 0 | keep | - | Pure. | open |
@@ -134,7 +135,7 @@ split (see below).
 | `src/routes/-api.electric.recipes.test.ts` | unit (node) | 6 | 20 | 1 | 3 | keep, MSW | - | Proxy caching cases; upstream fetch stubs to MSW. | open |
 | `src/routes/-api.recipe-import.test.ts` | unit (node) | 16 | 33 | 3 | 0 | keep | - | Handler unit; share source and fetcher mocked by design. | open |
 | `src/routes/-api.recipe-photo-import.test.ts` | unit (node) | 13 | 134 | 2 | 0 | keep | - | Handler unit. | open |
-| `src/routes/-api.recipe-share.integration.test.ts` | integration (skipped) | 4 | 0 | 1 | 0 | keep | integration project | Real share authorization and images. | open |
+| `src/routes/-api.recipe-share.integration.test.ts` | integration (skipped) | 4 | 0 | 1 | 0 | keep | integration project | Real share authorization and images. | done |
 | `src/routes/-recipe-route-pending.test.tsx` | component (jsdom) | 3 | 189 | 0 | 0 | keep | - | Route pending components. | open |
 | `src/routes/-share.$token.test.ts` | unit (node) | 4 | 1 | 1 | 0 | keep | - | Head metadata unit. | open |
 | `src/server.test.ts` | unit (node) | 8 | 8 | 1 | 0 | keep | - | Server error handling unit. | open |
@@ -153,28 +154,28 @@ filters, J6 synchronization outage (design D6).
 
 | # | Test | Target | Verdict | E2E | Status |
 |---:|---|---|---|---|---|
-| 1 | migrates existing names without changing account data | `lib/auth-account.integration.test.ts` | move | - | open |
-| 2 | uses the normalized email as the name and rejects name updates | `lib/auth-account.integration.test.ts` | move | - | open |
-| 3 | validates and saves complete recipes for the signed-in owner | `routes/-api.recipes.integration.test.ts` | move | J2 | open |
-| 4 | saves original images atomically and rejects stale or unauthorized edits | `routes/-api.recipes.integration.test.ts` | move | - | open |
-| 5 | isolates, validates, and removes custom avatars with the user account | `routes/-api.avatar.integration.test.ts` | move | - | open |
-| 6 | reports avatar service failures without caching | `routes/-api.avatar.integration.test.ts` | move | - | open |
-| 7 | distinguishes social-only and linked accounts with passwords | `lib/auth-account.integration.test.ts` | move | - | open |
-| 8 | enforces password requirements when registering or changing a password | `lib/auth-password.integration.test.ts` | move | - | open |
-| 9 | continues to accept existing passwords that do not meet the new rules | `lib/auth-password.integration.test.ts` | move | - | open |
-| 10 | changes an existing password while preserving both sessions | `lib/auth-password.integration.test.ts` | move | - | open |
-| 11 | requires email verification before sign-in and supports sign-out | `lib/auth-account.integration.test.ts` | move | J1 | open |
-| 12 | resets the password and revokes existing sessions | `lib/auth-password.integration.test.ts` | move | - | open |
-| 13 | does not disclose account existence on reset requests or delivery failures | `lib/auth-password.integration.test.ts` | move | - | open |
-| 14 | enforces expiry, single use, password policy, and separate email verification | `lib/auth-password.integration.test.ts` | move | - | open |
-| 15 | restricts recovery redirects and protects token-bearing responses | `lib/auth-password.integration.test.ts` | move | - | open |
-| 16 | allows verification email delivery to be retried after SMTP fails | `lib/auth-account.integration.test.ts` | move | - | open |
-| 17 | deletes the confirmed user, their auth data, and all their recipes | `lib/auth-deletion.integration.test.ts` | move | - | open |
-| 18 | reports notification failure after deleting the account | `lib/auth-deletion.integration.test.ts` | move | - | open |
-| 19 | requires a fresh session before direct deletion | `lib/auth-deletion.integration.test.ts` | move | - | open |
-| 20 | rejects social sign-in, callbacks, and account linking | `lib/auth-account.integration.test.ts` | move | - | open |
-| 21 | sets recipe ownership from the session and prevents cross-user deletion | `routes/-api.recipes.integration.test.ts` | move | - | open |
-| 22 | filters Electric shapes by session and rejects client-controlled filters | `routes/-api.electric.recipes.integration.test.ts` | move | - | open |
+| 1 | migrates existing names without changing account data | `lib/auth-account.integration.test.ts` | move | - | done |
+| 2 | uses the normalized email as the name and rejects name updates | `lib/auth-account.integration.test.ts` | move | - | done |
+| 3 | validates and saves complete recipes for the signed-in owner | `routes/-api.recipes.integration.test.ts` | move | J2 | done |
+| 4 | saves original images atomically and rejects stale or unauthorized edits | `routes/-api.recipes.integration.test.ts` | move | - | done |
+| 5 | isolates, validates, and removes custom avatars with the user account | `routes/-api.avatar.integration.test.ts` | move | - | done |
+| 6 | reports avatar service failures without caching | `routes/-api.avatar.integration.test.ts` | move | - | done |
+| 7 | distinguishes social-only and linked accounts with passwords | `lib/auth-account.integration.test.ts` | move | - | done |
+| 8 | enforces password requirements when registering or changing a password | `lib/auth-password.integration.test.ts` | move | - | done |
+| 9 | continues to accept existing passwords that do not meet the new rules | `lib/auth-password.integration.test.ts` | move | - | done |
+| 10 | changes an existing password while preserving both sessions | `lib/auth-password.integration.test.ts` | move | - | done |
+| 11 | requires email verification before sign-in and supports sign-out | `lib/auth-account.integration.test.ts` | move | J1 | done |
+| 12 | resets the password and revokes existing sessions | `lib/auth-password.integration.test.ts` | move | - | done |
+| 13 | does not disclose account existence on reset requests or delivery failures | `lib/auth-password.integration.test.ts` | move | - | done |
+| 14 | enforces expiry, single use, password policy, and separate email verification | `lib/auth-password.integration.test.ts` | move | - | done |
+| 15 | restricts recovery redirects and protects token-bearing responses | `lib/auth-password.integration.test.ts` | move | - | done |
+| 16 | allows verification email delivery to be retried after SMTP fails | `lib/auth-account.integration.test.ts` | move | - | done |
+| 17 | deletes the confirmed user, their auth data, and all their recipes | `lib/auth-deletion.integration.test.ts` | move | - | done |
+| 18 | reports notification failure after deleting the account | `lib/auth-deletion.integration.test.ts` | move | - | done |
+| 19 | requires a fresh session before direct deletion | `lib/auth-deletion.integration.test.ts` | move | - | done |
+| 20 | rejects social sign-in, callbacks, and account linking | `lib/auth-account.integration.test.ts` | move | - | done |
+| 21 | sets recipe ownership from the session and prevents cross-user deletion | `routes/-api.recipes.integration.test.ts` | move | - | done |
+| 22 | filters Electric shapes by session and rejects client-controlled filters | `routes/-api.electric.recipes.integration.test.ts` | move | - | done |
 
 ### `src/components/recipes/RecipesPage.test.tsx`
 
@@ -384,3 +385,18 @@ listed.
 | application-transparency | Show complete software bill of materials | `AboutPage.test.tsx` | - | - |
 | appearance-preferences | Select an application appearance | `ThemeSelect.test.tsx` | - | - |
 | appearance-preferences | Persist the browser's appearance choice | `AuthenticatedApp.test.tsx` (shell) | - | - |
+
+## Group 3 notes
+
+- No route unit test was marked "lift". The route tests that mock the
+  database (`shared-recipe.server`, `-api.recipe-import`) cover failure,
+  logging and token-handling cases a real database cannot produce on demand;
+  authorization and persistence with a real database are covered by the
+  integration files (`-api.recipes`, `-api.recipe-share`, `-api.avatar`,
+  `-api.electric.recipes`, `auth-*`).
+- `auth.integration.test.ts` was split verbatim into six topic files; the
+  shared sign-up and verification helpers moved to
+  `src/test/integration/auth.ts`, the captured email transport to
+  `src/test/integration/email.ts`.
+- The integration level now has 30 tests in 10 files (29 former plus an
+  environment guard) and passed with shuffle seeds 4711, 90210 and 1337.

@@ -3,7 +3,9 @@ import { startTestStack } from '@/test/environment/stack'
 
 declare module 'vitest' {
   export interface ProvidedContext {
-    databaseUrl: string
+    adminDatabaseUrl: string
+    /** The database ElectricSQL replicates, shared by all files. */
+    electricDatabaseUrl: string
     electricUrl: string
   }
 }
@@ -11,7 +13,8 @@ declare module 'vitest' {
 /** Starts one disposable PostgreSQL and ElectricSQL for the integration run. */
 export default async function setup(project: TestProject) {
   const stack = await startTestStack({ electric: true })
-  project.provide('databaseUrl', stack.databaseUrl)
+  project.provide('adminDatabaseUrl', stack.adminDatabaseUrl)
+  project.provide('electricDatabaseUrl', stack.databaseUrl)
   project.provide('electricUrl', stack.electricUrl ?? '')
   return () => stack.stop()
 }
