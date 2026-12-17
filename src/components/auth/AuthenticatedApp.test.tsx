@@ -240,7 +240,9 @@ function stubAboutAssets(
           }
         : url === '/about/changelog.json'
           ? changelog
-          : sbom
+          : url === '/api/about'
+            ? { recognitionModel: null }
+            : sbom
 
     return Promise.resolve(
       Response.json(body, {
@@ -1212,7 +1214,9 @@ describe('AuthenticatedApp', () => {
               commit: 'abcdef0',
               version: '2026-12-08 (abcdef0)',
             }
-          : [],
+          : url === '/api/about'
+            ? { recognitionModel: null }
+            : [],
       )
     })
     renderAboutPage()

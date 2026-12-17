@@ -29,19 +29,21 @@ check, which is acceptable for a boolean but not for configuration values.
 
 ## Decisions
 
-### Separate authenticated server function for About runtime information
+### Separate authenticated API route for About runtime information
 
-Add a GET server function (for example `getAboutRuntimeInfo` in
-`src/lib/about-runtime-info.ts`) returning `{ recognitionModel: string | null }`.
-It resolves the session from the request with `getSessionFromRequest` and
-rejects requests without a session. The model is taken from
+Add a GET API route `/api/about` (`src/routes/api.about.ts`) returning
+`{ recognitionModel: string | null }`. Like the other authenticated APIs, it
+resolves the session with `getRecipeSession` and answers requests without a
+session with 401. The model is taken from
 `readRecognitionConfig()?.model`, so a model without a valid base URL yields
 `null`. A pure helper in the recognition config module maps config to this
 shape and is unit-tested like `photoImportAvailability`.
 
 The response must not be cached by browsers or intermediaries
-(`Cache-Control: private, no-store`), consistent with other authenticated
-responses.
+(`Cache-Control: no-store`), consistent with other authenticated responses.
+
+Alternative considered: a TanStack Start server function. Rejected in favor
+of the API route pattern every other authenticated endpoint uses.
 
 Alternative considered: extend `getPhotoImportAvailability` with the model.
 Rejected because that function is unauthenticated and its contract ("never its

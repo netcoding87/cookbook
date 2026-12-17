@@ -4,6 +4,7 @@ import {
   isPhotoImportEnabled,
   photoImportAvailability,
   readRecognitionConfig,
+  recognitionModelInfo,
 } from './recognition-config.server'
 
 const complete = {
@@ -86,5 +87,29 @@ describe('photoImportAvailability', () => {
 
   it('reports a disabled photo import', () => {
     expect(photoImportAvailability({})).toEqual({ photoImportEnabled: false })
+  })
+})
+
+describe('recognitionModelInfo', () => {
+  it('reports only the model of a complete configuration', () => {
+    const info = recognitionModelInfo({
+      ...complete,
+      RECIPE_PHOTO_IMPORT_DAILY_LIMIT: '42',
+    })
+    expect(info).toEqual({ recognitionModel: 'anthropic/claude-sonnet' })
+    const serialized = JSON.stringify(info)
+    expect(serialized).not.toContain('openrouter')
+    expect(serialized).not.toContain('secret')
+    expect(serialized).not.toContain('42')
+  })
+
+  it.each([
+    ['a missing base URL', { RECIPE_VISION_BASE_URL: undefined }],
+    ['an invalid base URL', { RECIPE_VISION_BASE_URL: 'nope' }],
+    ['a missing model', { RECIPE_VISION_MODEL: ' ' }],
+  ])('reports no model with %s', (_, override) => {
+    expect(recognitionModelInfo({ ...complete, ...override })).toEqual({
+      recognitionModel: null,
+    })
   })
 })

@@ -255,6 +255,13 @@ deployed build date and short commit SHA, the functionality changelog, and the
 dependency inventory. The changelog includes `feat` and `fix` Conventional
 Commits from the available Git history; other commit types are omitted.
 
+When photo import is enabled (see the `RECIPE_VISION_*` variables), the version
+section also shows the configured recognition model (`RECIPE_VISION_MODEL`) as
+**Fotoerkennung**. The page reads it at runtime from the authenticated
+`/api/about` endpoint, which returns only the model identifier, never the
+service address, API key, or daily limit. Without a complete recognition
+configuration, the entry is omitted.
+
 The inventory is generated in CycloneDX format from `package-lock.json`. It
 includes the complete dependency tree, including transitive and development
 dependencies, with license information where available. The SBOM is kept as a
