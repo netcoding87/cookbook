@@ -15,7 +15,7 @@
 ## 3. End-to-end and documentation
 
 - [x] 3.1 Enable J6 in `e2e/synchronization.spec.ts`: remove `test.fixme` and the defect comment. Add a step that starts a save after ElectricSQL stopped and expects the blocked-change message, not a timeout. Verify with `npm run test:e2e`, and with the journey failing when task 1.1 is reverted locally.
-- [ ] 3.2 Run `npm run typecheck`, `npm run lint`, `npm run format`, `npm run build`, `npm run test`, `npm run test:integration` and `npm run test:e2e`, and verify all pass, including on the pull request's CI checks.
+- [x] 3.2 Run `npm run typecheck`, `npm run lint`, `npm run format`, `npm run build`, `npm run test`, `npm run test:integration` and `npm run test:e2e`, and verify all pass, including on the pull request's CI checks.
 
 ## Workflow follow-up
 
