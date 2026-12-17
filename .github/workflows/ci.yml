@@ -22,6 +22,8 @@ jobs:
           node-version: 24.12.0
           cache: npm
       - run: npm ci
+      # The build records its date and commit; GITHUB_SHA is set, so the date must be too.
+      - run: echo "BUILD_DATE=$(date -u +%F)" >> "$GITHUB_ENV"
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run format
@@ -71,6 +73,8 @@ jobs:
           node-version: 24.12.0
           cache: npm
       - run: npm ci
+      # The build records its date and commit; GITHUB_SHA is set, so the date must be too.
+      - run: echo "BUILD_DATE=$(date -u +%F)" >> "$GITHUB_ENV"
       - name: Read Playwright version
         id: playwright
         run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"

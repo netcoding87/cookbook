@@ -23,6 +23,8 @@ export default defineConfig({
           exclude: [integrationTests],
           include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts'],
           name: 'unit',
+          // Long interaction tests in jsdom need more than 5 s on small CI runners.
+          testTimeout: 15_000,
           setupFiles: ['./src/test/setup.ts'],
         },
       },
