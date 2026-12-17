@@ -11,7 +11,10 @@ import type { RecipeScope } from '@/db/collections'
 import type { Recipe } from '@/lib/recipe'
 import { ErrorState } from '@/components/ErrorState'
 import { Loading } from '@/components/Loading'
-import { initialRecipeSyncStatus } from '@/db/collections'
+import {
+  initialRecipeSyncStatus,
+  syncPendingSavedMessage,
+} from '@/db/collections'
 
 export function RecipeEditorPage({
   photoImportEnabled = false,
@@ -154,9 +157,13 @@ export function RecipeEditorPage({
             void navigate({ to: '/', search: overviewSearchMemory.current })
           }
         }}
-        onSaved={() => {
+        onSaved={({ pending }) => {
           cache.current = null
-          feedback.setMessage('Rezept erfolgreich gespeichert.')
+          feedback.setMessage(
+            pending
+              ? syncPendingSavedMessage
+              : 'Rezept erfolgreich gespeichert.',
+          )
           if (recipeId) {
             void navigate({ to: '/$id', params: { id: recipeId } })
           } else {

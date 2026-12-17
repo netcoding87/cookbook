@@ -1,14 +1,15 @@
 // @vitest-environment jsdom
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import { HttpResponse, http } from 'msw'
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { RecipeFeedbackContext } from './RecipeFeedbackContext'
 import { RecipeViewPage } from './RecipeViewPage'
 import type { HttpHandler } from 'msw'
 import type { RecipeScope } from '@/db/collections'
 import type { Recipe } from '@/lib/recipe'
 import type { TestRecipeScopeOptions } from '@/test/recipes'
-import { syncBlockedMessage } from '@/db/collections'
+import { syncBlockedMessage, syncPendingDeletedMessage } from '@/db/collections'
 import { server } from '@/test/msw/server'
 import { createTestRecipeScope } from '@/test/recipes'
 import { renderPage } from '@/test/render'
@@ -57,6 +58,12 @@ async function renderView({
     { feedback, path: `/${recipeId}` },
   )
   return { ...test, ...page }
+}
+
+/** Shows the session feedback, which the signed-in shell displays. */
+function FeedbackMessage() {
+  const feedback = useContext(RecipeFeedbackContext)
+  return <p>Rückmeldung: {feedback?.message}</p>
 }
 
 /** Renders the reading view with props a test can switch later. */
@@ -457,6 +464,34 @@ describe('RecipeViewPage', () => {
         { method: 'DELETE', recipe: { id: otherSoup.id } },
       ])
       expect(serverRecipes()).toEqual([soup])
+    })
+
+    it('reports a deletion that synchronization has not delivered yet as done', async () => {
+      const test = createTestRecipeScope({ recipes: [soup, otherSoup] })
+      await test.scope.collection.preload()
+      test.stream.withholdConfirmations()
+      const { router, user } = await renderPage(
+        <>
+          <RecipeViewPage recipeId={soup.id} scope={test.scope} />
+          <FeedbackMessage />
+        </>,
+        { path: `/${soup.id}` },
+      )
+
+      await selectRecipeAction(user, 'Löschen')
+      const dialog = await screen.findByRole('alertdialog')
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: 'Rezept endgültig löschen',
+        }),
+      )
+
+      await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+      expect(
+        screen.getByText(`Rückmeldung: ${syncPendingDeletedMessage}`),
+      ).toBeVisible()
+      expect(screen.queryByText(/txId|konnte nicht gelöscht/)).toBeNull()
+      expect(test.serverRecipes()).toEqual([otherSoup])
     })
 
     it('does not delete a recipe when its confirmation is cancelled', async () => {

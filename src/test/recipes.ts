@@ -1,3 +1,4 @@
+import { TimeoutWaitingForTxIdError } from '@tanstack/electric-db-collection'
 import { createCollection } from '@tanstack/react-db'
 import { HttpResponse, http } from 'msw'
 import { server } from './msw/server'
@@ -47,6 +48,7 @@ export function createTestRecipeScope(options: TestRecipeScopeOptions = {}) {
     (options.recipes ?? []).map((recipe) => [recipe.id, { ...recipe }]),
   )
   let txid = 0
+  let withholdConfirmations = false
   let sync: SyncParams | null = null
   let context: RecipeCollectionContext | null = null
   const requests: Array<{ method: string; recipe: unknown }> = []
@@ -104,6 +106,9 @@ export function createTestRecipeScope(options: TestRecipeScopeOptions = {}) {
       message: ChangeMessageOrDeleteKeyMessage<Recipe, string>,
     ) => {
       const result = await persisted
+      // Like the ElectricSQL collection when the stream never delivers the txid.
+      if (withholdConfirmations)
+        throw new TimeoutWaitingForTxIdError(result.txid, 'recipes')
       deliver([message])
       return result
     }
@@ -169,6 +174,13 @@ export function createTestRecipeScope(options: TestRecipeScopeOptions = {}) {
       if (!recipe) return
       store.delete(id)
       deliver([{ type: 'delete', value: recipe }])
+    },
+    /**
+     * The server keeps storing changes, but the stream no longer delivers
+     * them, so saves end with a confirmation timeout.
+     */
+    withholdConfirmations() {
+      withholdConfirmations = true
     },
     /** The stream reports a fully synchronized state. */
     synced() {

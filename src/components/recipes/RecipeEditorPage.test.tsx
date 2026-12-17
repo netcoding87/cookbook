@@ -16,6 +16,7 @@ import type { RecipeDraft } from './RecipeDraftContext'
 import type { RecipeScope } from '@/db/collections'
 import type { Recipe } from '@/lib/recipe'
 import type { RecipeOverviewSearch } from '@/lib/recipe-overview-search'
+import { syncPendingSavedMessage } from '@/db/collections'
 import { server } from '@/test/msw/server'
 import { stubNodeFormData } from '@/test/node-form-data'
 import { createTestRecipeScope } from '@/test/recipes'
@@ -276,6 +277,40 @@ describe('RecipeEditorPage loading and saving', () => {
     ])
     expect(screen.getByText(`Rückmeldung: ${savedFeedback}`)).toBeVisible()
   })
+
+  it.each([
+    ['a new recipe', undefined, '/', 'Gulasch'],
+    ['an edited recipe', soup.id, `/${soup.id}`, 'Suppe Gulasch'],
+  ])(
+    'reports %s that synchronization has not delivered yet as stored',
+    async (_name, recipeId, target, storedName) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      const { scope, serverRecipes, stream } = createTestRecipeScope({
+        recipes: [soup],
+      })
+      stream.withholdConfirmations()
+      const { draft, router, user } = await renderEditor({ recipeId, scope })
+
+      const name = await screen.findByRole('textbox', { name: /Rezeptname/ })
+      await user.clear(name)
+      await user.type(name, storedName)
+      await user.click(screen.getByRole('button', { name: 'Rezept speichern' }))
+
+      await waitFor(() => expect(router.state.location.pathname).toBe(target))
+      expect(
+        screen.getByText(`Rückmeldung: ${syncPendingSavedMessage}`),
+      ).toBeVisible()
+      expect(screen.queryByText(/txId/i)).not.toBeInTheDocument()
+      expect(
+        screen.queryByText(/konnte nicht gespeichert|Die Änderung wurde/),
+      ).not.toBeInTheDocument()
+      // The editor was left and its draft discarded: nothing to save again.
+      expect(draft.current).toBeNull()
+      expect(serverRecipes()).toContainEqual(
+        expect.objectContaining({ name: storedName }),
+      )
+    },
+  )
 
   it('shows the loading state on the save button while saving', async () => {
     const { requests, scope } = createTestRecipeScope()

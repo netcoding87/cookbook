@@ -1,5 +1,8 @@
 import { snakeCamelMapper } from '@electric-sql/client'
-import { electricCollectionOptions } from '@tanstack/electric-db-collection'
+import {
+  TimeoutWaitingForTxIdError,
+  electricCollectionOptions,
+} from '@tanstack/electric-db-collection'
 import { createCollection } from '@tanstack/react-db'
 import { z } from 'zod'
 import type { Recipe } from '@/lib/recipe'
@@ -15,6 +18,29 @@ export type RecipeImageChange =
 
 export class RecipeConflictError extends Error {}
 
+/**
+ * The server stored a change, but synchronization did not deliver it in
+ * time. The change becomes visible once synchronization works again.
+ */
+export class RecipeSyncPendingError extends Error {
+  constructor() {
+    super(
+      'Die Änderung wurde gespeichert und erscheint, sobald die Synchronisierung wieder läuft.',
+    )
+  }
+}
+
+/** Reports a stored change whose stream confirmation timed out as pending. */
+async function confirmed(persisted: Promise<unknown>) {
+  try {
+    await persisted
+  } catch (error) {
+    if (error instanceof TimeoutWaitingForTxIdError)
+      throw new RecipeSyncPendingError()
+    throw error
+  }
+}
+
 export type RecipeSyncStatus = {
   /** The synchronization stream is currently failing. */
   failed: boolean
@@ -29,6 +55,12 @@ export const initialRecipeSyncStatus: RecipeSyncStatus = {
 
 export const syncBlockedMessage =
   'Rezepte werden gerade nicht synchronisiert. Änderungen sind vorübergehend nicht möglich.'
+
+export const syncPendingSavedMessage =
+  'Rezept gespeichert. Es erscheint, sobald die Synchronisierung wieder läuft.'
+
+export const syncPendingDeletedMessage =
+  'Rezept gelöscht. Es verschwindet aus der Übersicht, sobald die Synchronisierung wieder läuft.'
 
 const recipeImportResultSchema = z.object({
   recipe: recipeSchema.omit({ id: true, revision: true, hasImage: true }),
@@ -88,6 +120,12 @@ export type RecipeCollectionContext = {
    * when the stream must not retry.
    */
   reportFailure: (error: unknown) => boolean
+  /**
+   * Reports that the synchronization service is unreachable or answered with
+   * a server error. The stream keeps retrying; the next fully synchronized
+   * response clears the failure.
+   */
+  reportUnavailable: (cause: unknown) => void
   /** Persists one confirmed mutation through the recipe API. */
   persist: {
     insert: (recipe: Recipe, metadata: unknown) => Promise<{ txid: number }>
@@ -112,12 +150,35 @@ export function createElectricRecipeCollection(
         url: context.shapeUrl,
         columnMapper: snakeCamelMapper(),
         headers: { 'X-Cookbook-Session': context.sessionId },
+        // ElectricSQL retries network errors and 5xx responses without calling
+        // onError, so an outage is only visible here.
         fetchClient: async (input, init) => {
-          const response = await fetch(input, { ...init, cache: 'no-store' })
-          if (response.ok && response.headers.has('electric-up-to-date')) {
+          let response: Response
+          try {
+            response = await fetch(input, { ...init, cache: 'no-store' })
+          } catch (error) {
+            if (!init?.signal?.aborted) context.reportUnavailable(error)
+            throw error
+          }
+          if (response.status >= 500) {
+            context.reportUnavailable(
+              new Error(
+                `Synchronisierungsdienst antwortet mit ${response.status}`,
+              ),
+            )
+          } else if (
+            response.ok &&
+            response.headers.has('electric-up-to-date')
+          ) {
             context.reportSynced()
           }
           return response
+        },
+        // Retry at least every 10 s so a recovery is noticed soon.
+        backoffOptions: {
+          initialDelay: 1_000,
+          maxDelay: 10_000,
+          multiplier: 2,
         },
         onError: (error) => (context.reportFailure(error) ? {} : undefined),
       },
@@ -236,6 +297,12 @@ export function createRecipeScope(
       updateSyncStatus({ failed: true })
       return true
     },
+    reportUnavailable: (cause) => {
+      // Log once per outage, not on every retry.
+      if (disposed || syncStatus.failed) return
+      console.error('Rezept-Synchronisierung nicht erreichbar:', cause)
+      updateSyncStatus({ failed: true })
+    },
     persist: {
       insert: (recipe, metadata) => mutate('POST', recipe, metadata),
       update: (recipe, metadata) => mutate('PUT', recipe, metadata),
@@ -351,29 +418,35 @@ export function createRecipeScope(
       return recipeSchema.parse(data)
     },
     createRecipe: (recipe: Recipe, image: RecipeImageChange) =>
-      collection.insert(
-        { ...recipe, revision: 1, hasImage: image.action === 'replace' },
-        { metadata: { image } },
-      ).isPersisted.promise,
+      confirmed(
+        collection.insert(
+          { ...recipe, revision: 1, hasImage: image.action === 'replace' },
+          { metadata: { image } },
+        ).isPersisted.promise,
+      ),
     updateRecipe: (
       recipe: Recipe,
       expectedRevision: number,
       image: RecipeImageChange,
     ) =>
-      collection.update(
-        recipe.id,
-        { metadata: { image, expectedRevision } },
-        (draft) => {
-          Object.assign(draft, recipe, {
-            revision: expectedRevision + 1,
-            ...(image.action === 'replace'
-              ? { hasImage: true }
-              : image.action === 'remove'
-                ? { hasImage: false }
-                : {}),
-          })
-        },
-      ).isPersisted.promise,
+      confirmed(
+        collection.update(
+          recipe.id,
+          { metadata: { image, expectedRevision } },
+          (draft) => {
+            Object.assign(draft, recipe, {
+              revision: expectedRevision + 1,
+              ...(image.action === 'replace'
+                ? { hasImage: true }
+                : image.action === 'remove'
+                  ? { hasImage: false }
+                  : {}),
+            })
+          },
+        ).isPersisted.promise,
+      ),
+    deleteRecipe: (id: string) =>
+      confirmed(collection.delete(id).isPersisted.promise),
     getSyncStatus: () => syncStatus,
     subscribeToSync: (listener: () => void) => {
       listeners.add(listener)
