@@ -14,7 +14,8 @@ config, one `npm run test`):
 - The four `*.integration.test.ts` files (29 tests) are skipped unless
   `AUTH_TEST_DATABASE_URL`, `SHARE_TEST_DATABASE_URL` or
   `RECIPE_ELECTRIC_TEST_URL` point to a hand-provisioned database.
-- 13 files stub `fetch` by hand (`vi.spyOn(globalThis, 'fetch')`).
+- 10 files fake HTTP by hand: 7 stub `fetch` (`vi.spyOn(globalThis, 'fetch')`)
+  and 3 run a local `node:http` server.
 - No end-to-end tests; the only workflow builds and publishes the image on
   `master` without running any check.
 
@@ -86,8 +87,8 @@ upstream and the recognition client).
 
 `safeFetch` uses its own undici dispatcher with connect-time address checks;
 MSW does not intercept that path reliably and the tests must verify the real
-connect behavior. `fetcher.server.test.ts` therefore keeps its local test
-server approach.
+connect behavior. `fetcher.server.test.ts` and `image.server.test.ts` (which
+fetches through `safeFetch`) therefore keep their local test server.
 
 Alternative considered: keep `vi.spyOn(fetch)`. Rejected because the
 hand-written URL switches duplicate routing logic, do not fail on unexpected

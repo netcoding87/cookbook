@@ -16,7 +16,8 @@
     "format": "prettier --check .",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:seed": "node scripts/seed-recipes.mjs"
+    "db:seed": "node scripts/seed-recipes.mjs",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "^1.7.28",
@@ -61,6 +62,7 @@
     "@vite-pwa/assets-generator": "^2.0.0",
     "@vite-pwa/tanstack": "^0.0.6",
     "@vitejs/plugin-react": "^6.3.0",
+    "@vitest/coverage-v8": "^4.1.12",
     "dotenv": "^17.2.3",
     "drizzle-kit": "^0.31.8",
     "eslint": "^9.0.0",

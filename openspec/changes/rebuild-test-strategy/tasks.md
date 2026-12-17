@@ -2,9 +2,9 @@
 
 ## 1. Inventory and baseline
 
-- [ ] 1.1 Add `@vitest/coverage-v8` and a `test:coverage` script, run it on the unchanged suite, and verify a baseline summary per directory is recorded in `inventory.md`
-- [ ] 1.2 Create `inventory.md` in this change with one row per existing test file (tests, duration, mocks, verdict, target, reason) following design D9, and verify every file listed by `find src scripts -name '*.test.*'` has a row
-- [ ] 1.3 Map each `test-automation`-relevant and existing product spec scenario that is covered only by a file marked split/lift/remove to its planned target, and verify no such scenario is left without a target in `inventory.md`
+- [x] 1.1 Add `@vitest/coverage-v8` and a `test:coverage` script, run it on the unchanged suite, and verify a baseline summary per directory is recorded in `inventory.md`
+- [x] 1.2 Create `inventory.md` in this change with one row per existing test file (tests, duration, mocks, verdict, target, reason) following design D9, and verify every file listed by `find src scripts -name '*.test.*'` has a row
+- [x] 1.3 Map each `test-automation`-relevant and existing product spec scenario that is covered only by a file marked split/lift/remove to its planned target, and verify no such scenario is left without a target in `inventory.md`
 
 ## 2. Test infrastructure
 
