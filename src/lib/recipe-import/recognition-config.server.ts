@@ -60,3 +60,15 @@ export function photoImportAvailability(
 ): PhotoImportAvailability {
   return { photoImportEnabled: isPhotoImportEnabled(env) }
 }
+
+export type RecognitionModelInfo = { recognitionModel: string | null }
+
+/**
+ * The configured model for the About page. It is reported only while photo
+ * recognition is enabled and never includes the address, key, or limit.
+ */
+export function recognitionModelInfo(
+  env: Env = process.env,
+): RecognitionModelInfo {
+  return { recognitionModel: readRecognitionConfig(env)?.model ?? null }
+}

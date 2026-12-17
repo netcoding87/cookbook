@@ -25,6 +25,10 @@ const buildVersionSchema = z.object({
   version: z.string().min(1),
 })
 
+const runtimeInfoSchema = z.object({
+  recognitionModel: z.string().min(1).nullable(),
+})
+
 const changelogSchema = z.array(
   z.object({
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -82,6 +86,7 @@ const sbomSchema = z.object({
 
 type AboutData = {
   changelog: z.infer<typeof changelogSchema>
+  runtime: z.infer<typeof runtimeInfoSchema>
   version: z.infer<typeof buildVersionSchema>
 }
 
@@ -98,25 +103,34 @@ type AboutDataState =
   | { data: AboutData; status: 'loaded' }
 
 async function loadAboutData(): Promise<AboutData> {
-  const [versionResponse, changelogResponse] = await Promise.all([
-    fetch('/about/version.json'),
-    fetch('/about/changelog.json'),
-  ])
-  if (!versionResponse.ok || !changelogResponse.ok) {
+  const [versionResponse, changelogResponse, runtimeResponse] =
+    await Promise.all([
+      fetch('/about/version.json'),
+      fetch('/about/changelog.json'),
+      fetch('/api/about', { cache: 'no-store' }),
+    ])
+  if (!versionResponse.ok || !changelogResponse.ok || !runtimeResponse.ok) {
     throw new Error('About page data request failed')
   }
 
-  const [versionJson, changelogJson]: [unknown, unknown] = await Promise.all([
-    versionResponse.json(),
-    changelogResponse.json(),
-  ])
+  const [versionJson, changelogJson, runtimeJson]: [unknown, unknown, unknown] =
+    await Promise.all([
+      versionResponse.json(),
+      changelogResponse.json(),
+      runtimeResponse.json(),
+    ])
   const version = buildVersionSchema.safeParse(versionJson)
   const changelog = changelogSchema.safeParse(changelogJson)
-  if (!version.success || !changelog.success) {
+  const runtime = runtimeInfoSchema.safeParse(runtimeJson)
+  if (!version.success || !changelog.success || !runtime.success) {
     throw new Error('About page data is invalid')
   }
 
-  return { changelog: changelog.data, version: version.data }
+  return {
+    changelog: changelog.data,
+    runtime: runtime.data,
+    version: version.data,
+  }
 }
 
 async function loadInventory() {
@@ -230,6 +244,12 @@ export function AboutPage() {
               <Flex align="baseline" gap={2}>
                 <Text as="strong">Commit</Text>
                 <Text>{state.data.version.commit}</Text>
+              </Flex>
+            )}
+            {state.data.runtime.recognitionModel && (
+              <Flex align="baseline" gap={2}>
+                <Text as="strong">Fotoerkennung</Text>
+                <Text>{state.data.runtime.recognitionModel}</Text>
               </Flex>
             )}
           </Stack>

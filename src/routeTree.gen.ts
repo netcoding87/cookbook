@@ -16,6 +16,7 @@ import { Route as AppIndexRouteImport } from './routes/_app.index'
 import { Route as AppAboutRouteImport } from './routes/_app.about'
 import { Route as AppNewRouteImport } from './routes/_app.new'
 import { Route as AppSettingsRouteImport } from './routes/_app.settings'
+import { Route as ApiAboutRouteImport } from './routes/api.about'
 import { Route as ApiAvatarRouteImport } from './routes/api.avatar'
 import { Route as ApiRecipeImageRouteImport } from './routes/api.recipe-image'
 import { Route as ApiRecipeImportRouteImport } from './routes/api.recipe-import'
@@ -64,6 +65,11 @@ const AppSettingsRoute = AppSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
   getParentRoute: () => AppRoute,
+} as any)
+const ApiAboutRoute = ApiAboutRouteImport.update({
+  id: '/api/about',
+  path: '/api/about',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAvatarRoute = ApiAvatarRouteImport.update({
   id: '/api/avatar',
@@ -143,6 +149,7 @@ export interface FileRoutesByFullPath {
   '/about': typeof AppAboutRoute
   '/new': typeof AppNewRoute
   '/settings': typeof AppSettingsRoute
+  '/api/about': typeof ApiAboutRoute
   '/api/avatar': typeof ApiAvatarRoute
   '/api/recipe-image': typeof ApiRecipeImageRoute
   '/api/recipe-import': typeof ApiRecipeImportRoute
@@ -164,6 +171,7 @@ export interface FileRoutesByTo {
   '/about': typeof AppAboutRoute
   '/new': typeof AppNewRoute
   '/settings': typeof AppSettingsRoute
+  '/api/about': typeof ApiAboutRoute
   '/api/avatar': typeof ApiAvatarRoute
   '/api/recipe-image': typeof ApiRecipeImageRoute
   '/api/recipe-import': typeof ApiRecipeImportRoute
@@ -188,6 +196,7 @@ export interface FileRoutesById {
   '/_app/about': typeof AppAboutRoute
   '/_app/new': typeof AppNewRoute
   '/_app/settings': typeof AppSettingsRoute
+  '/api/about': typeof ApiAboutRoute
   '/api/avatar': typeof ApiAvatarRoute
   '/api/recipe-image': typeof ApiRecipeImageRoute
   '/api/recipe-import': typeof ApiRecipeImportRoute
@@ -213,6 +222,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/new'
     | '/settings'
+    | '/api/about'
     | '/api/avatar'
     | '/api/recipe-image'
     | '/api/recipe-import'
@@ -234,6 +244,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/new'
     | '/settings'
+    | '/api/about'
     | '/api/avatar'
     | '/api/recipe-image'
     | '/api/recipe-import'
@@ -257,6 +268,7 @@ export interface FileRouteTypes {
     | '/_app/about'
     | '/_app/new'
     | '/_app/settings'
+    | '/api/about'
     | '/api/avatar'
     | '/api/recipe-image'
     | '/api/recipe-import'
@@ -278,6 +290,7 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  ApiAboutRoute: typeof ApiAboutRoute
   ApiAvatarRoute: typeof ApiAvatarRoute
   ApiRecipeImageRoute: typeof ApiRecipeImageRoute
   ApiRecipeImportRoute: typeof ApiRecipeImportRoute
@@ -342,6 +355,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/settings'
       preLoaderRoute: typeof AppSettingsRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/api/about': {
+      id: '/api/about'
+      path: '/api/about'
+      fullPath: '/api/about'
+      preLoaderRoute: typeof ApiAboutRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/avatar': {
       id: '/api/avatar'
@@ -468,6 +488,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   ForgotPasswordRoute: ForgotPasswordRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  ApiAboutRoute: ApiAboutRoute,
   ApiAvatarRoute: ApiAvatarRoute,
   ApiRecipeImageRoute: ApiRecipeImageRoute,
   ApiRecipeImportRoute: ApiRecipeImportRoute,
