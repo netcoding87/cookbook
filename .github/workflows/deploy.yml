@@ -1,8 +1,8 @@
 name: Publish Docker image
 
+# Called by the CI workflow after all test jobs passed on the same master commit.
 on:
-  push:
-    branches: [master]
+  workflow_call:
 
 permissions:
   contents: read
