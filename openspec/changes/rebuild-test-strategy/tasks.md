@@ -52,9 +52,9 @@
 
 ## 7. Documentation
 
-- [ ] 7.1 Update `AGENTS.md`: test levels and placement rules, MSW and in-memory collection conventions, commands per level, Docker requirement for integration and e2e, pull request workflow, and remove references to `*_TEST_DATABASE_URL`; verify `grep TEST_DATABASE_URL AGENTS.md README.md` finds nothing
-- [ ] 7.2 Update the README with how to run each level locally, what CI runs, the coverage report location, the recommendation to pin the ElectricSQL Compose tag to the tested version, and the branch protection checks to require; verify the documented commands run as written
-- [ ] 7.3 Run `npm run typecheck`, `npm run lint`, `npm run format`, `npm run build`, `npm run test`, `npm run test:integration` and `npm run test:e2e` and verify all pass
+- [x] 7.1 Update `AGENTS.md`: test levels and placement rules, MSW and in-memory collection conventions, commands per level, Docker requirement for integration and e2e, pull request workflow, and remove references to `*_TEST_DATABASE_URL`; verify `grep TEST_DATABASE_URL AGENTS.md README.md` finds nothing
+- [x] 7.2 Update the README with how to run each level locally, what CI runs, the coverage report location, the recommendation to pin the ElectricSQL Compose tag to the tested version, and the branch protection checks to require; verify the documented commands run as written
+- [x] 7.3 Run `npm run typecheck`, `npm run lint`, `npm run format`, `npm run build`, `npm run test`, `npm run test:integration` and `npm run test:e2e` and verify all pass
 
 ## Workflow follow-up
 
