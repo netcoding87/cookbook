@@ -400,3 +400,22 @@ listed.
   `src/test/integration/email.ts`.
 - The integration level now has 30 tests in 10 files (29 former plus an
   environment guard) and passed with shuffle seeds 4711, 90210 and 1337.
+
+## Group 4 notes
+
+- Six journeys planned, five green: J1 registration, J2 recipe
+  create/edit/delete followed live by a second tab, J3 image upload, J4
+  share link, J5 overview search and filter. A full run including the
+  production build takes about 30 s.
+- J6 synchronization outage revealed a product defect. The ElectricSQL
+  client (1.5.28) retries network errors and 5xx responses forever without
+  calling `onError`; the app's synchronization failure state is only
+  reached through non-retryable 4xx responses (for example an expired
+  session). With ElectricSQL stopped, the overview shows no stale warning
+  and changes stay enabled; saving a new recipe writes it to the database,
+  but the form reports "Timeout waiting for txId: …" after about 10 s.
+  Unit tests did not catch this because they set the synchronization
+  status directly. J6 is kept as `test.fixme`; the fix is a separate
+  change (decided 2026-12-17).
+- Failure evidence was verified with failing exploration runs: Playwright
+  kept screenshot, video, trace and error context under `test-results/`.
