@@ -1,100 +1,126 @@
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from '@testing-library/react'
+import { HttpResponse, delay, http } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useAvatar } from './useAvatar'
+import { server } from '@/test/msw/server'
 
 afterEach(() => {
-  vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
 
+interface AvatarRequest {
+  body: string | null
+  headers: Headers
+  method: string
+  signal: AbortSignal
+}
+
+/** Serves `/api/avatar` from memory and records every request. */
+function serveAvatar(initial: string | null = null) {
+  let avatar = initial
+  const requests: Array<AvatarRequest> = []
+  server.use(
+    http.all('*/api/avatar', async ({ request }) => {
+      const body = request.method === 'PUT' ? await request.text() : null
+      requests.push({
+        body,
+        headers: request.headers,
+        method: request.method,
+        signal: request.signal,
+      })
+      if (request.method === 'PUT') {
+        avatar = body
+        return new HttpResponse(null, { status: 204 })
+      }
+      if (request.method === 'DELETE') {
+        avatar = null
+        return new HttpResponse(null, { status: 204 })
+      }
+      return avatar
+        ? new HttpResponse(avatar, { status: 200 })
+        : new HttpResponse(null, { status: 404 })
+    }),
+  )
+  return requests
+}
+
+function stubObjectUrls(url: string) {
+  const createUrl = vi.fn(() => url)
+  const revokeUrl = vi.fn()
+  Object.defineProperty(URL, 'createObjectURL', {
+    configurable: true,
+    value: createUrl,
+  })
+  Object.defineProperty(URL, 'revokeObjectURL', {
+    configurable: true,
+    value: revokeUrl,
+  })
+  return { createUrl, revokeUrl }
+}
+
 describe('useAvatar', () => {
   it('loads, saves, refreshes, and removes the current user avatar', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(new Response(null, { status: 404 }))
-      .mockResolvedValueOnce(new Response(null, { status: 204 }))
-      .mockResolvedValueOnce(new Response(new Blob(['image']), { status: 200 }))
-      .mockResolvedValueOnce(new Response(null, { status: 204 }))
-      .mockResolvedValueOnce(new Response(null, { status: 404 }))
-    vi.stubGlobal('fetch', fetchMock)
-    const createUrl = vi.fn(() => 'blob:avatar')
-    const revokeUrl = vi.fn()
-    Object.defineProperty(URL, 'createObjectURL', {
-      configurable: true,
-      value: createUrl,
-    })
-    Object.defineProperty(URL, 'revokeObjectURL', {
-      configurable: true,
-      value: revokeUrl,
-    })
+    const requests = serveAvatar()
+    const { revokeUrl } = stubObjectUrls('blob:avatar')
     const { result, unmount } = renderHook(() => useAvatar('session-one'))
     await waitFor(() => expect(result.current.loading).toBe(false))
     expect(result.current.url).toBeNull()
     const crop = new Blob(['crop'], { type: 'image/png' })
     await act(() => result.current.save(crop))
     await waitFor(() => expect(result.current.url).toBe('blob:avatar'))
-    expect(fetchMock.mock.calls[1][1]).toMatchObject({
-      method: 'PUT',
-      headers: {
-        'X-Cookbook-Session': 'session-one',
-        'Content-Type': 'image/png',
-      },
-      body: crop,
-      cache: 'no-store',
-    })
+    const save = requests[1]
+    expect(save.method).toBe('PUT')
+    expect(save.headers.get('X-Cookbook-Session')).toBe('session-one')
+    expect(save.headers.get('Content-Type')).toBe('image/png')
+    expect(save.body).toBe('crop')
     await act(() => result.current.remove())
     await waitFor(() => expect(result.current.url).toBeNull())
+    expect(requests.map(({ method }) => method)).toEqual([
+      'GET',
+      'PUT',
+      'GET',
+      'DELETE',
+      'GET',
+    ])
     expect(revokeUrl).toHaveBeenCalledWith('blob:avatar')
     unmount()
   })
 
   it('never displays a delayed response from an earlier session', async () => {
-    let resolveOld: (response: Response) => void = () => {}
-    const oldResponse = new Promise<Response>((resolve) => {
-      resolveOld = resolve
+    let releaseOld: () => void = () => {}
+    const oldResponse = new Promise<void>((resolve) => {
+      releaseOld = resolve
     })
-    const fetchMock = vi
-      .fn()
-      .mockReturnValueOnce(oldResponse)
-      .mockResolvedValueOnce(new Response(null, { status: 404 }))
-    vi.stubGlobal('fetch', fetchMock)
+    const requests: Array<Request> = []
+    server.use(
+      http.get('*/api/avatar', async ({ request }) => {
+        requests.push(request)
+        if (request.headers.get('X-Cookbook-Session') === 'old-session') {
+          await oldResponse
+          return new HttpResponse(new Blob(['old']), { status: 200 })
+        }
+        return new HttpResponse(null, { status: 404 })
+      }),
+    )
     const { result, rerender } = renderHook(
       ({ sessionId }) => useAvatar(sessionId),
-      {
-        initialProps: { sessionId: 'old-session' },
-      },
+      { initialProps: { sessionId: 'old-session' } },
     )
     rerender({ sessionId: 'new-session' })
     await waitFor(() => expect(result.current.loading).toBe(false))
     await act(() => {
-      resolveOld(new Response(new Blob(['old']), { status: 200 }))
+      releaseOld()
     })
     expect(result.current.sessionId).toBe('new-session')
     expect(result.current.url).toBeNull()
-    expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true)
-    expect(fetchMock.mock.calls[1][1].headers).toEqual({
-      'X-Cookbook-Session': 'new-session',
-    })
+    expect(requests[0].signal.aborted).toBe(true)
+    expect(requests[1].headers.get('X-Cookbook-Session')).toBe('new-session')
   })
 
   it('reloads a saved avatar on a new mount', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi
-        .fn()
-        .mockImplementation(() =>
-          Promise.resolve(new Response(new Blob(['saved']), { status: 200 })),
-        ),
-    )
-    Object.defineProperty(URL, 'createObjectURL', {
-      configurable: true,
-      value: vi.fn(() => 'blob:saved'),
-    })
-    Object.defineProperty(URL, 'revokeObjectURL', {
-      configurable: true,
-      value: vi.fn(),
-    })
+    serveAvatar('saved')
+    stubObjectUrls('blob:saved')
     const first = renderHook(() => useAvatar('session-one'))
     await waitFor(() => expect(first.result.current.url).toBe('blob:saved'))
     first.unmount()
@@ -102,19 +128,22 @@ describe('useAvatar', () => {
     await waitFor(() => expect(second.result.current.url).toBe('blob:saved'))
   })
 
-  it('aborts the avatar request when the session is disposed', () => {
-    const fetchMock = vi.fn(
-      (_input: RequestInfo | URL, _init?: RequestInit) =>
-        new Promise<Response>(() => {}),
+  it('aborts the avatar request when the session is disposed', async () => {
+    const requests: Array<Request> = []
+    server.use(
+      http.get('*/api/avatar', ({ request }) => {
+        requests.push(request)
+        return delay('infinite')
+      }),
     )
-    vi.stubGlobal('fetch', fetchMock)
     const { unmount } = renderHook(() => useAvatar('session-one'))
+    await waitFor(() => expect(requests).toHaveLength(1))
     unmount()
-    expect(fetchMock.mock.calls[0][1]?.signal?.aborted).toBe(true)
+    expect(requests[0].signal.aborted).toBe(true)
   })
 
   it('logs load failures and falls back without displaying an error', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
+    server.use(http.get('*/api/avatar', () => HttpResponse.error()))
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
     const { result } = renderHook(() => useAvatar('session-one'))
     await waitFor(() => expect(result.current.loading).toBe(false))

@@ -1,10 +1,26 @@
+import { HttpResponse, delay, http } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { proxyRecipes } from './api.electric.recipes'
 import { getRecipeSession } from '@/lib/auth'
+import { server } from '@/test/msw/server'
 
 vi.mock('@/lib/auth', () => ({
   getRecipeSession: vi.fn(),
 }))
+
+const electricUrl = 'http://electric.example.test'
+
+/** Answers the upstream Electric shape endpoint and records its requests. */
+function serveElectric(respond: () => Response | Promise<Response | void>) {
+  const requests: Array<Request> = []
+  server.use(
+    http.get(`${electricUrl}/v1/shape`, ({ request }) => {
+      requests.push(request)
+      return respond()
+    }),
+  )
+  return requests
+}
 
 const testSession = {
   user: {
@@ -30,7 +46,6 @@ const testSession = {
 
 afterEach(() => {
   vi.unstubAllEnvs()
-  vi.unstubAllGlobals()
   vi.resetAllMocks()
   vi.restoreAllMocks()
 })
@@ -48,8 +63,8 @@ describe('recipe shape proxy caching', () => {
 
   it('does not cache upstream connection failures', async () => {
     vi.mocked(getRecipeSession).mockResolvedValue(testSession)
-    vi.stubEnv('ELECTRIC_URL', 'http://electric.example.test')
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
+    vi.stubEnv('ELECTRIC_URL', electricUrl)
+    serveElectric(() => HttpResponse.error())
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
     const response = await proxyRecipes({
       request: new Request('http://localhost/api/electric/recipes'),
@@ -61,21 +76,20 @@ describe('recipe shape proxy caching', () => {
 
   it('handles client cancellation without logging an upstream error', async () => {
     vi.mocked(getRecipeSession).mockResolvedValue(testSession)
-    vi.stubEnv('ELECTRIC_URL', 'http://electric.example.test')
+    vi.stubEnv('ELECTRIC_URL', electricUrl)
     const controller = new AbortController()
     const request = new Request('http://localhost/api/electric/recipes', {
       signal: controller.signal,
     })
-    const fetchMock = vi.fn((_url: URL, init: RequestInit) => {
+    const upstream = serveElectric(() => {
       controller.abort(new Error('aborted'))
-      return Promise.reject(init.signal?.reason)
+      return delay('infinite')
     })
-    vi.stubGlobal('fetch', fetchMock)
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     const response = await proxyRecipes({ request })
 
-    expect(fetchMock.mock.calls[0][1].signal).toBe(request.signal)
+    expect(upstream[0].signal.aborted).toBe(true)
     expect(response.status).toBe(499)
     expect(response.headers.get('cache-control')).toBe('no-store')
     expect(await response.text()).toBe('')
@@ -86,22 +100,22 @@ describe('recipe shape proxy caching', () => {
     'prevents upstream %i responses from being cached without changing protocol headers',
     async (status) => {
       vi.mocked(getRecipeSession).mockResolvedValue(testSession)
-      vi.stubEnv('ELECTRIC_URL', 'http://electric.example.test')
-      const fetchMock = vi.fn().mockResolvedValue(
-        new Response('shape', {
-          status,
-          headers: {
-            'cache-control': 'public, max-age=604800',
-            'electric-handle': 'test-handle',
-            'content-encoding': 'gzip',
-            'content-length': '5',
-            'cdn-cache-control': 'public, max-age=60',
-            'surrogate-control': 'max-age=60',
-            'vercel-cdn-cache-control': 'public, max-age=60',
-          },
-        }),
+      vi.stubEnv('ELECTRIC_URL', electricUrl)
+      const upstreamRequests = serveElectric(
+        () =>
+          new HttpResponse('shape', {
+            status,
+            headers: {
+              'cache-control': 'public, max-age=604800',
+              'electric-handle': 'test-handle',
+              'content-encoding': 'gzip',
+              'content-length': '5',
+              'cdn-cache-control': 'public, max-age=60',
+              'surrogate-control': 'max-age=60',
+              'vercel-cdn-cache-control': 'public, max-age=60',
+            },
+          }),
       )
-      vi.stubGlobal('fetch', fetchMock)
 
       const response = await proxyRecipes({
         request: new Request(
@@ -117,7 +131,7 @@ describe('recipe shape proxy caching', () => {
       expect(response.headers.has('cdn-cache-control')).toBe(false)
       expect(response.headers.has('surrogate-control')).toBe(false)
       expect(response.headers.has('vercel-cdn-cache-control')).toBe(false)
-      const upstream = fetchMock.mock.calls[0][0]
+      const upstream = new URL(upstreamRequests[0].url)
       expect(upstream.searchParams.get('where')).toBe("user_id='test-user'")
       expect(upstream.searchParams.get('handle')).toBe('old')
       expect(upstream.searchParams.get('cache-buster')).toBe('retry')

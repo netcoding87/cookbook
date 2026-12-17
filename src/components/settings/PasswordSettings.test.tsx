@@ -3,8 +3,10 @@ import { useState } from 'react'
 import { ChakraProvider, defaultSystem } from '@chakra-ui/react'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { HttpResponse, http } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PasswordSettings } from './PasswordSettings'
+import { server } from '@/test/msw/server'
 
 const mocks = vi.hoisted(() => ({ changePassword: vi.fn() }))
 vi.mock('@/lib/auth-client', () => ({
@@ -13,10 +15,20 @@ vi.mock('@/lib/auth-client', () => ({
 
 afterEach(() => {
   cleanup()
-  vi.unstubAllGlobals()
   vi.resetAllMocks()
   vi.restoreAllMocks()
 })
+
+function servePasswordStatus(hasPassword: boolean) {
+  const requests: Array<Request> = []
+  server.use(
+    http.get('*/api/account/password', ({ request }) => {
+      requests.push(request)
+      return HttpResponse.json({ hasPassword })
+    }),
+  )
+  return requests
+}
 
 function renderSettings() {
   function Settings() {
@@ -38,25 +50,17 @@ function renderSettings() {
 
 describe('PasswordSettings', () => {
   it('hides the password section for accounts without a password', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(Response.json({ hasPassword: false }))
-    vi.stubGlobal('fetch', fetchMock)
+    const requests = servePasswordStatus(false)
     renderSettings()
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce())
+    await waitFor(() => expect(requests).toHaveLength(1))
     expect(
       screen.queryByRole('heading', { name: 'Passwort ändern' }),
     ).not.toBeInTheDocument()
-    expect(fetchMock.mock.calls[0][1].headers).toEqual({
-      'X-Cookbook-Session': 'session-one',
-    })
+    expect(requests[0].headers.get('X-Cookbook-Session')).toBe('session-one')
   })
 
   it('changes an existing password without revoking other sessions', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(Response.json({ hasPassword: true })),
-    )
+    servePasswordStatus(true)
     mocks.changePassword.mockResolvedValue({ data: { user: {} }, error: null })
     renderSettings()
     const user = userEvent.setup()
@@ -84,10 +88,7 @@ describe('PasswordSettings', () => {
   })
 
   it('shows the loading state while the password is changed', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(Response.json({ hasPassword: true })),
-    )
+    servePasswordStatus(true)
     let finish: (value: unknown) => void = () => {}
     mocks.changePassword.mockReturnValue(
       new Promise((resolve) => {
@@ -118,10 +119,7 @@ describe('PasswordSettings', () => {
   })
 
   it('updates the password requirements while typing', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(Response.json({ hasPassword: true })),
-    )
+    servePasswordStatus(true)
     renderSettings()
     const user = userEvent.setup()
     await user.type(await screen.findByLabelText('Neues Passwort'), 'A1')
@@ -140,10 +138,7 @@ describe('PasswordSettings', () => {
   })
 
   it('updates the matching requirement for both password fields', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(Response.json({ hasPassword: true })),
-    )
+    servePasswordStatus(true)
     renderSettings()
     const user = userEvent.setup()
     const password = await screen.findByLabelText('Neues Passwort')
@@ -167,10 +162,7 @@ describe('PasswordSettings', () => {
   })
 
   it('rejects invalid new passwords without making a request', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(Response.json({ hasPassword: true })),
-    )
+    servePasswordStatus(true)
     renderSettings()
     const user = userEvent.setup()
     await user.type(
@@ -185,10 +177,7 @@ describe('PasswordSettings', () => {
   })
 
   it('prevents submission if the new passwords do not match', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(Response.json({ hasPassword: true })),
-    )
+    servePasswordStatus(true)
     renderSettings()
     const user = userEvent.setup()
     await user.type(
@@ -206,10 +195,7 @@ describe('PasswordSettings', () => {
   })
 
   it('reports an incorrect current password', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(Response.json({ hasPassword: true })),
-    )
+    servePasswordStatus(true)
     mocks.changePassword.mockResolvedValue({
       data: null,
       error: { code: 'INVALID_PASSWORD' },
@@ -232,10 +218,7 @@ describe('PasswordSettings', () => {
   })
 
   it('reports an unavailable authentication service', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(Response.json({ hasPassword: true })),
-    )
+    servePasswordStatus(true)
     mocks.changePassword.mockRejectedValue(new Error('offline'))
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
     renderSettings()
@@ -257,11 +240,12 @@ describe('PasswordSettings', () => {
   })
 
   it('reports unavailable password status and retries the request in place', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockRejectedValueOnce(new Error('offline'))
-      .mockResolvedValue(Response.json({ hasPassword: true }))
-    vi.stubGlobal('fetch', fetchMock)
+    servePasswordStatus(true)
+    server.use(
+      http.get('*/api/account/password', () => HttpResponse.error(), {
+        once: true,
+      }),
+    )
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
     renderSettings()
     expect(await screen.findByRole('alert')).toHaveTextContent('nicht geladen')

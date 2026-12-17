@@ -22,9 +22,9 @@ export type TestRecipeScopeOptions = {
   recipes?: Array<Recipe>
   /**
    * `ready` (default) delivers the recipes immediately; `loading` waits for
-   * `stream.deliver()`; `error` fails the collection.
+   * `stream.deliver()`. A failing stream is simulated with `stream.fail()`.
    */
-  collection?: 'ready' | 'loading' | 'error'
+  collection?: 'ready' | 'loading'
   /** Whether the stream reports a synchronized state once ready. */
   synced?: boolean
 }
@@ -36,6 +36,11 @@ export type TestRecipeScopeOptions = {
  * ElectricSQL stream is replaced by an in-memory collection: changes the
  * server confirmed are delivered like the stream would, and `stream`
  * simulates changes from elsewhere, outages and recovery.
+ *
+ * The `/api/recipes` handlers are registered when this is called, and MSW
+ * prefers handlers registered later: register overrides for a test after
+ * creating the scope. With several scopes in one test, the handlers of the
+ * last one answer every request.
  */
 export function createTestRecipeScope(options: TestRecipeScopeOptions = {}) {
   const store = new Map(
@@ -129,8 +134,6 @@ export function createTestRecipeScope(options: TestRecipeScopeOptions = {}) {
       startSync: false,
       sync: {
         sync: (params) => {
-          if (options.collection === 'error')
-            throw new Error('Recipe collection failed in a test.')
           sync = params
           if (options.collection !== 'loading') stream.deliver()
           return () => {

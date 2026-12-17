@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { ChakraProvider, defaultSystem } from '@chakra-ui/react'
 import { cleanup, render, screen } from '@testing-library/react'
+import { HttpResponse, delay, http } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RecipeScopeProvider } from './RecipeScopeContext'
 import { SignedInContext } from './SignedInContext'
@@ -10,6 +11,7 @@ import { RecipeDraftContext } from '@/components/recipes/RecipeDraftContext'
 import { RecipeFeedbackContext } from '@/components/recipes/RecipeFeedbackContext'
 import { RecipeOverviewSearchContext } from '@/components/recipes/RecipeOverviewSearchContext'
 import * as collections from '@/db/collections'
+import { server } from '@/test/msw/server'
 
 vi.mock('@tanstack/react-router', async () => {
   const React = await import('react')
@@ -29,22 +31,28 @@ vi.mock('@tanstack/react-router', async () => {
 
 const recipeId = '98bfbf4a-5d4a-4771-8dce-e68f949c688f'
 
-function stubElectric() {
-  const fetchMock = vi
-    .fn()
-    .mockResolvedValueOnce(
-      new Response(
-        JSON.stringify([
+function serveElectric() {
+  const requests: Array<URL> = []
+  let answered = false
+  server.use(
+    http.get('*/api/electric/recipes', ({ request }) => {
+      requests.push(new URL(request.url))
+      if (answered) {
+        // The live request stays open until the scope is disposed.
+        return delay('infinite')
+      }
+      answered = true
+      return HttpResponse.json(
+        [
           {
             key: `"recipes"/"${recipeId}"`,
             value: { id: recipeId, name: 'Linsensuppe', revision: '1' },
             headers: { operation: 'insert' },
           },
           { headers: { control: 'up-to-date' } },
-        ]),
+        ],
         {
           headers: {
-            'content-type': 'application/json',
             'electric-handle': 'test-handle',
             'electric-offset': '0_0',
             'electric-schema': JSON.stringify({
@@ -55,19 +63,10 @@ function stubElectric() {
             'electric-up-to-date': 'true',
           },
         },
-      ),
-    )
-    .mockImplementation(
-      (_input: RequestInfo | URL, init?: RequestInit) =>
-        new Promise<Response>((_, reject) => {
-          // The live request stays open until the scope is disposed.
-          init?.signal?.addEventListener('abort', () => {
-            reject(new DOMException('Aborted', 'AbortError'))
-          })
-        }),
-    )
-  vi.stubGlobal('fetch', fetchMock)
-  return fetchMock
+      )
+    }),
+  )
+  return requests
 }
 
 function App({ page }: { page: 'overview' | 'recipe' }) {
@@ -98,13 +97,12 @@ function App({ page }: { page: 'overview' | 'recipe' }) {
 
 afterEach(() => {
   cleanup()
-  vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
 
 describe('SignedInRecipes', () => {
   it('shows synchronized recipes immediately when returning to the overview', async () => {
-    const fetchMock = stubElectric()
+    const requests = serveElectric()
     const createScope = vi.spyOn(collections, 'createRecipeScope')
     const app = render(<App page="overview" />)
 
@@ -121,9 +119,8 @@ describe('SignedInRecipes', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
 
     expect(createScope).toHaveBeenCalledOnce()
-    const initialRequests = fetchMock.mock.calls.filter(
-      ([input]) =>
-        new URL(input.toString()).searchParams.get('offset') === '-1',
+    const initialRequests = requests.filter(
+      (url) => url.searchParams.get('offset') === '-1',
     )
     expect(initialRequests).toHaveLength(1)
   })

@@ -158,6 +158,33 @@ describe('POST /api/recipe-import', () => {
   })
 
   it.each([
+    ['the declared charset', 'text/html; charset=iso-8859-1', 'latin1'],
+    ['UTF-8 for an unknown charset', 'text/html; charset=x-unknown', 'utf8'],
+    ['UTF-8 and HTML without a content type', null, 'utf8'],
+  ] as const)(
+    'decodes a page with %s',
+    async (_name, contentType, encoding) => {
+      const html = recipePage
+        .replace('"Suppe"', '"Kürbissuppe"')
+        .replace(`,"image":"${imageUrl}"`, '')
+      vi.mocked(safeFetch).mockResolvedValue({
+        url: pageUrl,
+        contentType,
+        body: Buffer.from(html, encoding),
+      })
+
+      const body = await (
+        await postRecipeImport({ request: request({ url: pageUrl }) })
+      ).json()
+
+      expect(body.recipe.name).toBe('Kürbissuppe')
+      expect(body.image).toBeUndefined()
+      expect(body.imageFailed).toBeUndefined()
+      expect(safeFetch).toHaveBeenCalledOnce()
+    },
+  )
+
+  it.each([
     ['without recipe data', page('<html><body>Kein Rezept</body></html>')],
     ['with a non-HTML response', page(recipePage, 'application/pdf')],
   ])('reports pages %s as unsupported', async (_name, result) => {
