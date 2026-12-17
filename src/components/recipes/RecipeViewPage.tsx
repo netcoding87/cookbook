@@ -29,7 +29,12 @@ import type { RecipeScope } from '@/db/collections'
 import type { Recipe } from '@/lib/recipe'
 import { ErrorState } from '@/components/ErrorState'
 import { Loading } from '@/components/Loading'
-import { initialRecipeSyncStatus, syncBlockedMessage } from '@/db/collections'
+import {
+  RecipeSyncPendingError,
+  initialRecipeSyncStatus,
+  syncBlockedMessage,
+  syncPendingDeletedMessage,
+} from '@/db/collections'
 import { FormActions } from '@/components/FormActions'
 
 export function RecipeViewPage({
@@ -195,8 +200,15 @@ export function RecipeViewPage({
     }
     setDeletingRecipe(recipe)
     try {
-      await scope.collection.delete(recipe.id).isPersisted.promise
-      setMessage('')
+      let syncPending = false
+      try {
+        await scope.deleteRecipe(recipe.id)
+      } catch (cause) {
+        // The server deleted the recipe; only its synchronization is late.
+        if (!(cause instanceof RecipeSyncPendingError)) throw cause
+        syncPending = true
+      }
+      setMessage(syncPending ? syncPendingDeletedMessage : '')
       void navigate({ to: '/', search: overviewSearchMemory.current })
     } catch (cause) {
       console.error('Rezept konnte nicht gelöscht werden:', cause)

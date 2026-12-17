@@ -38,6 +38,7 @@ import {
 } from '@/components/auth/UnsavedChangesContext'
 import {
   RecipeConflictError,
+  RecipeSyncPendingError,
   initialRecipeSyncStatus,
   syncBlockedMessage,
 } from '@/db/collections'
@@ -70,7 +71,11 @@ type Props = {
   scope: RecipeScope
   suggestions: Array<string>
   onCancel: () => void
-  onSaved: () => void
+  /**
+   * The recipe was stored. `pending` means synchronization has not delivered
+   * it yet, so it appears only once synchronization works again.
+   */
+  onSaved: (result: { pending: boolean }) => void
 }
 
 const difficultyOptions = [
@@ -225,17 +230,24 @@ export function RecipeForm({
     setError('')
     setConflict(false)
     setPending(true)
+    let syncPending = false
     try {
-      if (recipe) {
-        if (!initial.revision) throw new Error('Die Rezeptversion fehlt.')
-        await scope.updateRecipe(parsed.data, initial.revision, image)
-      } else {
-        await scope.createRecipe(parsed.data, image)
+      try {
+        if (recipe) {
+          if (!initial.revision) throw new Error('Die Rezeptversion fehlt.')
+          await scope.updateRecipe(parsed.data, initial.revision, image)
+        } else {
+          await scope.createRecipe(parsed.data, image)
+        }
+      } catch (cause) {
+        // The server stored the recipe; only its synchronization is late.
+        if (!(cause instanceof RecipeSyncPendingError)) throw cause
+        syncPending = true
       }
       if (!mounted.current) return
       leaveApproved.current = true
       setUnsaved(false)
-      onSaved()
+      onSaved({ pending: syncPending })
     } catch (cause) {
       console.error('Rezept konnte nicht gespeichert werden:', cause)
       if (!mounted.current) return

@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { HttpResponse, delay, http } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createRecipeScope } from './collections'
+import { RecipeSyncPendingError, createRecipeScope } from './collections'
+import type { RecipeScope } from './collections'
+import { createTestRecipeScope } from '@/test/recipes'
 import { server } from '@/test/msw/server'
 import { stubNodeFormData } from '@/test/node-form-data'
 
@@ -31,6 +33,8 @@ function shapeResponse(
     ],
     {
       headers: {
+        // Live responses carry a cursor; ElectricSQL rejects them without one.
+        'electric-cursor': '1',
         'electric-handle': handle,
         'electric-offset': '0_0',
         'electric-schema': JSON.stringify(schema),
@@ -344,6 +348,150 @@ describe('session recipe scopes', () => {
     await scope.dispose()
     await ready
   })
+
+  it.each([
+    ['a network error', () => HttpResponse.error()],
+    ['a server error', () => new HttpResponse('unavailable', { status: 502 })],
+  ])(
+    'reports an unreachable synchronization service after %s and recovers',
+    async (_name, failure) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      let recover: () => void = () => {}
+      const recovered = new Promise<void>((resolve) => {
+        recover = resolve
+      })
+      serveShape(
+        () =>
+          shapeResponse([{ id: recipeId, name: 'Suppe' }], {
+            id: { type: 'uuid' },
+            name: { type: 'text' },
+          }),
+        failure,
+        async () => {
+          await recovered
+          return shapeResponse()
+        },
+      )
+      const scope = createRecipeScope('session-a')
+      await scope.collection.preload()
+
+      await vi.waitFor(() =>
+        expect(scope.getSyncStatus()).toEqual({ failed: true, synced: true }),
+      )
+      expect(scope.collection.get(recipeId)).toMatchObject({ name: 'Suppe' })
+      await expect(scope.setRecipeShare(recipeId, true)).rejects.toThrow(
+        'Rezepte werden gerade nicht synchronisiert.',
+      )
+
+      recover()
+      await vi.waitFor(
+        () =>
+          expect(scope.getSyncStatus()).toEqual({
+            failed: false,
+            synced: true,
+          }),
+        { timeout: 5_000 },
+      )
+      await scope.dispose()
+    },
+  )
+
+  it('logs an outage once while the stream keeps retrying', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const failure = () => new HttpResponse('unavailable', { status: 503 })
+    const requests = serveShape(failure, failure, failure)
+    const scope = createRecipeScope('session-a')
+    const ready = scope.collection.preload()
+
+    await vi.waitFor(() => expect(requests.length).toBeGreaterThanOrEqual(4))
+    expect(scope.getSyncStatus().failed).toBe(true)
+    expect(log).toHaveBeenCalledOnce()
+    await scope.dispose()
+    await ready
+  })
+
+  it('does not report a stream request that the scope cancels', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const requests = serveShape(() => delay('infinite'))
+    const scope = createRecipeScope('session-a')
+    const ready = scope.collection.preload()
+    await vi.waitFor(() => expect(requests).toHaveLength(1))
+
+    await scope.dispose()
+    await ready
+
+    expect(scope.getSyncStatus().failed).toBe(false)
+    expect(log).not.toHaveBeenCalled()
+  })
+
+  it('retries an unreachable synchronization service at least every 10 seconds', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    // ElectricSQL waits a random share of its backoff; take nearly all of it.
+    vi.spyOn(Math, 'random').mockReturnValue(0.99)
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const failure = () => new HttpResponse('unavailable', { status: 502 })
+      // Without a cap, the sixth wait would be about 32 s.
+      const requests = serveShape(...Array.from({ length: 8 }, () => failure))
+      const scope = createRecipeScope('session-a')
+      const ready = scope.collection.preload()
+      for (let attempt = 1; attempt <= 7; attempt++) {
+        await vi.advanceTimersByTimeAsync(10_000)
+        expect(requests.length).toBeGreaterThan(attempt)
+      }
+      await scope.dispose()
+      await ready
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it(
+    'reports a stored recipe whose synchronization never arrives as pending',
+    { timeout: 15_000 },
+    async () => {
+      serveShape(() => shapeResponse())
+      serveApi('post', '/api/recipes', () => HttpResponse.json({ txid: 42 }))
+      const scope = createRecipeScope('session-a')
+      await scope.collection.preload()
+
+      const saving = scope.createRecipe(
+        { id: recipeId, name: 'Suppe' },
+        { action: 'keep' },
+      )
+
+      await expect(saving).rejects.toBeInstanceOf(RecipeSyncPendingError)
+      await expect(saving).rejects.not.toThrow(/txId/i)
+      await scope.dispose()
+    },
+  )
+
+  it.each([
+    [
+      'an edit',
+      (scope: RecipeScope) =>
+        scope.updateRecipe({ id: recipeId, name: 'Neu' }, 1, {
+          action: 'keep',
+        }),
+      1,
+    ],
+    ['a deletion', (scope: RecipeScope) => scope.deleteRecipe(recipeId), 0],
+  ])(
+    'reports %s that the stream does not confirm as pending',
+    async (_name, change, storedRecipes) => {
+      const { scope, serverRecipes, stream } = createTestRecipeScope({
+        recipes: [{ id: recipeId, name: 'Suppe', revision: 1 }],
+      })
+      await scope.collection.preload()
+      stream.withholdConfirmations()
+
+      await expect(change(scope)).rejects.toBeInstanceOf(RecipeSyncPendingError)
+      // The server stored the change although the stream never confirmed it.
+      expect(serverRecipes()).toHaveLength(storedRecipes)
+      await scope.dispose()
+    },
+  )
 
   it('lets Electric refetch a 409 without showing a synchronization error', async () => {
     const requests = serveShape(
