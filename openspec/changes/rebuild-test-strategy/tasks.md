@@ -24,15 +24,15 @@
 
 ## 4. End-to-end level
 
-- [ ] 4.1 Add the Playwright configuration and `e2e/` directory with a `globalSetup` that starts PostgreSQL, pinned ElectricSQL and Mailpit via Testcontainers, migrates, and a `webServer` that builds and starts the production server with an explicit environment (design D6), and verify `npm run test:e2e` with an empty smoke test starts and removes everything
-- [ ] 4.2 Add the user fixture (confirmed user via auth API and Mailpit, reused storage state) and verify a smoke test reaches the signed-in overview
-- [ ] 4.3 Add the registration, email confirmation, sign-in and sign-out journey and verify it passes headless
-- [ ] 4.4 Add the create, edit and delete recipe journey including live update without reload, and verify it passes headless
-- [ ] 4.5 Add the recipe image upload journey and verify the image appears in the reading view
-- [ ] 4.6 Add the share link journey with a fresh unauthenticated context and disabling the link, and verify it passes headless
-- [ ] 4.7 Add the overview search and filter journey including reload from URL, and verify it passes headless
+- [x] 4.1 Add the Playwright configuration and `e2e/` directory with a `globalSetup` that starts PostgreSQL, pinned ElectricSQL and Mailpit via Testcontainers, migrates, and a `webServer` that builds and starts the production server with an explicit environment (design D6), and verify `npm run test:e2e` with an empty smoke test starts and removes everything
+- [x] 4.2 Add the user fixture (fresh confirmed user per journey via auth API and Mailpit, signed in through the API) and verify a smoke test reaches the signed-in overview
+- [x] 4.3 Add the registration, email confirmation, sign-in and sign-out journey and verify it passes headless
+- [x] 4.4 Add the create, edit and delete recipe journey including live update without reload, and verify it passes headless
+- [x] 4.5 Add the recipe image upload journey and verify the image appears in the reading view
+- [x] 4.6 Add the share link journey with a fresh unauthenticated context and disabling the link, and verify it passes headless
+- [x] 4.7 Add the overview search and filter journey including reload from URL, and verify it passes headless
 - [ ] 4.8 Add the synchronization outage journey (stop and restart the Electric container), and verify the stale warning, blocked editing and recovery are observed
-- [ ] 4.9 Configure trace, screenshot and video retention on failure only, and verify a deliberately failing journey produces them in the report directory
+- [x] 4.9 Configure trace, screenshot and video retention on failure only, and verify a deliberately failing journey produces them in the report directory
 
 ## 5. Unit and component rebuild
 

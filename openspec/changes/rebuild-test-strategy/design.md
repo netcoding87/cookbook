@@ -144,10 +144,14 @@ URLs, generated `BETTER_AUTH_SECRET`, Mailpit SMTP, and every optional feature
 variable (`RECIPE_VISION_*`) set to an empty value. Running the built server
 tests what ships and avoids `.env` leaking into the run.
 
-Users are created by a fixture: a confirmed user is inserted through the
-auth API and verified via the Mailpit HTTP API once per worker, and the
-storage state is reused. Exactly one journey covers registration through the
-UI.
+Users are created by a fixture: every journey registers a fresh account
+through the auth API, confirms it with the link from the Mailpit HTTP API
+and signs the browser context in through the API (about 0.3 s), so journeys
+never see each other's recipes. Exactly one journey covers registration
+through the UI. Journeys run on one worker because the outage journey stops
+ElectricSQL for everyone; ElectricSQL is published on a fixed host port so
+the address survives a restart, and the journey controls the container
+through the Docker CLI.
 
 The link import is not an e2e journey. Its parts are covered below:
 `safeFetch` against a real local server, parsing and mapping, the API

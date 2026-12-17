@@ -1,10 +1,12 @@
 import { randomBytes } from 'node:crypto'
+import { createServer } from 'node:net'
 import { fileURLToPath } from 'node:url'
 import { PostgreSqlContainer } from '@testcontainers/postgresql'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import { Pool } from 'pg'
 import { GenericContainer, Network, Wait } from 'testcontainers'
+import type { AddressInfo } from 'node:net'
 import type { StartedTestContainer } from 'testcontainers'
 
 /** Keep in step with the version the README recommends for Compose. */
@@ -21,6 +23,11 @@ const migrationsFolder = fileURLToPath(
 export type TestStackOptions = {
   /** Start ElectricSQL against the test database. */
   electric?: boolean
+  /**
+   * Publish ElectricSQL on this host port instead of a random one, so the
+   * address survives restarting the container.
+   */
+  electricHostPort?: number
   /** Start Mailpit to receive the application's emails. */
   mailpit?: boolean
 }
@@ -90,7 +97,11 @@ export async function startTestStack(
           DATABASE_URL: `postgresql://cookbook:${password}@postgres:5432/cookbook?sslmode=disable`,
           ELECTRIC_INSECURE: 'true',
         })
-        .withExposedPorts(3000)
+        .withExposedPorts(
+          options.electricHostPort
+            ? { container: 3000, host: options.electricHostPort }
+            : 3000,
+        )
         .withWaitStrategy(Wait.forHttp('/v1/health', 3000).forStatusCode(200))
         .start()
       started.push(electric)
@@ -140,6 +151,15 @@ function withDatabase(databaseUrl: string, name: string) {
   const url = new URL(databaseUrl)
   url.pathname = `/${name}`
   return url.toString()
+}
+
+/** Returns a TCP port that is free on the loopback interface right now. */
+export async function findFreePort() {
+  const server = createServer()
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const { port } = server.address() as AddressInfo
+  await new Promise((resolve) => server.close(resolve))
+  return port
 }
 
 /**
