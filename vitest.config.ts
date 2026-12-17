@@ -1,5 +1,7 @@
 import { defineConfig } from 'vitest/config'
 
+const integrationTests = 'src/**/*.integration.test.ts'
+
 export default defineConfig({
   resolve: { tsconfigPaths: true },
   test: {
@@ -14,7 +16,27 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text-summary', 'html', 'lcov', 'json-summary'],
     },
-    include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts'],
-    setupFiles: ['./src/test/setup.ts'],
+    projects: [
+      {
+        extends: true,
+        test: {
+          exclude: [integrationTests],
+          include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts'],
+          name: 'unit',
+          setupFiles: ['./src/test/setup.ts'],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          globalSetup: ['./src/test/integration/global-setup.ts'],
+          hookTimeout: 60_000,
+          include: [integrationTests],
+          name: 'integration',
+          setupFiles: ['./src/test/integration/setup.ts'],
+          testTimeout: 30_000,
+        },
+      },
+    ],
   },
 })

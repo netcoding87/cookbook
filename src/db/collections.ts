@@ -76,7 +76,77 @@ function saveMetadata(value: unknown): {
   return { image: parsedImage, expectedRevision }
 }
 
-export function createRecipeScope(sessionId: string) {
+/** What a recipe collection needs from the scope that owns it. */
+export type RecipeCollectionContext = {
+  sessionId: string
+  /** Session-scoped, uncached shape URL of the recipe proxy. */
+  shapeUrl: string
+  /** Reports that the stream delivered a fully synchronized state. */
+  reportSynced: () => void
+  /**
+   * Reports a stream failure. Returns false after the scope was disposed,
+   * when the stream must not retry.
+   */
+  reportFailure: (error: unknown) => boolean
+  /** Persists one confirmed mutation through the recipe API. */
+  persist: {
+    insert: (recipe: Recipe, metadata: unknown) => Promise<{ txid: number }>
+    update: (recipe: Recipe, metadata: unknown) => Promise<{ txid: number }>
+    delete: (id: string) => Promise<{ txid: number }>
+  }
+}
+
+/** Synchronizes the session's recipes through the ElectricSQL proxy. */
+export function createElectricRecipeCollection(
+  context: RecipeCollectionContext,
+) {
+  return createCollection(
+    electricCollectionOptions({
+      schema: recipeSchema,
+      getKey: (recipe) => recipe.id,
+      // The scope lives for the whole verified session and is shared by all
+      // signed-in routes; only dispose() may clean it up, not idle GC.
+      gcTime: 0,
+      startSync: false,
+      shapeOptions: {
+        url: context.shapeUrl,
+        columnMapper: snakeCamelMapper(),
+        headers: { 'X-Cookbook-Session': context.sessionId },
+        fetchClient: async (input, init) => {
+          const response = await fetch(input, { ...init, cache: 'no-store' })
+          if (response.ok && response.headers.has('electric-up-to-date')) {
+            context.reportSynced()
+          }
+          return response
+        },
+        onError: (error) => (context.reportFailure(error) ? {} : undefined),
+      },
+      onInsert: ({ transaction }) => {
+        const mutation = transaction.mutations[0]
+        return context.persist.insert(mutation.modified, mutation.metadata)
+      },
+      onUpdate: ({ transaction }) => {
+        const mutation = transaction.mutations[0]
+        return context.persist.update(mutation.modified, mutation.metadata)
+      },
+      onDelete: ({ transaction }) =>
+        context.persist.delete(transaction.mutations[0].original.id),
+    }),
+  )
+}
+
+export type RecipeCollection = ReturnType<typeof createElectricRecipeCollection>
+
+/**
+ * Creates the recipe scope of one verified session. `createRecipeCollection`
+ * replaces the synchronized collection; tests pass an in-memory one.
+ */
+export function createRecipeScope(
+  sessionId: string,
+  createRecipeCollection: (
+    context: RecipeCollectionContext,
+  ) => RecipeCollection = createElectricRecipeCollection,
+) {
   let syncStatus = initialRecipeSyncStatus
   let disposed = false
   const listeners = new Set<() => void>()
@@ -156,44 +226,22 @@ export function createRecipeScope(sessionId: string) {
     return { txid: payload.txid }
   }
 
-  const collection = createCollection(
-    electricCollectionOptions({
-      schema: recipeSchema,
-      getKey: (recipe) => recipe.id,
-      // The scope lives for the whole verified session and is shared by all
-      // signed-in routes; only dispose() may clean it up, not idle GC.
-      gcTime: 0,
-      startSync: false,
-      shapeOptions: {
-        url: url.toString(),
-        columnMapper: snakeCamelMapper(),
-        headers: { 'X-Cookbook-Session': sessionId },
-        fetchClient: async (input, init) => {
-          const response = await fetch(input, { ...init, cache: 'no-store' })
-          if (response.ok && response.headers.has('electric-up-to-date')) {
-            updateSyncStatus({ failed: false, synced: true })
-          }
-          return response
-        },
-        onError: (error) => {
-          if (disposed) return
-          console.error('Rezept-Synchronisierung fehlgeschlagen:', error)
-          updateSyncStatus({ failed: true })
-          return {}
-        },
-      },
-      onInsert: ({ transaction }) => {
-        const mutation = transaction.mutations[0]
-        return mutate('POST', mutation.modified, mutation.metadata)
-      },
-      onUpdate: ({ transaction }) => {
-        const mutation = transaction.mutations[0]
-        return mutate('PUT', mutation.modified, mutation.metadata)
-      },
-      onDelete: ({ transaction }) =>
-        mutate('DELETE', { id: transaction.mutations[0].original.id }),
-    }),
-  )
+  const collection = createRecipeCollection({
+    sessionId,
+    shapeUrl: url.toString(),
+    reportSynced: () => updateSyncStatus({ failed: false, synced: true }),
+    reportFailure: (error) => {
+      if (disposed) return false
+      console.error('Rezept-Synchronisierung fehlgeschlagen:', error)
+      updateSyncStatus({ failed: true })
+      return true
+    },
+    persist: {
+      insert: (recipe, metadata) => mutate('POST', recipe, metadata),
+      update: (recipe, metadata) => mutate('PUT', recipe, metadata),
+      delete: (id) => mutate('DELETE', { id }),
+    },
+  })
 
   /**
    * Posts an import request. The optional signal cancels this import only;

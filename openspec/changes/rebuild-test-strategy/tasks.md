@@ -8,12 +8,12 @@
 
 ## 2. Test infrastructure
 
-- [ ] 2.1 Add `msw`, `testcontainers` (with the PostgreSQL module) and `@playwright/test` as dev dependencies and verify `npm ci` and `npx playwright install chromium` succeed
-- [ ] 2.2 Split `vitest.config.ts` into `unit` and `integration` projects with scripts `test`, `test:integration`, `test:all` and `test:coverage` (design D2), and verify `npm run test` runs no `*.integration.test.ts` file
-- [ ] 2.3 Add the shared MSW server with default happy-path handlers and `onUnhandledRequest: 'error'` to the unit setup, and verify with a focused test that an unhandled request fails the test with its URL
-- [ ] 2.4 Add the shared render helper in `src/test/` (Chakra provider, router where needed, feedback contexts) and the in-memory recipe collection helper with recordable mutation doubles and sync status control (design D4), adding the smallest provider seam if needed, and verify with a focused component test that `useLiveQuery` reads the in-memory recipes
-- [ ] 2.5 Add the Testcontainers PostgreSQL `globalSetup` for the integration project (random credentials, logical replication, Drizzle migrations, teardown), and verify `npm run test:integration` starts and removes the container also when a test fails
-- [ ] 2.6 Verify a test run does not read `.env`: with a local `.env` that enables photo recognition present, integration setup still reports the feature disabled
+- [x] 2.1 Add `msw`, `testcontainers` (with the PostgreSQL module) and `@playwright/test` as dev dependencies and verify `npm ci` and `npx playwright install chromium` succeed
+- [x] 2.2 Split `vitest.config.ts` into `unit` and `integration` projects with scripts `test`, `test:integration`, `test:all` and `test:coverage` (design D2), and verify `npm run test` runs no `*.integration.test.ts` file
+- [x] 2.3 Add the shared MSW server with default happy-path handlers and `onUnhandledRequest: 'error'` to the unit setup, and verify with a focused test that an unhandled request fails the test with its URL
+- [x] 2.4 Add the shared render helper in `src/test/` (Chakra provider, router where needed, feedback contexts) and the in-memory recipe collection helper with recordable mutation doubles and sync status control (design D4), adding the smallest provider seam if needed, and verify with a focused component test that `useLiveQuery` reads the in-memory recipes
+- [x] 2.5 Add the Testcontainers PostgreSQL `globalSetup` for the integration project (random credentials, logical replication, Drizzle migrations, teardown), and verify `npm run test:integration` starts and removes the container also when a test fails
+- [x] 2.6 Verify a test run does not read `.env`: with a local `.env` that enables photo recognition present, integration setup still reports the feature disabled
 
 ## 3. Integration level
 
@@ -38,7 +38,7 @@
 
 - [ ] 5.1 Rebuild `RecipesPage.test.tsx` into focused files (overview filters/search/sorting, tiles, reading view, editor form, ingredients and reordering, image, draft guard, sharing, synchronization failure) using the render and collection helpers instead of module mocks for router data, `@tanstack/react-db` and `@/db/collections`, then delete the old file, and verify every inventory row of the old file is marked done and `npm run test` passes
 - [ ] 5.2 Rebuild `AuthenticatedApp.test.tsx`: move about-page cases into `AboutPage.test.tsx`, auth form and password cases into their component tests, settings and account deletion into settings tests, keep focused shell tests for session revalidation and recipe exposure, then delete or shrink the old file, and verify inventory rows are done and `npm run test` passes
-- [ ] 5.3 Replace hand-written `fetch` stubs with MSW handlers in the client files (`SignedInRecipes`, `SharedRecipePage`, `PasswordSettings`, `useAvatar`, `collections`) and in server unit tests that call global `fetch` (`-api.electric.recipes`), keeping `fetcher.server.test.ts` on its local server, and verify `grep -r "spyOn(globalThis, 'fetch')" src` only matches documented exceptions
+- [ ] 5.3 Replace hand-written HTTP fakes with MSW handlers in the client files (`AboutPage`, `SignedInRecipes`, `SharedRecipePage`, `PasswordSettings`, `useAvatar`, `collections`) and in server unit tests that call global `fetch` (`-api.electric.recipes`, `recognition-client`), keeping `fetcher.server` and `image.server` on their local server (`safeFetch`), and verify that no unit test file outside these two stubs `fetch` or starts an HTTP server
 - [ ] 5.4 Review the remaining component files marked in the inventory (`RecipeImport`, `RecipePhotoImport`, `AvatarEditorForm`, `SharedRecipePage`, `PasswordSettings` and others) for duplicates, implementation-detail assertions and slow waits, apply the verdicts, and verify inventory rows are done
 - [ ] 5.5 Review `lib/**`, `routes/-api.*` and remaining unit tests against the inventory and add missing error-case tests found during the review, and verify inventory rows are done
 - [ ] 5.6 Check the link import coverage against design D6 (`safeFetch`, parsing and mapping, API handler, draft replacement in the component at unit level; own share links at integration level), add unit tests for any gap found, and verify the inventory lists the covering test for each part

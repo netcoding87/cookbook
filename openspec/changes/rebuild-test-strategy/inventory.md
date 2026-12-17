@@ -50,9 +50,14 @@ Coverage per directory (statements and branches in percent; generated code,
 - The three largest files (`RecipesPage`, `AuthenticatedApp`,
   `auth.integration`) hold 167 of 663 tests. The first two alone take about
   16 s of worker time, more than all other files together.
-- Ten files fake HTTP by hand: seven stub `fetch`, three run a local
-  `node:http` server. Two of the servers (`fetcher.server`, `image.server`)
-  exercise `safeFetch` and stay (design D3); the rest move to MSW.
+- Thirteen files fake HTTP by hand. Nine unit files (`AboutPage`,
+  `AuthenticatedApp`, `SignedInRecipes`, `SharedRecipePage`,
+  `PasswordSettings`, `useAvatar`, `collections`, `recognition-client`,
+  `-api.electric.recipes`) move to MSW. `fetcher.server` and `image.server`
+  exercise `safeFetch`, which uses undici's own `fetch` that MSW does not
+  intercept, and keep their local server (design D3). The two integration
+  files route `fetch` to the real handlers in-process, which is intended at
+  that level.
 - The page components receive their recipe scope as a prop, so component
   tests can inject a scope without module mocks (design D4). All scope
   operations except the shape stream are plain `fetch` calls and can run
@@ -67,7 +72,7 @@ split (see below).
 | File | Level now | Tests | ms | Module mocks | fetch stubs | Verdict | Target | Reason | Status |
 |---|---|---:|---:|---:|---:|---|---|---|---|
 | `scripts/generate-about-assets.test.ts` | unit (node) | 5 | 7 | 0 | 0 | keep | - | Pure build-metadata logic; fast. | open |
-| `src/components/about/AboutPage.test.tsx` | component (jsdom) | 3 | 295 | 0 | 0 | keep, extend | receives AuthenticatedApp #27-34 | About page cases currently live in the shell test. | open |
+| `src/components/about/AboutPage.test.tsx` | component (jsdom) | 3 | 295 | 0 | 1 | keep, extend, MSW | receives AuthenticatedApp #27-34 | About page cases currently live in the shell test. | open |
 | `src/components/auth/AuthenticatedApp.test.tsx` | component (jsdom) | 49 | 5124 | 9 | 6 | split | see Split detail | 49 tests, 9 module mocks, 6 fetch stubs; mixes shell, auth forms, about, settings. | open |
 | `src/components/auth/AuthPage.test.tsx` | component (jsdom) | 2 | 693 | 2 | 0 | keep, extend | receives AuthenticatedApp #7, #10, #11, #15-21 | Sign-in and registration form cases currently live in the shell test. | open |
 | `src/components/auth/RecipeScopeContext.test.tsx` | component (jsdom) | 6 | 47 | 1 | 0 | keep | - | Focused scope lifecycle. | open |
@@ -109,7 +114,7 @@ split (see below).
 | `src/lib/recipe-import/photo.server.test.ts` | unit (node) | 5 | 61 | 0 | 0 | keep | - | Pure. | open |
 | `src/lib/recipe-import/preparation-html.test.ts` | unit (node) | 3 | 1 | 0 | 0 | keep | - | Pure. | open |
 | `src/lib/recipe-import/rate-limit.server.test.ts` | unit (node) | 8 | 4 | 0 | 0 | keep | - | Pure. | open |
-| `src/lib/recipe-import/recognition-client.server.test.ts` | unit (node) | 28 | 188 | 0 | 0 | keep, MSW | - | Hand-written node:http server for a global fetch call; move to MSW (design D3, task 5.3). | open |
+| `src/lib/recipe-import/recognition-client.server.test.ts` | unit (node) | 28 | 188 | 0 | 0 | keep, MSW | - | Hand-written node:http server for a global fetch call; move to MSW (design D3, task 5.3). | done |
 | `src/lib/recipe-import/recognition-config.server.test.ts` | unit (node) | 16 | 3 | 0 | 0 | keep | - | Pure. | open |
 | `src/lib/recipe-import/recognition-mapper.test.ts` | unit (node) | 6 | 5 | 0 | 0 | keep | - | Pure. | open |
 | `src/lib/recipe-import/recognition-prompt.test.ts` | unit (node) | 9 | 2 | 0 | 0 | keep | - | Pure. | open |

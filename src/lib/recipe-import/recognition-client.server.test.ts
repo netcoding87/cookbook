@@ -1,5 +1,6 @@
-import { createServer } from 'node:http'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { createServer } from 'node:net'
+import { HttpResponse, delay, http, passthrough } from 'msw'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { RecipeImportError } from './model'
 import {
   diagnosticText,
@@ -7,41 +8,48 @@ import {
   recognizeRecipe,
 } from './recognition-client.server'
 import type { AddressInfo } from 'node:net'
-import type { IncomingMessage, Server, ServerResponse } from 'node:http'
 import type { RecognizedRecipe } from './recognition-schema'
+import { server } from '@/test/msw/server'
 
-type Handler = (
-  request: IncomingMessage,
-  body: string,
-  response: ServerResponse,
-) => void
-
-let server: Server
-let baseUrl: string
-let handler: Handler
-let received: { headers: IncomingMessage['headers']; body: string } | null
+const baseUrl = 'https://vision.example.test/v1'
+// A loopback port that was just released: requests to it fail with a real
+// ECONNREFUSED without leaving the machine.
+let unreachableBaseUrl: string
 
 beforeAll(async () => {
-  server = createServer((request, response) => {
-    let body = ''
-    request.on('data', (chunk: Buffer) => (body += chunk.toString('utf8')))
-    request.on('end', () => {
-      received = { headers: request.headers, body }
-      if (request.url !== '/v1/chat/completions') {
-        response.writeHead(404).end()
-        return
-      }
-      handler(request, body, response)
-    })
-  })
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
-  baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`
+  const closed = createServer()
+  await new Promise<void>((resolve) => closed.listen(0, '127.0.0.1', resolve))
+  const { port } = closed.address() as AddressInfo
+  await new Promise((resolve) => closed.close(resolve))
+  unreachableBaseUrl = `http://127.0.0.1:${port}/v1`
 })
 
-afterAll(async () => {
-  server.closeAllConnections()
-  await new Promise((resolve) => server.close(resolve))
-})
+function allowUnreachableService() {
+  server.use(http.post(`${unreachableBaseUrl}/*`, () => passthrough()))
+}
+
+let received: { headers: Headers; body: string } | null
+
+type Responder = (request: Request) => Response | Promise<Response>
+
+function handle(respondTo: Responder) {
+  server.use(
+    http.post(`${baseUrl}/chat/completions`, async ({ request }) => {
+      received = {
+        headers: request.headers,
+        body: await request.clone().text(),
+      }
+      return respondTo(request)
+    }),
+  )
+}
+
+function neverAnswer() {
+  handle(async () => {
+    await delay('infinite')
+    return new Response()
+  })
+}
 
 beforeEach(() => {
   received = null
@@ -60,11 +68,9 @@ const recipe: RecognizedRecipe = {
 }
 
 function answer(content: unknown, status = 200) {
-  handler = (_request, _body, response) => {
-    response
-      .writeHead(status, { 'Content-Type': 'application/json' })
-      .end(JSON.stringify({ choices: [{ message: { content } }] }))
-  }
+  handle(() =>
+    HttpResponse.json({ choices: [{ message: { content } }] }, { status }),
+  )
 }
 
 const image = { contentType: 'image/jpeg', data: Buffer.from('jpeg-bytes') }
@@ -105,14 +111,14 @@ describe('recognizeRecipe', () => {
         url: `data:image/jpeg;base64,${image.data.toString('base64')}`,
       },
     })
-    expect(received!.headers.authorization).toBe('Bearer secret-key')
+    expect(received!.headers.get('authorization')).toBe('Bearer secret-key')
     expect(received!.body).not.toContain('secret-key')
   })
 
   it('sends no authorization header without an API key', async () => {
     answer(JSON.stringify(recipe))
     await recognize(null)
-    expect(received!.headers.authorization).toBeUndefined()
+    expect(received!.headers.get('authorization')).toBeNull()
   })
 
   it('accepts JSON wrapped in a code fence', async () => {
@@ -141,16 +147,12 @@ describe('recognizeRecipe', () => {
   })
 
   it('reports an unexpected response envelope as unavailable', async () => {
-    handler = (_request, _body, response) => {
-      response.writeHead(200).end('<html>Gateway</html>')
-    }
+    handle(() => new HttpResponse('<html>Gateway</html>'))
     expect(await failureCode(recognize())).toBe('recognition-unavailable')
   })
 
   it('reports a timeout as unavailable', async () => {
-    handler = () => {
-      // Never answers.
-    }
+    neverAnswer()
     expect(await failureCode(recognize(null, 50))).toBe(
       'recognition-unavailable',
     )
@@ -158,18 +160,20 @@ describe('recognizeRecipe', () => {
 
   it('stops the call when the signal is aborted', async () => {
     let closed: () => void = () => {}
-    const connectionClosed = new Promise<void>((resolve) => {
+    const requestAborted = new Promise<void>((resolve) => {
       closed = resolve
     })
     let started: () => void = () => {}
     const requestReceived = new Promise<void>((resolve) => {
       started = resolve
     })
-    handler = (_request, _body, response) => {
+    handle(async (request) => {
       // Never answers; records when the client goes away.
-      response.on('close', closed)
+      request.signal.addEventListener('abort', closed)
       started()
-    }
+      await delay('infinite')
+      return new Response()
+    })
     const controller = new AbortController()
     const running = recognizeRecipe(
       { baseUrl, model: 'vision-model', apiKey: null },
@@ -180,7 +184,7 @@ describe('recognizeRecipe', () => {
     controller.abort()
 
     await expect(running).rejects.toMatchObject({ name: 'AbortError' })
-    await connectionClosed
+    await requestAborted
   })
 
   it('reports an oversized response as unavailable', async () => {
@@ -195,10 +199,11 @@ describe('recognizeRecipe', () => {
   })
 
   it('reports an unreachable service as unavailable', async () => {
+    allowUnreachableService()
     expect(
       await failureCode(
         recognizeRecipe(
-          { baseUrl: 'http://127.0.0.1:1/v1', model: 'm', apiKey: null },
+          { baseUrl: unreachableBaseUrl, model: 'm', apiKey: null },
           [image],
         ),
       ),
@@ -218,11 +223,13 @@ async function failure(promise: Promise<unknown>) {
 }
 
 function respond(status: number, body: unknown) {
-  handler = (_request, _body, response) => {
-    response
-      .writeHead(status, { 'Content-Type': 'application/json' })
-      .end(typeof body === 'string' ? body : JSON.stringify(body))
-  }
+  handle(
+    () =>
+      new HttpResponse(typeof body === 'string' ? body : JSON.stringify(body), {
+        status,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+  )
 }
 
 describe('recognizeRecipe diagnostics', () => {
@@ -303,22 +310,17 @@ describe('recognizeRecipe diagnostics', () => {
   })
 
   it('names a timeout', async () => {
-    handler = () => {
-      // Never answers.
-    }
+    neverAnswer()
     expect((await failure(recognize(null, 50))).detail).toBe(
       'timeout after 0.05 s',
     )
   })
 
   it('names the network error code', async () => {
-    const closed = createServer()
-    await new Promise<void>((resolve) => closed.listen(0, '127.0.0.1', resolve))
-    const { port } = closed.address() as AddressInfo
-    await new Promise((resolve) => closed.close(resolve))
+    allowUnreachableService()
     const { detail } = await failure(
       recognizeRecipe(
-        { baseUrl: `http://127.0.0.1:${port}/v1`, model: 'm', apiKey: null },
+        { baseUrl: unreachableBaseUrl, model: 'm', apiKey: null },
         [image],
       ),
     )
@@ -360,20 +362,18 @@ describe('recognizeRecipe diagnostics', () => {
   })
 
   it('names the schema paths and the finish reason', async () => {
-    handler = (_request, _body, response) => {
-      response.writeHead(200, { 'Content-Type': 'application/json' }).end(
-        JSON.stringify({
-          choices: [
-            {
-              finish_reason: 'length',
-              message: {
-                content: JSON.stringify({ ...recipe, ingredients: 'Mehl' }),
-              },
+    handle(() =>
+      HttpResponse.json({
+        choices: [
+          {
+            finish_reason: 'length',
+            message: {
+              content: JSON.stringify({ ...recipe, ingredients: 'Mehl' }),
             },
-          ],
-        }),
-      )
-    }
+          },
+        ],
+      }),
+    )
     expect((await failure(recognize())).detail).toBe(
       'model output does not match the schema at ingredients, finish_reason length',
     )

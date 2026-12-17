@@ -14,8 +14,9 @@ config, one `npm run test`):
 - The four `*.integration.test.ts` files (29 tests) are skipped unless
   `AUTH_TEST_DATABASE_URL`, `SHARE_TEST_DATABASE_URL` or
   `RECIPE_ELECTRIC_TEST_URL` point to a hand-provisioned database.
-- 10 files fake HTTP by hand: 7 stub `fetch` (`vi.spyOn(globalThis, 'fetch')`)
-  and 3 run a local `node:http` server.
+- 13 files fake HTTP by hand: 8 unit files and 2 integration files stub
+  `fetch` (`vi.spyOn` or `vi.stubGlobal`), 3 unit files run a local
+  `node:http` server.
 - No end-to-end tests; the only workflow builds and publishes the image on
   `master` without running any check.
 
