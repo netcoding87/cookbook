@@ -73,10 +73,12 @@ cookbook/
 │   ├── db/                   # Schema, database connection, and collection
 │   ├── lib/                  # Shared validation
 │   ├── routes/               # Pages and server APIs
+│   ├── test/                 # Test setup, MSW handlers, test environment
 │   ├── router.ts             # Router configuration
 │   ├── server.ts             # Server entry and request cancellation handling
 │   └── routeTree.gen.ts      # Generated route tree
 ├── drizzle/                  # Generated database migrations
+├── e2e/                      # End-to-end journeys (Playwright)
 ├── openspec/                 # Specifications and changes
 ├── legacy/                   # Previous Electron app for reference
 ├── Dockerfile                # App image and migration startup
@@ -637,18 +639,63 @@ registration and recovery forms; existing passwords remain valid for sign-in.
 ## Tests and code quality
 
 ```bash
-npm run test       # Run Vitest once
-npm run typecheck  # Check TypeScript
-npm run lint       # Run ESLint
-npm run format     # Check formatting with Prettier
-npm run build      # Create a production build
+npm run test              # Unit and component tests (Vitest, MSW)
+npm run test:integration  # Integration tests against PostgreSQL and ElectricSQL
+npm run test:e2e          # End-to-end journeys in headless Chromium (Playwright)
+npm run test:coverage     # Unit and integration tests with a coverage report
+npm run typecheck         # Check TypeScript
+npm run lint              # Run ESLint
+npm run format            # Check formatting with Prettier
+npm run build             # Create a production build
 ```
 
-Tests live alongside the related source code. Add focused tests for new or
-changed behavior. Database integration tests for sharing and shared-recipe
-imports run only when `SHARE_TEST_DATABASE_URL` points to a local PostgreSQL
-database with the current migrations; otherwise they are skipped. Project-specific pre-commit hooks do not currently enforce
-these checks, so run them manually before committing.
+The tests are organized in three levels:
+
+- **Unit** tests live next to the code as `*.test.ts(x)` and cover most
+  behavior, including error cases. They need no services: HTTP requests are
+  answered by [MSW](https://mswjs.io/) handlers, and component tests use the
+  real router and recipe scope with an in-memory synchronization stream.
+- **Integration** tests (`*.integration.test.ts`) cover what needs a real
+  database or ElectricSQL, such as authentication, ownership, share links and
+  the recipe shape.
+- **End-to-end** tests in `e2e/` run a few user journeys against the
+  production build: registration and sign-in, creating, editing and deleting
+  a recipe, recipe images, share links, and overview search and filters.
+
+Integration and end-to-end tests need a running Docker. They start their own
+disposable PostgreSQL, ElectricSQL and (for end-to-end) Mailpit containers
+with [Testcontainers](https://testcontainers.com/), migrate the database and
+remove everything afterwards. They do not read `.env` and do not use the
+Compose services. Before the first end-to-end run, install the browser with
+`npx playwright install chromium`. `npm run test:e2e` builds the app first;
+set `E2E_SKIP_BUILD=1` to reuse an existing build. Failed journeys keep a
+trace, screenshot and video in `test-results/`; open the report with
+`npx playwright show-report`.
+
+`npm run test:coverage` writes a text summary and an HTML report to
+`coverage/`. There is no minimum threshold; the report shows where tests are
+missing.
+
+### Continuous integration
+
+`.github/workflows/ci.yml` runs on every pull request and on pushes to
+`master`:
+
+| Job           | Runs                                                     |
+| ------------- | -------------------------------------------------------- |
+| `checks`      | Type check, lint, format check and production build      |
+| `unit`        | Unit tests with coverage (artifact `coverage-unit`)      |
+| `integration` | Integration tests with coverage (`coverage-integration`) |
+| `e2e`         | End-to-end tests (artifact `playwright-report`)          |
+
+On `master`, the image is published only after all four jobs passed (see
+[Image publication](#image-publication)). Protect `master` with a branch
+ruleset that requires a pull request and the status checks `checks`, `unit`,
+`integration` and `e2e`.
+
+The tests run against ElectricSQL `1.8.1`. Pin the ElectricSQL image in
+`docker-compose.yaml` to the same tag instead of `latest`, and update both
+together, so production runs the version the tests verified.
 
 ### Coding Guidelines
 
@@ -667,7 +714,9 @@ these checks, so run them manually before committing.
 ## Image publication
 
 GitHub Actions builds the Dockerfile for `linux/amd64` and publishes
-`netcoding87/cookbook:latest` to Docker Hub on pushes to `master`. Create the
+`netcoding87/cookbook:latest` to Docker Hub on pushes to `master`, once the
+`checks`, `unit`, `integration` and `e2e` jobs of the CI workflow passed for
+that commit. The CI workflow calls `deploy.yml` for this. Create the
 `netcoding87/cookbook` Docker Hub repository and configure these GitHub Actions
 repository secrets before the first publication:
 
@@ -727,7 +776,8 @@ An end-to-end Docker Hub webhook and Dokploy deployment has not been verified.
 
 ## Git and OpenSpec
 
-Develop each feature on a separate feature branch. Follow
+Develop each feature on a separate feature branch and merge it into `master`
+through a pull request once the CI checks pass. Follow
 [Conventional Commits](https://www.conventionalcommits.org/), for example
 `feat(recipes): add recipe creation`.
 

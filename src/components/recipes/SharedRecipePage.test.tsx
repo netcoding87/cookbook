@@ -8,9 +8,11 @@ import {
   within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { HttpResponse, delay, http } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SharedRecipePage } from './SharedRecipePage'
 import { Provider } from '@/components/ui/provider'
+import { server } from '@/test/msw/server'
 
 type TestSession = {
   data: { user: { emailVerified: boolean } } | null
@@ -30,6 +32,18 @@ vi.mock('@/lib/auth-client', () => ({
   authClient: { useSession: () => mocks.session },
 }))
 
+/** Answers `/api/shared-recipe` and records the tokens it was asked for. */
+function serveSharedRecipe(respond: () => Response | Promise<Response | void>) {
+  const requests: Array<string | null> = []
+  server.use(
+    http.get('*/api/shared-recipe', ({ request }) => {
+      requests.push(new URL(request.url).searchParams.get('token'))
+      return respond()
+    }),
+  )
+  return requests
+}
+
 beforeEach(() => {
   vi.stubGlobal(
     'matchMedia',
@@ -41,14 +55,6 @@ beforeEach(() => {
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
     })),
-  )
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
   )
 })
 
@@ -81,8 +87,8 @@ describe('shared recipe reading view', () => {
       source: 'Kochbuch',
       hasImage: true,
     }
-    const fetchMock = vi.fn().mockResolvedValue(Response.json(recipe))
-    vi.stubGlobal('fetch', fetchMock)
+    let current = recipe
+    serveSharedRecipe(() => HttpResponse.json(current))
     const page = () => (
       <ChakraProvider value={defaultSystem}>
         <SharedRecipePage token="share-token" />
@@ -142,22 +148,23 @@ describe('shared recipe reading view', () => {
     expect(screen.getByText('Kochen')).toBeVisible()
 
     view.unmount()
-    fetchMock.mockResolvedValue(Response.json({ ...recipe, name: 'Neu' }))
+    current = { ...recipe, name: 'Neu' }
     render(page())
     expect(await screen.findByRole('heading', { name: 'Neu' })).toBeVisible()
   })
 
   it('shows a spinner while the shared recipe loads', async () => {
-    let respond: ((response: Response) => void) | undefined
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(
-        () =>
-          new Promise<Response>((resolve) => {
-            respond = resolve
-          }),
-      ),
-    )
+    let respond: () => void = () => {}
+    const answered = new Promise<void>((resolve) => {
+      respond = resolve
+    })
+    serveSharedRecipe(async () => {
+      await answered
+      return HttpResponse.json({
+        id: 'c0ad6b0a-a003-40b5-b9a2-65a832f0be82',
+        name: 'Suppe',
+      })
+    })
     render(
       <ChakraProvider value={defaultSystem}>
         <SharedRecipePage token="share-token" />
@@ -167,21 +174,13 @@ describe('shared recipe reading view', () => {
     expect(await screen.findByRole('status')).toHaveTextContent(
       'Rezept wird geladen …',
     )
-    respond?.(
-      Response.json({
-        id: 'c0ad6b0a-a003-40b5-b9a2-65a832f0be82',
-        name: 'Suppe',
-      }),
-    )
+    respond()
     expect(await screen.findByRole('heading', { name: 'Suppe' })).toBeVisible()
     expect(screen.queryByText('Rezept wird geladen …')).not.toBeInTheDocument()
   })
 
   it('defaults to the system theme and lets visitors change it', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(new Response(null, { status: 404 })),
-    )
+    serveSharedRecipe(() => new HttpResponse(null, { status: 404 }))
     render(
       <Provider>
         <SharedRecipePage token="invalid" />
@@ -199,10 +198,7 @@ describe('shared recipe reading view', () => {
   })
 
   it('shows an unavailable message for a disabled link', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(new Response(null, { status: 404 })),
-    )
+    serveSharedRecipe(() => new HttpResponse(null, { status: 404 }))
     render(
       <ChakraProvider value={defaultSystem}>
         <SharedRecipePage token="invalid" />
@@ -229,10 +225,9 @@ describe('shared recipe reading view', () => {
 
   it('reports server failures instead of showing the unavailable state and retries in place', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(new Response(null, { status: 500 }))
-    vi.stubGlobal('fetch', fetchMock)
+    const requests = serveSharedRecipe(
+      () => new HttpResponse(null, { status: 500 }),
+    )
     render(
       <ChakraProvider value={defaultSystem}>
         <SharedRecipePage token="invalid" />
@@ -258,14 +253,11 @@ describe('shared recipe reading view', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Das geteilte Rezept konnte nicht geladen werden.',
     )
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(requests).toHaveLength(2)
   })
 
   it('shows metadata lookup failures as errors rather than unavailable links', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => new Promise(() => {})),
-    )
+    serveSharedRecipe(() => delay('infinite'))
     render(
       <ChakraProvider value={defaultSystem}>
         <SharedRecipePage metadataError token="invalid" />
@@ -284,14 +276,11 @@ describe('shared recipe reading view', () => {
     const token = 'S'.repeat(43)
 
     function renderSharedRecipe() {
-      vi.stubGlobal(
-        'fetch',
-        vi.fn().mockResolvedValue(
-          Response.json({
-            id: 'c0ad6b0a-a003-40b5-b9a2-65a832f0be82',
-            name: 'Suppe',
-          }),
-        ),
+      serveSharedRecipe(() =>
+        HttpResponse.json({
+          id: 'c0ad6b0a-a003-40b5-b9a2-65a832f0be82',
+          name: 'Suppe',
+        }),
       )
       render(
         <ChakraProvider value={defaultSystem}>
@@ -368,10 +357,7 @@ describe('shared recipe reading view', () => {
         data: { user: { emailVerified: true } },
         isPending: false,
       }
-      vi.stubGlobal(
-        'fetch',
-        vi.fn().mockResolvedValue(new Response(null, { status: 404 })),
-      )
+      serveSharedRecipe(() => new HttpResponse(null, { status: 404 }))
       render(
         <ChakraProvider value={defaultSystem}>
           <SharedRecipePage token={token} />

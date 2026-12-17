@@ -15,6 +15,9 @@ dependencies, commands, or conventions change.
 - Follow established standards and existing library features rather than
   introducing unnecessary custom infrastructure.
 - Add focused tests for new behavior and run the relevant checks.
+- Changes reach `master` through pull requests only. Archive the OpenSpec
+  change on the feature branch before the pull request is merged. The CI
+  checks `checks`, `unit`, `integration` and `e2e` must pass.
 
 ## Target architecture
 
@@ -117,14 +120,50 @@ dependencies, commands, or conventions change.
   ingredient reordering.
 - Co-locate focused Vitest tests with the code they exercise. Before completing
   a change, run `npm run test`, `npm run typecheck`, `npm run lint`,
-  `npm run format`, and `npm run build` as applicable.
+  `npm run format`, and `npm run build`, and `npm run test:integration` and
+  `npm run test:e2e` when the change touches what they cover.
+
+## Test levels
+
+- **Unit** (`npm run test`, `*.test.ts(x)`): pure logic, components and
+  server handlers with their dependencies replaced. This is the default
+  level; cover green paths and error cases here. Server tests run in Node,
+  component tests declare `// @vitest-environment jsdom`.
+- **Integration** (`npm run test:integration`, `*.integration.test.ts`):
+  only what needs real PostgreSQL or ElectricSQL (authentication flows,
+  ownership and persistence, share links, the recipe shape). Each file gets
+  its own database cloned from a migrated template, so files never clear
+  each other's data; clear only your own file's data in `beforeEach`.
+- **End-to-end** (`npm run test:e2e`, `e2e/*.spec.ts`): a few user journeys
+  in headless Chromium against the production build (registration, recipe
+  create/edit/delete, image, sharing, overview filters). Do not test loading
+  states, layout or configuration-dependent details here. Each journey
+  registers its own account.
+- Integration and end-to-end tests start PostgreSQL, ElectricSQL and Mailpit
+  with Testcontainers and need a running Docker. They never read `.env` and
+  never touch the Compose services.
+- Mock HTTP in unit tests with MSW (`src/test/msw/`); never stub `fetch` or
+  start an HTTP server. A request without a handler fails the test.
+  Register per-test handlers with `server.use`. Only `safeFetch` tests
+  (`fetcher.server`, `image.server`) use a local server, because `safeFetch`
+  bypasses the global `fetch`.
+- Component tests render with `renderPage` (`src/test/render.tsx`, real
+  router and contexts) and get recipes from `createTestRecipeScope`
+  (`src/test/recipes.ts`): the real recipe scope with an in-memory stream
+  (`stream.upsert`, `remove`, `fail`, `recover`) and MSW handlers for the
+  recipe API. Do not mock the router, `@tanstack/react-db` or
+  `@/db/collections`. Tests that send files call `stubNodeFormData()`.
+- Coverage is reported (`npm run test:coverage`, CI artifacts) without a
+  minimum threshold.
 - Use `npm run db:seed -- <email>` only with a local PostgreSQL URL and an
   existing user; it adds missing sample recipes without overwriting existing ones.
 - Do not edit `src/routeTree.gen.ts` or Drizzle-generated migration metadata by
   hand. Generate and commit schema migrations.
 - Keep production `docker-compose.yaml` independent of the local PostgreSQL
   service; `docker-compose.override.yaml` is local only.
-- GitHub Actions publishes the app image to Docker Hub on pushes to `master`.
+- The CI workflow (`.github/workflows/ci.yml`) runs every test level on pull
+  requests and on `master`, and publishes the app image to Docker Hub
+  through `deploy.yml` only after all of them passed on the `master` commit.
   Dokploy runs that image separately from Compose. Docker Hub webhook and
   Dokploy settings are managed externally.
 - Do not include credentials in commits, logs, or OpenSpec artifacts.

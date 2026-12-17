@@ -5,3 +5,6 @@ src/components/ui/
 src/routeTree.gen.ts
 .output/
 package-lock.json
+coverage/
+playwright-report/
+test-results/
