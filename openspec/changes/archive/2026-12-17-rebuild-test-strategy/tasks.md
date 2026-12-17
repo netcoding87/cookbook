@@ -46,9 +46,9 @@
 
 ## 6. Continuous integration and publication
 
-- [ ] 6.1 Add `.github/workflows/ci.yml` with jobs `checks`, `unit`, `integration` and `e2e` on `pull_request` and pushes to `master`, with npm and Playwright browser caching, and coverage and Playwright report artifacts, and verify the workflow passes on the pull request of this branch
-- [ ] 6.2 Gate image publication on the test jobs of the same `master` commit (design D8) and verify from the workflow graph that the publish job needs `checks`, `unit`, `integration` and `e2e`
-- [ ] 6.3 Verify on a throwaway pull request that a failing unit test marks only the `unit` check as failed and that no image would be published
+- [x] 6.1 Add `.github/workflows/ci.yml` with jobs `checks`, `unit`, `integration` and `e2e` on `pull_request` and pushes to `master`, with npm and Playwright browser caching, and coverage and Playwright report artifacts, and verify the workflow passes on the pull request of this branch
+- [x] 6.2 Gate image publication on the test jobs of the same `master` commit (design D8) and verify from the workflow graph that the publish job needs `checks`, `unit`, `integration` and `e2e`
+- [x] 6.3 Verify on a throwaway pull request that a failing unit test marks only the `unit` check as failed and that no image would be published
 
 ## 7. Documentation
 
