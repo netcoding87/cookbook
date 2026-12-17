@@ -8,17 +8,12 @@ function electric(command: 'start' | 'stop') {
   execFileSync('docker', [command, id], { stdio: 'ignore' })
 }
 
-// Known defect, fixed in a separate change: the ElectricSQL client retries
-// network errors and 5xx responses silently and forever, so the app never
-// learns that ElectricSQL is down. No warning appears, changes stay
-// possible, and a save that reached the database reports
-// "Timeout waiting for txId". This journey describes the specified behavior
-// and is enabled with that fix.
-test.fixme('keeps recipes readable but blocks changes while synchronization is down', async ({
+test('keeps recipes readable but blocks changes while synchronization is down', async ({
   page,
   signedIn,
 }) => {
   void signedIn
+  test.setTimeout(150_000)
   await page.goto('/new')
   await page.getByRole('textbox', { name: 'Rezeptname' }).fill('Gulasch')
   await page.getByRole('button', { name: 'Rezept speichern' }).click()
@@ -44,4 +39,27 @@ test.fixme('keeps recipes readable but blocks changes while synchronization is d
     page.getByRole('link', { name: 'Rezept anlegen' }),
   ).not.toHaveAttribute('aria-disabled', 'true')
   await expect(recipe).toBeVisible()
+
+  // An open form keeps its draft but cannot save during the outage.
+  await recipe.click()
+  await page.getByRole('link', { name: 'Bearbeiten' }).click()
+  const name = page.getByRole('textbox', { name: 'Rezeptname' })
+  const save = page.getByRole('button', { name: 'Rezept speichern' })
+  await expect(save).toBeEnabled()
+  electric('stop')
+  try {
+    await expect(warning).toBeVisible({ timeout: 30_000 })
+    await name.fill('Rindergulasch')
+    await expect(save).toBeDisabled()
+  } finally {
+    electric('start')
+  }
+
+  await expect(warning).toBeHidden({ timeout: 30_000 })
+  await expect(name).toHaveValue('Rindergulasch')
+  await save.click()
+  await expect(
+    page.getByRole('heading', { name: 'Rindergulasch' }),
+  ).toBeVisible()
+  await expect(page.getByText(/txId/)).toHaveCount(0)
 })
