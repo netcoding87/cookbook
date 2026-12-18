@@ -7,7 +7,8 @@ import { defineConfig } from 'vite'
 
 export default defineConfig({
   plugins: [
-    nitro(),
+    // Applies pending migrations before the production server answers.
+    nitro({ plugins: ['./src/db/migrate-on-start.plugin.ts'] }),
     tanstackStart(),
     react(),
     TanStackNitroPWAPlugin({
