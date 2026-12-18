@@ -2,17 +2,17 @@
 
 ## 1. Shared toaster
 
-- [x] 1.1 Add Chakra's `toaster` snippet as `src/components/ui/toaster.tsx` with the Chakra CLI, unmodified, and verify `npm run typecheck` passes
+- [x] 1.1 Add Chakra's `toaster` snippet as `src/components/ui/toaster.tsx` with the Chakra CLI (adding only a German region label and `data-print-hide`) and verify `npm run typecheck` passes
 - [x] 1.2 Render `<Toaster />` once inside the `Provider` in `src/routes/__root.tsx` and verify `npm run build` succeeds
 - [x] 1.3 Add `src/lib/feedback.ts` with `notifySuccess` (`success`, 5 s duration) and `notifyPending` (`info`, 20 s duration); cover type and duration with a co-located unit test
 - [x] 1.4 Render `<Toaster />` in `renderPage` (`src/test/render.tsx`) and verify a component test can find a toast created through `notifySuccess` by its text
 
 ## 2. Recipe feedback
 
-- [ ] 2.1 Fire `notifySuccess('Rezept erfolgreich gespeichert.')` or `notifyPending(syncPendingSavedMessage)` in `RecipeEditorPage.onSaved` before navigating; update `RecipeEditorPage.test.tsx` to assert the toast after create and edit, and no toast on cancel
-- [ ] 2.2 Fire `notifyPending(syncPendingDeletedMessage)` for a pending deletion in `RecipeViewPage`; keep the deletion error inline; update `RecipeViewPage.test.tsx` for the pending toast and for an inline error without a toast
-- [ ] 2.3 Remove `RecipeFeedbackContext` (file, provider in `SignedInContent`, consumers in `RecipesPage`, `RecipeViewPage`, `RecipeImport`, `RecipeEditorPage`, wrapper in `src/test/render.tsx`) and verify `grep -r RecipeFeedback src` finds nothing and `SignedInRecipes.test.tsx` and the import tests pass
-- [ ] 2.4 Switch `RecipeSharingControls` to `notifySuccess('Link kopiert.')`, drop its local toaster and `dismiss()` calls; verify `RecipeSharingControls.test.tsx` covers the toast on success and inline error without toast on failure
+- [x] 2.1 Fire `notifySuccess('Rezept erfolgreich gespeichert.')` or `notifyPending(syncPendingSavedMessage)` in `RecipeEditorPage.onSaved` before navigating; update `RecipeEditorPage.test.tsx` to assert the toast after create and edit, and no toast on cancel
+- [x] 2.2 Fire `notifyPending(syncPendingDeletedMessage)` for a pending deletion in `RecipeViewPage`; keep the deletion error inline; update `RecipeViewPage.test.tsx` for the pending toast and for an inline error without a toast
+- [x] 2.3 Remove `RecipeFeedbackContext` (file, provider in `SignedInContent`, consumers in `RecipesPage`, `RecipeViewPage`, `RecipeImport`, `RecipeEditorPage`, wrapper in `src/test/render.tsx`) and verify `grep -r RecipeFeedback src` finds nothing and `SignedInRecipes.test.tsx` and the import tests pass
+- [x] 2.4 Switch `RecipeSharingControls` to `notifySuccess('Link kopiert.')`, drop its local toaster and `dismiss()` calls; verify `RecipeSharingControls.test.tsx` covers the toast on success and inline error without toast on failure
 - [ ] 2.5 Verify the e2e recipe journey (`e2e/recipes.spec.ts`) still finds "Rezept erfolgreich gespeichert." after saving, adjusting the locator only if needed, with `npm run test:e2e`
 
 ## 3. Account feedback

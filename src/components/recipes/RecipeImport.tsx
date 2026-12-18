@@ -19,7 +19,6 @@ import {
 } from '@chakra-ui/react'
 import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { RecipeDraftContext } from './RecipeDraftContext'
-import { RecipeFeedbackContext } from './RecipeFeedbackContext'
 import { RecipePhotoImportDialog } from './RecipePhotoImport'
 import { storeImportedRecipeDraft } from './importedRecipeDraft'
 import type { RecipeScope } from '@/db/collections'
@@ -37,12 +36,11 @@ type ImportOutcome = 'imported' | 'declined' | 'failed' | 'cancelled'
 
 /**
  * Runs a link or photo import and stores the result as the new-recipe draft.
- * A running import can be cancelled; it then leaves the draft, the error and
- * the feedback untouched, even when its response still arrives.
+ * A running import can be cancelled; it then leaves the draft and the error
+ * untouched, even when its response still arrives.
  */
 export function useRecipeImport(scope: RecipeScope, onImported: () => void) {
   const cache = useContext(RecipeDraftContext)
-  const feedback = useContext(RecipeFeedbackContext)
   if (!cache) throw new Error('Recipe draft context is unavailable')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
@@ -76,7 +74,6 @@ export function useRecipeImport(scope: RecipeScope, onImported: () => void) {
         return 'failed'
       }
       if (!storeImportedRecipeDraft(cache!, result)) return 'declined'
-      feedback?.setMessage('')
       onImported()
       return 'imported'
     } catch (cause) {

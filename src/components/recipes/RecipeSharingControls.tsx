@@ -9,16 +9,13 @@ import {
   Button,
   Input,
   InputGroup,
-  Portal,
   Stack,
   Switch,
   Text,
-  Toast,
-  Toaster,
-  createToaster,
 } from '@chakra-ui/react'
 import type { RecipeScope } from '@/db/collections'
 import { initialRecipeSyncStatus, syncBlockedMessage } from '@/db/collections'
+import { notifySuccess } from '@/lib/feedback'
 
 type ShareState = Awaited<ReturnType<RecipeScope['getRecipeShare']>>
 
@@ -37,9 +34,6 @@ export function RecipeSharingControls({
     scope.getSyncStatus,
     () => initialRecipeSyncStatus,
   )
-  const [toaster] = useState(() =>
-    createToaster({ placement: 'bottom-end', duration: 3000, max: 1 }),
-  )
   const copyRequest = useRef(0)
   const identity = useRef({ recipeId, scope })
   const switchInput = useRef<HTMLInputElement>(null)
@@ -56,7 +50,6 @@ export function RecipeSharingControls({
     setShare(null)
     setError('')
     setBusy(false)
-    toaster.dismiss()
     void scope.getRecipeShare(recipeId).then(
       (state) => {
         if (active) setShare(state)
@@ -70,13 +63,12 @@ export function RecipeSharingControls({
       active = false
       copyRequest.current += 1
     }
-  }, [recipeId, scope, toaster])
+  }, [recipeId, scope])
 
   async function changeSharing(enabled: boolean) {
     const isCurrent = () =>
       identity.current.recipeId === recipeId && identity.current.scope === scope
     copyRequest.current += 1
-    toaster.dismiss()
     if (scope.getSyncStatus().failed) {
       setError(syncBlockedMessage)
       return
@@ -102,11 +94,9 @@ export function RecipeSharingControls({
       identity.current.scope === scope &&
       copyRequest.current === requestId
     setError('')
-    toaster.dismiss()
     try {
       await navigator.clipboard.writeText(link)
-      if (isCurrent())
-        toaster.create({ title: 'Link kopiert.', type: 'success' })
+      if (isCurrent()) notifySuccess('Link kopiert.')
     } catch (cause) {
       console.error('Rezeptlink konnte nicht kopiert werden:', cause)
       if (isCurrent()) setError('Rezeptlink konnte nicht kopiert werden.')
@@ -159,22 +149,6 @@ export function RecipeSharingControls({
           {error}
         </Text>
       )}
-      <Portal>
-        <Toaster
-          data-print-hide
-          label="Benachrichtigungen"
-          maxW="calc(100vw - 2rem)"
-          toaster={toaster}
-          w="sm"
-        >
-          {(toast) => (
-            <Toast.Root key={toast.id}>
-              <Toast.Indicator />
-              <Toast.Title>{toast.title}</Toast.Title>
-            </Toast.Root>
-          )}
-        </Toaster>
-      </Portal>
     </Stack>
   )
 }

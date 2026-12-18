@@ -34,8 +34,10 @@ including the auth pages and the shared recipe page.
 
 Add Chakra's `toaster` snippet as `src/components/ui/toaster.tsx` (exporting
 `toaster` and `Toaster`) via the Chakra CLI, and render `<Toaster />` inside
-the `Provider` in `__root.tsx`. The snippet stays unmodified, as for the other
-files in `src/components/ui/`.
+the `Provider` in `__root.tsx`. The snippet keeps its upstream code and
+formatting; it only gains the region label `Benachrichtigungen` and
+`data-print-hide` (both previously set on the sharing controls' toaster), so
+the region is announced in German and toasts are not printed.
 
 - Alternative: a feedback context/hook of our own. Rejected: `createToaster`
   already returns a module-level store that any code can call, which is the

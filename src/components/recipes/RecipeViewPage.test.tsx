@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import { HttpResponse, http } from 'msw'
-import { useContext, useState } from 'react'
+import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { RecipeFeedbackContext } from './RecipeFeedbackContext'
 import { RecipeViewPage } from './RecipeViewPage'
 import type { HttpHandler } from 'msw'
 import type { RecipeScope } from '@/db/collections'
@@ -12,7 +11,7 @@ import type { TestRecipeScopeOptions } from '@/test/recipes'
 import { syncBlockedMessage, syncPendingDeletedMessage } from '@/db/collections'
 import { server } from '@/test/msw/server'
 import { createTestRecipeScope } from '@/test/recipes'
-import { renderPage } from '@/test/render'
+import { queryToasts, renderPage } from '@/test/render'
 
 const soup: Recipe = {
   id: 'c0ad6b0a-a003-40b5-b9a2-65a832f0be82',
@@ -29,7 +28,6 @@ const staleWarning = 'Dieses Rezept ist möglicherweise nicht aktuell.'
 const loadingLabel = 'Rezept wird geladen …'
 
 type ViewOptions = TestRecipeScopeOptions & {
-  feedback?: string
   recipeId?: string
   /** Handlers that take precedence over the test scope's handlers. */
   serve?: Array<HttpHandler>
@@ -41,7 +39,6 @@ type ViewOptions = TestRecipeScopeOptions & {
  * session's recipes.
  */
 async function renderView({
-  feedback,
   recipeId = soup.id,
   serve = [],
   ...scopeOptions
@@ -55,15 +52,9 @@ async function renderView({
     await test.scope.collection.preload()
   const page = await renderPage(
     <RecipeViewPage recipeId={recipeId} scope={test.scope} />,
-    { feedback, path: `/${recipeId}` },
+    { path: `/${recipeId}` },
   )
   return { ...test, ...page }
-}
-
-/** Shows the session feedback, which the signed-in shell displays. */
-function FeedbackMessage() {
-  const feedback = useContext(RecipeFeedbackContext)
-  return <p>Rückmeldung: {feedback?.message}</p>
 }
 
 /** Renders the reading view with props a test can switch later. */
@@ -354,14 +345,6 @@ describe('RecipeViewPage', () => {
       ).not.toBeInTheDocument()
     })
 
-    it('shows edit feedback on the reading view', async () => {
-      await renderView({ feedback: 'Rezept erfolgreich gespeichert.' })
-
-      expect(screen.getByRole('status')).toHaveTextContent(
-        'Rezept erfolgreich gespeichert.',
-      )
-    })
-
     it.each([
       ['easy', 'Einfach', 'green'],
       ['medium', 'Mittel', 'yellow'],
@@ -471,10 +454,7 @@ describe('RecipeViewPage', () => {
       await test.scope.collection.preload()
       test.stream.withholdConfirmations()
       const { router, user } = await renderPage(
-        <>
-          <RecipeViewPage recipeId={soup.id} scope={test.scope} />
-          <FeedbackMessage />
-        </>,
+        <RecipeViewPage recipeId={soup.id} scope={test.scope} />,
         { path: `/${soup.id}` },
       )
 
@@ -487,9 +467,7 @@ describe('RecipeViewPage', () => {
       )
 
       await waitFor(() => expect(router.state.location.pathname).toBe('/'))
-      expect(
-        screen.getByText(`Rückmeldung: ${syncPendingDeletedMessage}`),
-      ).toBeVisible()
+      expect(await screen.findByText(syncPendingDeletedMessage)).toBeVisible()
       expect(screen.queryByText(/txId|konnte nicht gelöscht/)).toBeNull()
       expect(test.serverRecipes()).toEqual([otherSoup])
     })
@@ -536,6 +514,7 @@ describe('RecipeViewPage', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent(
         'Das Rezept konnte nicht gelöscht werden.',
       )
+      expect(queryToasts()).toEqual([])
       expect(deletions).toEqual([{ id: soup.id }])
       expect(serverRecipes()).toContainEqual(soup)
       expect(router.state.location.pathname).toBe(`/${soup.id}`)

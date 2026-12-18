@@ -20,9 +20,11 @@ test('creates, edits and deletes a recipe that a second tab follows live', async
   await page.getByRole('textbox', { name: 'Zutat 1' }).fill('Linsen')
   await page.getByRole('button', { name: 'Rezept speichern' }).click()
 
-  await expect(page.getByRole('status')).toHaveText(
-    'Rezept erfolgreich gespeichert.',
-  )
+  await expect(
+    page
+      .getByRole('region', { name: /Benachrichtigungen/ })
+      .getByText('Rezept erfolgreich gespeichert.'),
+  ).toBeVisible()
   await expect(
     overview.getByRole('link', { name: 'Linsensuppe' }),
   ).toBeVisible()

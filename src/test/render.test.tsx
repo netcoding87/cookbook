@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { renderPage } from './render'
+import { queryToasts, renderPage } from './render'
 import { notifySuccess } from '@/lib/feedback'
 
 describe('renderPage', () => {
@@ -15,11 +15,16 @@ describe('renderPage', () => {
     act(() => notifySuccess('Gespeichert.'))
 
     expect(await screen.findByText('Gespeichert.')).toBeVisible()
+    expect(queryToasts()).toHaveLength(1)
+    // Announced politely in a German-labelled region and left out of print.
+    const region = screen.getByRole('region', { name: /Benachrichtigungen/ })
+    expect(region).toHaveAttribute('aria-live', 'polite')
+    expect(region).toHaveAttribute('data-print-hide')
   })
 
   it('starts without toasts of earlier tests', async () => {
     await renderPage(<p>Seite</p>)
 
-    expect(screen.queryByText('Gespeichert.')).not.toBeInTheDocument()
+    expect(queryToasts()).toEqual([])
   })
 })

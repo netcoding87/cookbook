@@ -8,7 +8,6 @@ import { SignedInContext } from './SignedInContext'
 import { SignedInRecipes } from './SignedInRecipes'
 import type { SignedInState } from './SignedInContext'
 import { RecipeDraftContext } from '@/components/recipes/RecipeDraftContext'
-import { RecipeFeedbackContext } from '@/components/recipes/RecipeFeedbackContext'
 import { RecipeOverviewSearchContext } from '@/components/recipes/RecipeOverviewSearchContext'
 import * as collections from '@/db/collections'
 import { server } from '@/test/msw/server'
@@ -77,17 +76,13 @@ function App({ page }: { page: 'overview' | 'recipe' }) {
       >
         <RecipeDraftContext.Provider value={{ current: null }}>
           <RecipeOverviewSearchContext.Provider value={{ current: {} }}>
-            <RecipeFeedbackContext.Provider
-              value={{ message: '', setMessage: vi.fn() }}
-            >
-              <RecipeScopeProvider sessionId="session-a">
-                {page === 'overview' ? (
-                  <SignedInRecipes />
-                ) : (
-                  <div>Recipe page</div>
-                )}
-              </RecipeScopeProvider>
-            </RecipeFeedbackContext.Provider>
+            <RecipeScopeProvider sessionId="session-a">
+              {page === 'overview' ? (
+                <SignedInRecipes />
+              ) : (
+                <div>Recipe page</div>
+              )}
+            </RecipeScopeProvider>
           </RecipeOverviewSearchContext.Provider>
         </RecipeDraftContext.Provider>
       </SignedInContext.Provider>

@@ -1,10 +1,4 @@
-import {
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
   Alert,
   Button,
@@ -22,13 +16,13 @@ import { useLiveQuery } from '@tanstack/react-db'
 import { Link as RouterLink, useNavigate } from '@tanstack/react-router'
 import { LuChevronDown, LuPrinter, LuTrash2 } from 'react-icons/lu'
 import { RecipeContent } from './RecipeContent'
-import { RecipeFeedbackContext } from './RecipeFeedbackContext'
 import { useRecipeOverviewSearchMemory } from './RecipeOverviewSearchContext'
 import { RecipeSharingControls } from './RecipeSharingControls'
 import type { RecipeScope } from '@/db/collections'
 import type { Recipe } from '@/lib/recipe'
 import { ErrorState } from '@/components/ErrorState'
 import { Loading } from '@/components/Loading'
+import { notifyPending } from '@/lib/feedback'
 import {
   RecipeSyncPendingError,
   initialRecipeSyncStatus,
@@ -46,9 +40,6 @@ export function RecipeViewPage({
 }) {
   const navigate = useNavigate()
   const overviewSearchMemory = useRecipeOverviewSearchMemory()
-  const feedback = useContext(RecipeFeedbackContext)
-  if (!feedback) throw new Error('Recipe feedback context is unavailable')
-  const { message, setMessage } = feedback
   const { data: recipes, isLoading, isError } = useLiveQuery(scope.collection)
   const syncStatus = useSyncExternalStore(
     scope.subscribeToSync,
@@ -112,11 +103,7 @@ export function RecipeViewPage({
       : recipes.find((item) => item.id === recipeId)
   const backToRecipes = (
     <Button asChild variant="outline">
-      <RouterLink
-        onClick={() => setMessage('')}
-        search={overviewSearchMemory.current}
-        to="/"
-      >
+      <RouterLink search={overviewSearchMemory.current} to="/">
         Zurück zu den Rezepten
       </RouterLink>
     </Button>
@@ -208,7 +195,7 @@ export function RecipeViewPage({
         if (!(cause instanceof RecipeSyncPendingError)) throw cause
         syncPending = true
       }
-      setMessage(syncPending ? syncPendingDeletedMessage : '')
+      if (syncPending) notifyPending(syncPendingDeletedMessage)
       void navigate({ to: '/', search: overviewSearchMemory.current })
     } catch (cause) {
       console.error('Rezept konnte nicht gelöscht werden:', cause)
@@ -276,11 +263,6 @@ export function RecipeViewPage({
         }
       `}</style>
       <Stack gap={6}>
-        {message && (
-          <Text data-print-hide role="status">
-            {message}
-          </Text>
-        )}
         {syncFailed && (
           <Alert.Root data-print-hide role="alert" status="warning">
             <Alert.Indicator />
@@ -335,11 +317,7 @@ export function RecipeViewPage({
                   aria-disabled={syncFailed}
                   data-disabled={syncFailed ? '' : undefined}
                   onClick={(event) => {
-                    if (syncFailed) {
-                      event.preventDefault()
-                      return
-                    }
-                    setMessage('')
+                    if (syncFailed) event.preventDefault()
                   }}
                   params={{ id: recipe.id }}
                   // Load the editor's code while the recipe is read, so
