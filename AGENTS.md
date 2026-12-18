@@ -35,6 +35,12 @@ dependencies, commands, or conventions change.
   instance; local PostgreSQL belongs in the Compose override.
 - Local development runs the app on the host with Vite. Compose runs supporting
   services only; the app is deployed separately as a Docker image.
+- The production server applies pending migrations at startup through the
+  asynchronous Nitro plugin `src/db/migrate-on-start.plugin.ts` (Nitro holds
+  requests until it resolved); local development migrates with
+  `npm run db:migrate`. The image contains only `.output/` and `drizzle/`:
+  keep runtime code bundled by the build, never rely on project
+  `node_modules` at runtime.
 - Private recipe APIs require authentication; explicitly enabled share links
   allow read-only access to one recipe without authentication.
 

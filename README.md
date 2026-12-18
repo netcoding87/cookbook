@@ -81,7 +81,7 @@ cookbook/
 ├── e2e/                      # End-to-end journeys (Playwright)
 ├── openspec/                 # Specifications and changes
 ├── legacy/                   # Previous Electron app for reference
-├── Dockerfile                # App image and migration startup
+├── Dockerfile                # Minimal app image (server output and migrations)
 ├── docker-compose.yaml       # Production ElectricSQL service
 ├── docker-compose.override.yaml # Local PostgreSQL and local ports
 ├── renovate.json             # Automated dependency updates
@@ -520,8 +520,16 @@ npm run db:migrate   # Apply pending migrations
 ```
 
 For local development, PostgreSQL must be reachable and `DATABASE_URL` must be
-set. The app container applies pending migrations at startup. Commit generated
+set; the Vite development server never migrates by itself. Commit generated
 migrations and metadata.
+
+The production server applies pending migrations from `drizzle/` when it
+starts (`src/db/migrate-on-start.plugin.ts`) and answers no request before they
+are applied. A PostgreSQL advisory lock keeps instances that start at the same
+time from applying a migration twice. If a migration fails, the server logs
+`Datenbankmigration fehlgeschlagen: ...` without the connection string and
+exits with a non-zero code; a successful start logs
+`Datenbankmigrationen sind aktuell.`
 
 The `0005_use_email_for_auth_name` data migration replaces all existing account
 names with their email addresses. Before the first deployment containing it,
@@ -753,6 +761,10 @@ repository secrets before the first publication:
 
 - `DOCKERHUB_USERNAME`: Docker Hub username with access to the repository.
 - `DOCKERHUB_TOKEN`: Docker Hub access token authorized to push the image.
+
+The image contains only the Node runtime, the built server in `.output/`
+(with its bundled and traced dependencies such as `sharp`) and the migrations
+in `drizzle/`; it has no project `node_modules`, development tools or sources.
 
 The workflow publishes the image only; it does not call Dokploy.
 
