@@ -1,6 +1,6 @@
 services:
   electric:
-    image: docker.io/electricsql/electric:latest
+    image: electricsql/electric:1.8.1
     restart: unless-stopped
     environment:
       DATABASE_URL: postgresql://${APP_DB_URL_USER:-${APP_DB_USER:?Set APP_DB_USER}}:${APP_DB_URL_PASSWORD:-${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}}@${APP_DB_URL_HOST:?Set APP_DB_URL_HOST}:${APP_DB_URL_PORT:?Set APP_DB_URL_PORT}/${APP_DB_NAME:?Set APP_DB_NAME}?sslmode=disable

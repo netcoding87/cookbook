@@ -84,6 +84,7 @@ cookbook/
 ├── Dockerfile                # App image and migration startup
 ├── docker-compose.yaml       # Production ElectricSQL service
 ├── docker-compose.override.yaml # Local PostgreSQL and local ports
+├── renovate.json             # Automated dependency updates
 └── AGENTS.md                 # AI agent guidance
 ```
 
@@ -693,9 +694,39 @@ On `master`, the image is published only after all four jobs passed (see
 ruleset that requires a pull request and the status checks `checks`, `unit`,
 `integration` and `e2e`.
 
-The tests run against ElectricSQL `1.8.1`. Pin the ElectricSQL image in
-`docker-compose.yaml` to the same tag instead of `latest`, and update both
-together, so production runs the version the tests verified.
+### Dependency updates
+
+[Renovate](https://docs.renovatebot.com/) keeps npm packages, the Node
+version, service images and GitHub Actions current (`renovate.json`). It opens
+pull requests on Monday mornings (Europe/Berlin), only for releases that are
+at least three days old. Each pull request runs the same required checks as
+any other.
+
+| Update                                                        | Merge                           |
+| ------------------------------------------------------------- | ------------------------------- |
+| Patch and minor of packages, Node and images at 1.0 or higher | Automatic, once all checks pass |
+| Major updates                                                 | Manual                          |
+| Packages below 1.0 (including the TanStack DB group)          | Manual                          |
+| Lockfile maintenance (also moves `nitro-nightly`)             | Manual                          |
+
+Related packages are grouped into one pull request. The ElectricSQL,
+PostgreSQL and Mailpit images are pinned to explicit versions and updated
+together in Compose and in the test environment (`src/test/environment/stack.ts`),
+so production runs the version the tests verified. The Node version lives in
+`volta.node` and the `Dockerfile`; the workflows read it from `package.json`.
+The legacy app is excluded. The "Dependency Dashboard" issue lists all pending
+updates.
+
+Automatically merged updates are published and deployed like any other
+`master` commit. Repository settings managed outside the repository:
+
+- Install the Renovate GitHub App for the repository.
+- Enable "Allow auto-merge" in the repository settings, so GitHub merges an
+  eligible update once the required checks passed.
+- Do not add Renovate as a bypass actor to the `master` ruleset.
+
+Check a configuration change with
+`npx --yes --package renovate -- renovate-config-validator --strict`.
 
 ### Coding Guidelines
 
@@ -779,7 +810,8 @@ An end-to-end Docker Hub webhook and Dokploy deployment has not been verified.
 Develop each feature on a separate feature branch and merge it into `master`
 through a pull request once the CI checks pass. Follow
 [Conventional Commits](https://www.conventionalcommits.org/), for example
-`feat(recipes): add recipe creation`.
+`feat(recipes): add recipe creation`. Dependency updates are maintenance and
+need no OpenSpec change (see [Dependency updates](#dependency-updates)).
 
 OpenSpec uses the `spec-driven` schema. Describe new features as changes with a
 proposal, design, specs, and tasks before implementation. Keep tasks and specs

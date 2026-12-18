@@ -1,0 +1,112 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    ":semanticCommits",
+    ":dependencyDashboard",
+    ":automergeStableNonMajor"
+  ],
+  "timezone": "Europe/Berlin",
+  "schedule": ["before 6am on monday"],
+  "minimumReleaseAge": "3 days",
+  "internalChecksFilter": "strict",
+  "platformAutomerge": true,
+  "automergeType": "pr",
+  "automergeStrategy": "squash",
+  "prHourlyLimit": 0,
+  "labels": ["dependencies"],
+  "ignorePaths": ["**/node_modules/**", "legacy/**"],
+  "lockFileMaintenance": {
+    "enabled": true,
+    "automerge": false
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Service images of the Testcontainers test environment",
+      "managerFilePatterns": ["/^src/test/environment/stack\\.ts$/"],
+      "matchStrings": ["Image = '(?<depName>[^':]+):(?<currentValue>[^']+)'"],
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Volta's Node version, looked up in the official Node release index",
+      "managerFilePatterns": ["/^package\\.json$/"],
+      "matchStrings": [
+        "\"volta\":\\s*\\{\\s*\"node\":\\s*\"(?<currentValue>[^\"]+)\""
+      ],
+      "depNameTemplate": "node",
+      "datasourceTemplate": "node-version"
+    },
+    {
+      "customType": "regex",
+      "description": "Node version of the Alpine image base, looked up like Volta's",
+      "managerFilePatterns": ["/^Dockerfile$/"],
+      "matchStrings": ["FROM node:(?<currentValue>\\d+\\.\\d+\\.\\d+)-alpine"],
+      "depNameTemplate": "node",
+      "datasourceTemplate": "node-version"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Pre-1.0 packages may break in minor releases: review manually",
+      "matchCurrentValue": "/^[\\^~]?0\\./",
+      "automerge": false
+    },
+    {
+      "description": "Collections and synchronization move together: review manually",
+      "groupName": "TanStack DB",
+      "matchPackageNames": [
+        "@tanstack/react-db",
+        "@tanstack/electric-db-collection"
+      ],
+      "automerge": false
+    },
+    {
+      "groupName": "TanStack Router and Start",
+      "matchPackageNames": ["@tanstack/react-router", "@tanstack/react-start"]
+    },
+    {
+      "groupName": "Vitest",
+      "matchPackageNames": ["vitest", "@vitest/**"]
+    },
+    {
+      "groupName": "Better Auth",
+      "matchPackageNames": ["better-auth", "@better-auth/**"]
+    },
+    {
+      "groupName": "Testcontainers",
+      "matchPackageNames": ["testcontainers", "@testcontainers/**"]
+    },
+    {
+      "description": "Volta and the image base share one Node version with release dates from nodejs.org; CI reads it from package.json",
+      "groupName": "Node.js",
+      "matchDepNames": ["node"]
+    },
+    {
+      "description": "Replaced by the release index lookups above, which carry release dates",
+      "matchManagers": ["npm", "dockerfile"],
+      "matchDepNames": ["node"],
+      "enabled": false
+    },
+    {
+      "description": "Compose and the test environment use the same image versions",
+      "groupName": "ElectricSQL image",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["electricsql/electric"]
+    },
+    {
+      "description": "Docker Hub reports no release timestamp for the floating PostgreSQL tags",
+      "groupName": "PostgreSQL image",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["postgres"],
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
+    },
+    {
+      "groupName": "Mailpit image",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["axllent/mailpit"]
+    }
+  ]
+}
