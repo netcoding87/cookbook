@@ -1,0 +1,32 @@
+# Tasks
+
+## 1. Shared toaster
+
+- [ ] 1.1 Add Chakra's `toaster` snippet as `src/components/ui/toaster.tsx` with the Chakra CLI, unmodified, and verify `npm run typecheck` passes
+- [ ] 1.2 Render `<Toaster />` once inside the `Provider` in `src/routes/__root.tsx` and verify `npm run build` succeeds
+- [ ] 1.3 Add `src/lib/feedback.ts` with `notifySuccess` (`success`, default duration) and `notifyPending` (`info`, 20 s duration); cover type and duration with a co-located unit test
+- [ ] 1.4 Render `<Toaster />` in `renderPage` (`src/test/render.tsx`) and verify a component test can find a toast created through `notifySuccess` by its text
+
+## 2. Recipe feedback
+
+- [ ] 2.1 Fire `notifySuccess('Rezept erfolgreich gespeichert.')` or `notifyPending(syncPendingSavedMessage)` in `RecipeEditorPage.onSaved` before navigating; update `RecipeEditorPage.test.tsx` to assert the toast after create and edit, and no toast on cancel
+- [ ] 2.2 Fire `notifyPending(syncPendingDeletedMessage)` for a pending deletion in `RecipeViewPage`; keep the deletion error inline; update `RecipeViewPage.test.tsx` for the pending toast and for an inline error without a toast
+- [ ] 2.3 Remove `RecipeFeedbackContext` (file, provider in `SignedInContent`, consumers in `RecipesPage`, `RecipeViewPage`, `RecipeImport`, `RecipeEditorPage`, wrapper in `src/test/render.tsx`) and verify `grep -r RecipeFeedback src` finds nothing and `SignedInRecipes.test.tsx` and the import tests pass
+- [ ] 2.4 Switch `RecipeSharingControls` to `notifySuccess('Link kopiert.')`, drop its local toaster and `dismiss()` calls; verify `RecipeSharingControls.test.tsx` covers the toast on success and inline error without toast on failure
+- [ ] 2.5 Verify the e2e recipe journey (`e2e/recipes.spec.ts`) still finds "Rezept erfolgreich gespeichert." after saving, adjusting the locator only if needed, with `npm run test:e2e`
+
+## 3. Account feedback
+
+- [ ] 3.1 Replace the inline success text in `AvatarSettings` / `AvatarEditorForm` (`onMessage`) with `notifySuccess` for save and removal; keep errors inline; update `AvatarEditorForm.test.tsx` and add avatar removal coverage
+- [ ] 3.2 Replace "Dein Passwort wurde geändert." in `PasswordSettings` with `notifySuccess`; keep errors inline; cover success toast and inline failure in a test
+- [ ] 3.3 Replace `verificationMessage` in `AuthPage` with `notifySuccess` using the existing non-disclosing text, keeping the verification instructions on the page; cover it in a test
+
+## 4. Conventions and verification
+
+- [ ] 4.1 Add the success-toast rule (success via `src/lib/feedback.ts` toasts, failures and page states inline) to the conventions in `AGENTS.md` and verify it does not contradict the error presentation rule
+- [ ] 4.2 Check in a browser at a narrow and a wide viewport that toasts appear fully visible after saving a recipe, changing the avatar and copying a share link, and survive the navigation after a save
+- [ ] 4.3 Run `npm run test`, `npm run typecheck`, `npm run lint`, `npm run format`, `npm run build` and `npm run test:e2e`, and verify all pass
+
+## Workflow follow-up
+
+- Archive the change on the feature branch, then open the pull request against `master`; CI checks `checks`, `unit`, `integration` and `e2e` must pass.
