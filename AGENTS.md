@@ -18,6 +18,12 @@ dependencies, commands, or conventions change.
 - Changes reach `master` through pull requests only. Archive the OpenSpec
   change on the feature branch before the pull request is merged. The CI
   checks `checks`, `unit`, `integration` and `e2e` must pass.
+- Dependency updates are maintenance, not features: they need no OpenSpec
+  change, but still use their own branch, a pull request, the required CI
+  checks and Conventional Commits (`chore(deps)`, `fix(deps)`). Renovate
+  (`renovate.json`) proposes them and merges only what that configuration
+  allows. A major update that needs code changes beyond the version bump is
+  planned like any other change.
 
 ## Target architecture
 
@@ -168,6 +174,10 @@ dependencies, commands, or conventions change.
   hand. Generate and commit schema migrations.
 - Keep production `docker-compose.yaml` independent of the local PostgreSQL
   service; `docker-compose.override.yaml` is local only.
+- Reference service images by explicit version, never `latest`, and use the
+  same version in Compose and `src/test/environment/stack.ts`. Keep the Node
+  version only in `volta.node` and the `Dockerfile`; workflows read it from
+  `package.json`.
 - The CI workflow (`.github/workflows/ci.yml`) runs every test level on pull
   requests and on `master`, and publishes the app image to Docker Hub
   through `deploy.yml` only after all of them passed on the `master` commit.
