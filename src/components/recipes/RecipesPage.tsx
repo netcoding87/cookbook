@@ -1,10 +1,4 @@
-import {
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
   Alert,
   Badge,
@@ -38,7 +32,6 @@ import {
   LuStar,
 } from 'react-icons/lu'
 import { RecipeEmptyState } from './RecipeEmptyState'
-import { RecipeFeedbackContext } from './RecipeFeedbackContext'
 import { useRecipeOverviewSearchMemory } from './RecipeOverviewSearchContext'
 import { RecipeTileSkeletonGrid } from './RecipeTileSkeleton'
 import type { RecipeScope } from '@/db/collections'
@@ -225,8 +218,6 @@ export function RecipesPage({
   const showStaleRecipes = syncFailed && syncStatus.synced
   const showSyncFailure = syncFailed && !syncStatus.synced
   const createDisabled = isLoading || syncFailed
-  const feedback = useContext(RecipeFeedbackContext)
-  if (!feedback) throw new Error('Recipe feedback context is unavailable')
   const [failedImages, setFailedImages] = useState<Array<string>>([])
   const overviewSearchMemory = useRecipeOverviewSearchMemory()
   useEffect(() => {
@@ -332,7 +323,6 @@ export function RecipesPage({
   return (
     <Container maxW="full" px={0}>
       <Stack gap={8}>
-        {feedback.message && <Text role="status">{feedback.message}</Text>}
         <Box as="section">
           <Stack borderBottomWidth="1px" gap={0} mb={4}>
             <Grid
@@ -703,11 +693,7 @@ export function RecipesPage({
                   aria-label="Rezept anlegen"
                   data-disabled={createDisabled ? '' : undefined}
                   onClick={(event) => {
-                    if (createDisabled) {
-                      event.preventDefault()
-                      return
-                    }
-                    feedback.setMessage('')
+                    if (createDisabled) event.preventDefault()
                   }}
                   tabIndex={createDisabled ? -1 : undefined}
                   to="/new"
@@ -749,7 +735,7 @@ export function RecipesPage({
             <RecipeEmptyState
               action={
                 <Button asChild>
-                  <RouterLink onClick={() => feedback.setMessage('')} to="/new">
+                  <RouterLink to="/new">
                     <LuPlus aria-hidden="true" />
                     Erstes Rezept anlegen
                   </RouterLink>
@@ -849,7 +835,6 @@ export function RecipesPage({
                     >
                       <RouterLink
                         aria-label={recipe.name}
-                        onClick={() => feedback.setMessage('')}
                         params={{ id: recipe.id }}
                         to="/$id"
                       >

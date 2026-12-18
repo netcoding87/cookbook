@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { ChakraProvider, defaultSystem } from '@chakra-ui/react'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AvatarSettings } from './AvatarSettings'
+import { queryToasts, renderPage } from '@/test/render'
 
 vi.mock('./UserAvatar', () => ({
   UserAvatar: ({
@@ -22,20 +22,18 @@ afterEach(() => {
 
 describe('AvatarSettings', () => {
   it('only shows the upload field after opening the editor', async () => {
-    render(
-      <ChakraProvider value={defaultSystem}>
-        <AvatarSettings
-          avatar={{
-            sessionId: 'session',
-            url: null,
-            loading: false,
-            save: vi.fn(),
-            remove: vi.fn(),
-          }}
-          email="cook@example.com"
-          providerUrl={null}
-        />
-      </ChakraProvider>,
+    await renderPage(
+      <AvatarSettings
+        avatar={{
+          sessionId: 'session',
+          url: null,
+          loading: false,
+          save: vi.fn(),
+          remove: vi.fn(),
+        }}
+        email="cook@example.com"
+        providerUrl={null}
+      />,
     )
     expect(screen.getByText('c')).toBeVisible()
     expect(
@@ -55,50 +53,48 @@ describe('AvatarSettings', () => {
 
   it('removes a custom avatar', async () => {
     const remove = vi.fn().mockResolvedValue(undefined)
-    render(
-      <ChakraProvider value={defaultSystem}>
-        <AvatarSettings
-          avatar={{
-            sessionId: 'session',
-            url: 'blob:avatar',
-            loading: false,
-            save: vi.fn(),
-            remove,
-          }}
-          email="cook@example.com"
-          providerUrl={null}
-        />
-      </ChakraProvider>,
+    await renderPage(
+      <AvatarSettings
+        avatar={{
+          sessionId: 'session',
+          url: 'blob:avatar',
+          loading: false,
+          save: vi.fn(),
+          remove,
+        }}
+        email="cook@example.com"
+        providerUrl={null}
+      />,
     )
     await userEvent.click(
       screen.getByRole('button', { name: 'Avatar entfernen' }),
     )
     expect(remove).toHaveBeenCalledOnce()
-    expect(await screen.findByRole('status')).toHaveTextContent('entfernt')
+    expect(await screen.findByText('Dein Avatar wurde entfernt.')).toBeVisible()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('reports removal errors without pretending the avatar was removed', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
-    render(
-      <ChakraProvider value={defaultSystem}>
-        <AvatarSettings
-          avatar={{
-            sessionId: 'session',
-            url: 'blob:avatar',
-            loading: false,
-            save: vi.fn(),
-            remove: vi.fn().mockRejectedValue(new Error('offline')),
-          }}
-          email="cook@example.com"
-          providerUrl={null}
-        />
-      </ChakraProvider>,
+    await renderPage(
+      <AvatarSettings
+        avatar={{
+          sessionId: 'session',
+          url: 'blob:avatar',
+          loading: false,
+          save: vi.fn(),
+          remove: vi.fn().mockRejectedValue(new Error('offline')),
+        }}
+        email="cook@example.com"
+        providerUrl={null}
+      />,
     )
     await userEvent.click(
       screen.getByRole('button', { name: 'Avatar entfernen' }),
     )
     expect(await screen.findByRole('alert')).toHaveTextContent('nicht entfernt')
+    expect(queryToasts()).toEqual([])
     expect(screen.getByText('blob:avatar')).toBeVisible()
     expect(log).toHaveBeenCalledOnce()
   })
@@ -108,20 +104,18 @@ describe('AvatarSettings', () => {
     const remove = vi.fn(
       () => new Promise<void>((resolve) => (finishRemove = resolve)),
     )
-    render(
-      <ChakraProvider value={defaultSystem}>
-        <AvatarSettings
-          avatar={{
-            sessionId: 'session',
-            url: 'blob:avatar',
-            loading: false,
-            save: vi.fn(),
-            remove,
-          }}
-          email="cook@example.com"
-          providerUrl={null}
-        />
-      </ChakraProvider>,
+    await renderPage(
+      <AvatarSettings
+        avatar={{
+          sessionId: 'session',
+          url: 'blob:avatar',
+          loading: false,
+          save: vi.fn(),
+          remove,
+        }}
+        email="cook@example.com"
+        providerUrl={null}
+      />,
     )
     await userEvent.click(
       screen.getByRole('button', { name: 'Avatar entfernen' }),
@@ -133,24 +127,22 @@ describe('AvatarSettings', () => {
     expect(removing).toBeDisabled()
     expect(removing).toHaveAttribute('data-loading')
     finishRemove()
-    expect(await screen.findByRole('status')).toHaveTextContent('entfernt')
+    expect(await screen.findByText('Dein Avatar wurde entfernt.')).toBeVisible()
   })
 
   it('does not show removal inside the editor', async () => {
-    render(
-      <ChakraProvider value={defaultSystem}>
-        <AvatarSettings
-          avatar={{
-            sessionId: 'session',
-            url: 'blob:avatar',
-            loading: false,
-            save: vi.fn(),
-            remove: vi.fn(),
-          }}
-          email="cook@example.com"
-          providerUrl={null}
-        />
-      </ChakraProvider>,
+    await renderPage(
+      <AvatarSettings
+        avatar={{
+          sessionId: 'session',
+          url: 'blob:avatar',
+          loading: false,
+          save: vi.fn(),
+          remove: vi.fn(),
+        }}
+        email="cook@example.com"
+        providerUrl={null}
+      />,
     )
     await userEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }))
     const dialog = screen.getByRole('dialog')

@@ -43,6 +43,13 @@ dependencies, commands, or conventions change.
   unavailable content, unexpected errors). Keep form and action errors inline,
   prefer targeted retries, and warn before any recovery action discards an
   unsaved recipe draft.
+- Confirm a successful request with a toast through `notifySuccess`, or
+  `notifyPending` for a change stored but not yet synchronized
+  (`src/lib/feedback.ts`), never with inline status text. The one shared
+  `Toaster` is rendered in `src/routes/__root.tsx`, so a toast fired before a
+  navigation stays visible. Failures and texts describing a page state never
+  become toasts. Component tests find toasts by text and check their absence
+  with `queryToasts()` from `src/test/render.tsx`.
 - Show a running request on the button that started it with Chakra's
   `loading` state and a `loadingText` naming the action; a button without
   loading text keeps its accessible name through `aria-label`.

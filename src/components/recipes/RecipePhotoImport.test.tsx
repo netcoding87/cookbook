@@ -5,7 +5,6 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RecipeImportSection } from './RecipeImport'
 import { RecipeDraftContext } from './RecipeDraftContext'
-import { RecipeFeedbackContext } from './RecipeFeedbackContext'
 import type { RecipeDraft } from './RecipeDraftContext'
 import type { RecipeScope } from '@/db/collections'
 import type { RecipeImportResult } from '@/lib/recipe-import/model'
@@ -66,15 +65,11 @@ function renderSection(photoImportEnabled = true) {
   const { unmount } = render(
     <ChakraProvider value={defaultSystem}>
       <RecipeDraftContext.Provider value={cache}>
-        <RecipeFeedbackContext.Provider
-          value={{ message: '', setMessage: vi.fn() }}
-        >
-          <RecipeImportSection
-            onImported={onImported}
-            photoImportEnabled={photoImportEnabled}
-            scope={scope}
-          />
-        </RecipeFeedbackContext.Provider>
+        <RecipeImportSection
+          onImported={onImported}
+          photoImportEnabled={photoImportEnabled}
+          scope={scope}
+        />
       </RecipeDraftContext.Provider>
     </ChakraProvider>,
   )

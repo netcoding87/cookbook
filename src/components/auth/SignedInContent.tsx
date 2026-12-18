@@ -23,7 +23,6 @@ import {
   isRecipeDraftDirty,
   trackRecipeDraft,
 } from '@/components/recipes/RecipeDraftContext'
-import { RecipeFeedbackContext } from '@/components/recipes/RecipeFeedbackContext'
 import { RecipeOverviewSearchContext } from '@/components/recipes/RecipeOverviewSearchContext'
 import { UserAvatar } from '@/components/settings/UserAvatar'
 import { useAvatar } from '@/components/settings/useAvatar'
@@ -35,8 +34,6 @@ type Props = {
   email: string
   image: string | null | undefined
   onAccountDeleted: (notificationSent: boolean) => void
-  onPasswordChange: (changed: boolean) => void
-  passwordChanged: boolean
   sessionId: string
   busy?: boolean
   statusContent?: React.ReactNode
@@ -47,8 +44,6 @@ export function SignedInContent({
   email,
   image,
   onAccountDeleted,
-  onPasswordChange,
-  passwordChanged,
   sessionId,
   busy = false,
   statusContent,
@@ -59,7 +54,6 @@ export function SignedInContent({
   const [signOutError, setSignOutError] = useState('')
   const [signingOut, setSigningOut] = useState(false)
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
-  const [recipeFeedback, setRecipeFeedback] = useState('')
   const recipeDraft = useRef<RecipeDraft | null>(null)
   const recipeOverviewSearch = useRef<RecipeOverviewSearch>({})
   useEffect(() => trackRecipeDraft(recipeDraft), [])
@@ -184,8 +178,6 @@ export function SignedInContent({
             email,
             image,
             onAccountDeleted,
-            onPasswordChange,
-            passwordChanged,
             sessionId,
           }}
         >
@@ -194,16 +186,9 @@ export function SignedInContent({
               <RecipeOverviewSearchContext.Provider
                 value={recipeOverviewSearch}
               >
-                <RecipeFeedbackContext.Provider
-                  value={{
-                    message: recipeFeedback,
-                    setMessage: setRecipeFeedback,
-                  }}
-                >
-                  <RecipeScopeProvider sessionId={sessionId}>
-                    <AppPanel>{children}</AppPanel>
-                  </RecipeScopeProvider>
-                </RecipeFeedbackContext.Provider>
+                <RecipeScopeProvider sessionId={sessionId}>
+                  <AppPanel>{children}</AppPanel>
+                </RecipeScopeProvider>
               </RecipeOverviewSearchContext.Provider>
             </RecipeDraftContext.Provider>
           </UnsavedChangesContext.Provider>

@@ -7,11 +7,10 @@ import {
   waitFor,
 } from '@testing-library/react'
 import { HttpResponse, http } from 'msw'
-import { useContext, useState } from 'react'
+import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RecipeEditorPage } from './RecipeEditorPage'
 import { RecipeDraftContext } from './RecipeDraftContext'
-import { RecipeFeedbackContext } from './RecipeFeedbackContext'
 import type { RecipeDraft } from './RecipeDraftContext'
 import type { RecipeScope } from '@/db/collections'
 import type { Recipe } from '@/lib/recipe'
@@ -20,7 +19,7 @@ import { syncPendingSavedMessage } from '@/db/collections'
 import { server } from '@/test/msw/server'
 import { stubNodeFormData } from '@/test/node-form-data'
 import { createTestRecipeScope } from '@/test/recipes'
-import { renderPage } from '@/test/render'
+import { queryToasts, renderPage } from '@/test/render'
 
 vi.mock('jodit-react', async () => {
   const React = await import('react')
@@ -67,12 +66,6 @@ afterEach(() => {
   Reflect.deleteProperty(URL, 'createObjectURL')
   Reflect.deleteProperty(URL, 'revokeObjectURL')
 })
-
-/** Shows the session feedback, which the signed-in shell displays. */
-function FeedbackMessage() {
-  const feedback = useContext(RecipeFeedbackContext)
-  return <p>Rückmeldung: {feedback?.message}</p>
-}
 
 /**
  * Records what the recipe API received besides the recipe itself: the
@@ -130,17 +123,11 @@ async function renderEditor({
   recipeId?: string
   scope: RecipeScope
 }) {
-  return renderPage(
-    <>
-      <RecipeEditorPage recipeId={recipeId} scope={scope} />
-      <FeedbackMessage />
-    </>,
-    {
-      draft,
-      overviewSearch,
-      path: recipeId ? `/${recipeId}/edit` : '/new',
-    },
-  )
+  return renderPage(<RecipeEditorPage recipeId={recipeId} scope={scope} />, {
+    draft,
+    overviewSearch,
+    path: recipeId ? `/${recipeId}/edit` : '/new',
+  })
 }
 
 /**
@@ -275,7 +262,7 @@ describe('RecipeEditorPage loading and saving', () => {
     expect(serverRecipes()).toEqual([
       expect.objectContaining({ name: 'Suppe', hasImage: false }),
     ])
-    expect(screen.getByText(`Rückmeldung: ${savedFeedback}`)).toBeVisible()
+    expect(await screen.findByText(savedFeedback)).toBeVisible()
   })
 
   it.each([
@@ -297,9 +284,8 @@ describe('RecipeEditorPage loading and saving', () => {
       await user.click(screen.getByRole('button', { name: 'Rezept speichern' }))
 
       await waitFor(() => expect(router.state.location.pathname).toBe(target))
-      expect(
-        screen.getByText(`Rückmeldung: ${syncPendingSavedMessage}`),
-      ).toBeVisible()
+      expect(await screen.findByText(syncPendingSavedMessage)).toBeVisible()
+      expect(screen.queryByText(savedFeedback)).not.toBeInTheDocument()
       expect(screen.queryByText(/txId/i)).not.toBeInTheDocument()
       expect(
         screen.queryByText(/konnte nicht gespeichert|Die Änderung wurde/),
@@ -371,13 +357,15 @@ describe('RecipeEditorPage loading and saving', () => {
     await waitFor(() =>
       expect(first.router.state.location.pathname).toBe(`/${soup.id}`),
     )
-    expect(screen.getByText(`Rückmeldung: ${savedFeedback}`)).toBeVisible()
+    expect(await screen.findByText(savedFeedback)).toBeVisible()
     first.unmount()
 
     const second = await renderEditor({ recipeId: otherSoup.id, scope })
     await screen.findByRole('textbox', { name: /Rezeptname/ })
     await second.user.click(screen.getByRole('button', { name: 'Abbrechen' }))
     expect(second.router.state.location.pathname).toBe(`/${otherSoup.id}`)
+    // Cancelling is no successful request and shows no confirmation.
+    expect(queryToasts()).toEqual([])
   })
 
   it('asks once before discarding an edited recipe', async () => {

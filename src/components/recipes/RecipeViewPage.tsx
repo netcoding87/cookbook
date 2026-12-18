@@ -1,10 +1,4 @@
-import {
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
   Alert,
   Button,
@@ -16,19 +10,18 @@ import {
   Portal,
   Separator,
   Stack,
-  Text,
 } from '@chakra-ui/react'
 import { useLiveQuery } from '@tanstack/react-db'
 import { Link as RouterLink, useNavigate } from '@tanstack/react-router'
 import { LuChevronDown, LuPrinter, LuTrash2 } from 'react-icons/lu'
 import { RecipeContent } from './RecipeContent'
-import { RecipeFeedbackContext } from './RecipeFeedbackContext'
 import { useRecipeOverviewSearchMemory } from './RecipeOverviewSearchContext'
 import { RecipeSharingControls } from './RecipeSharingControls'
 import type { RecipeScope } from '@/db/collections'
 import type { Recipe } from '@/lib/recipe'
 import { ErrorState } from '@/components/ErrorState'
 import { Loading } from '@/components/Loading'
+import { notifyPending, notifySuccess } from '@/lib/feedback'
 import {
   RecipeSyncPendingError,
   initialRecipeSyncStatus,
@@ -46,9 +39,6 @@ export function RecipeViewPage({
 }) {
   const navigate = useNavigate()
   const overviewSearchMemory = useRecipeOverviewSearchMemory()
-  const feedback = useContext(RecipeFeedbackContext)
-  if (!feedback) throw new Error('Recipe feedback context is unavailable')
-  const { message, setMessage } = feedback
   const { data: recipes, isLoading, isError } = useLiveQuery(scope.collection)
   const syncStatus = useSyncExternalStore(
     scope.subscribeToSync,
@@ -112,11 +102,7 @@ export function RecipeViewPage({
       : recipes.find((item) => item.id === recipeId)
   const backToRecipes = (
     <Button asChild variant="outline">
-      <RouterLink
-        onClick={() => setMessage('')}
-        search={overviewSearchMemory.current}
-        to="/"
-      >
+      <RouterLink search={overviewSearchMemory.current} to="/">
         Zurück zu den Rezepten
       </RouterLink>
     </Button>
@@ -193,9 +179,9 @@ export function RecipeViewPage({
   async function deleteRecipe() {
     if (!recipe) return
     setDeleteError('')
+    // The dialog stays open on failure, so confirming again retries.
     if (scope.getSyncStatus().failed) {
       setDeleteError(syncBlockedMessage)
-      setDialogOpen(false)
       return
     }
     setDeletingRecipe(recipe)
@@ -208,14 +194,17 @@ export function RecipeViewPage({
         if (!(cause instanceof RecipeSyncPendingError)) throw cause
         syncPending = true
       }
-      setMessage(syncPending ? syncPendingDeletedMessage : '')
+      if (syncPending) notifyPending(syncPendingDeletedMessage)
+      else notifySuccess('Rezept wurde gelöscht.')
+      setDialogOpen(false)
       void navigate({ to: '/', search: overviewSearchMemory.current })
     } catch (cause) {
       console.error('Rezept konnte nicht gelöscht werden:', cause)
-      setDeleteError('Das Rezept konnte nicht gelöscht werden.')
+      setDeleteError(
+        'Das Rezept konnte nicht gelöscht werden. Bitte versuche es erneut.',
+      )
     } finally {
       setDeletingRecipe(null)
-      setDialogOpen(false)
     }
   }
 
@@ -276,11 +265,6 @@ export function RecipeViewPage({
         }
       `}</style>
       <Stack gap={6}>
-        {message && (
-          <Text data-print-hide role="status">
-            {message}
-          </Text>
-        )}
         {syncFailed && (
           <Alert.Root data-print-hide role="alert" status="warning">
             <Alert.Indicator />
@@ -294,11 +278,6 @@ export function RecipeViewPage({
               </Alert.Description>
             </Alert.Content>
           </Alert.Root>
-        )}
-        {deleteError && (
-          <Text color="fg.error" data-print-hide role="alert">
-            {deleteError}
-          </Text>
         )}
         <RecipeContent
           imageSrc={`/api/recipe-image?id=${encodeURIComponent(recipe.id)}&revision=${recipe.revision}`}
@@ -325,7 +304,10 @@ export function RecipeViewPage({
           <Menu.Root
             onSelect={({ value }) => {
               if (value === 'print') window.print()
-              if (value === 'delete' && !syncFailed) setDialogOpen(true)
+              if (value === 'delete' && !syncFailed) {
+                setDeleteError('')
+                setDialogOpen(true)
+              }
             }}
             positioning={{ placement: 'bottom-end' }}
           >
@@ -335,11 +317,7 @@ export function RecipeViewPage({
                   aria-disabled={syncFailed}
                   data-disabled={syncFailed ? '' : undefined}
                   onClick={(event) => {
-                    if (syncFailed) {
-                      event.preventDefault()
-                      return
-                    }
-                    setMessage('')
+                    if (syncFailed) event.preventDefault()
                   }}
                   params={{ id: recipe.id }}
                   // Load the editor's code while the recipe is read, so
@@ -388,7 +366,9 @@ export function RecipeViewPage({
             finalFocusEl={() => menuTriggerRef.current}
             initialFocusEl={() => cancelRef.current}
             onOpenChange={({ open }) => {
-              if (!deletingRecipe) setDialogOpen(open)
+              if (deletingRecipe) return
+              setDialogOpen(open)
+              setDeleteError('')
             }}
             open={dialogOpen}
             role="alertdialog"
@@ -401,10 +381,18 @@ export function RecipeViewPage({
                     <Dialog.Title>Rezept löschen?</Dialog.Title>
                   </Dialog.Header>
                   <Dialog.Body>
-                    <Dialog.Description>
-                      Möchtest du „{recipe.name}“ wirklich löschen? Diese Aktion
-                      kann nicht rückgängig gemacht werden.
-                    </Dialog.Description>
+                    <Stack gap={4}>
+                      <Dialog.Description>
+                        Möchtest du „{recipe.name}“ wirklich löschen? Diese
+                        Aktion kann nicht rückgängig gemacht werden.
+                      </Dialog.Description>
+                      {deleteError && (
+                        <Alert.Root role="alert" status="error">
+                          <Alert.Indicator />
+                          <Alert.Description>{deleteError}</Alert.Description>
+                        </Alert.Root>
+                      )}
+                    </Stack>
                   </Dialog.Body>
                   <Dialog.Footer>
                     <FormActions>

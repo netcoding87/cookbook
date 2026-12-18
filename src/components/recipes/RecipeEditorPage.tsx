@@ -4,13 +4,13 @@ import { useLiveQuery } from '@tanstack/react-db'
 import { Link as RouterLink, useNavigate } from '@tanstack/react-router'
 import { RecipeForm } from './RecipeForm'
 import { RecipeDraftContext } from './RecipeDraftContext'
-import { RecipeFeedbackContext } from './RecipeFeedbackContext'
 import { useRecipeOverviewSearchMemory } from './RecipeOverviewSearchContext'
 import { RecipeImportSection } from './RecipeImport'
 import type { RecipeScope } from '@/db/collections'
 import type { Recipe } from '@/lib/recipe'
 import { ErrorState } from '@/components/ErrorState'
 import { Loading } from '@/components/Loading'
+import { notifyPending, notifySuccess } from '@/lib/feedback'
 import {
   initialRecipeSyncStatus,
   syncPendingSavedMessage,
@@ -26,9 +26,7 @@ export function RecipeEditorPage({
   scope: RecipeScope
 }) {
   const cache = useContext(RecipeDraftContext)
-  const feedback = useContext(RecipeFeedbackContext)
   if (!cache) throw new Error('Recipe draft context is unavailable')
-  if (!feedback) throw new Error('Recipe feedback context is unavailable')
   const navigate = useNavigate()
   const overviewSearchMemory = useRecipeOverviewSearchMemory()
   const { data: recipes, isError } = useLiveQuery(scope.collection)
@@ -150,7 +148,6 @@ export function RecipeEditorPage({
         key={formKey}
         onCancel={() => {
           cache.current = null
-          feedback.setMessage('')
           if (recipeId) {
             void navigate({ to: '/$id', params: { id: recipeId } })
           } else {
@@ -159,11 +156,8 @@ export function RecipeEditorPage({
         }}
         onSaved={({ pending }) => {
           cache.current = null
-          feedback.setMessage(
-            pending
-              ? syncPendingSavedMessage
-              : 'Rezept erfolgreich gespeichert.',
-          )
+          if (pending) notifyPending(syncPendingSavedMessage)
+          else notifySuccess('Rezept erfolgreich gespeichert.')
           if (recipeId) {
             void navigate({ to: '/$id', params: { id: recipeId } })
           } else {

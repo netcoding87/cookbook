@@ -5,14 +5,18 @@ import userEvent from '@testing-library/user-event'
 import { HttpResponse, http } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AuthPage } from './AuthPage'
+import { Toaster, toaster } from '@/components/ui/toaster'
 import { server } from '@/test/msw/server'
+import { queryToasts } from '@/test/render'
 
 afterEach(cleanup)
 
 function renderAuthPage() {
+  toaster.remove()
   render(
     <ChakraProvider value={defaultSystem}>
       <AuthPage />
+      <Toaster />
     </ChakraProvider>,
   )
   return userEvent.setup()
@@ -308,15 +312,22 @@ describe('AuthPage email verification', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Der Bestätigungslink konnte nicht gesendet werden.',
     )
+    expect(queryToasts()).toEqual([])
     expect(requests).toEqual([{ callbackURL: '/', email: 'alex@example.com' }])
 
     await user.click(
       screen.getByRole('button', { name: 'Bestätigungslink erneut senden' }),
     )
-    expect(
-      await screen.findByText(/wurde ein Bestätigungslink gesendet/),
-    ).toBeVisible()
+    const toast = await screen.findByText(/wurde ein Bestätigungslink gesendet/)
+    expect(toast).toBeVisible()
+    expect(queryToasts()).toEqual([
+      toast.closest('[data-scope="toast"][data-part="root"]'),
+    ])
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    // The verification instructions stay on the page.
+    expect(
+      screen.getByRole('heading', { name: 'E-Mail bestätigen' }),
+    ).toBeVisible()
   })
 })
 

@@ -21,17 +21,19 @@ import {
   LuX,
 } from 'react-icons/lu'
 import { FormActions } from '@/components/FormActions'
+import { notifySuccess } from '@/lib/feedback'
 
 const maxFileSize = 10_000_000
 const supportedTypes = ['image/jpeg', 'image/png', 'image/webp']
 
 type Props = {
   disabled: boolean
-  onMessage: (message: string) => void
+  /** Called when the editor opens, e.g. to clear earlier errors. */
+  onOpen: () => void
   onSave: (image: Blob) => Promise<void>
 }
 
-export function AvatarEditorForm({ disabled, onMessage, onSave }: Props) {
+export function AvatarEditorForm({ disabled, onOpen, onSave }: Props) {
   const editor = useAvatarEditor()
   const [open, setOpen] = useState(false)
   const [file, setFile] = useState<File | null>(null)
@@ -72,7 +74,7 @@ export function AvatarEditorForm({ disabled, onMessage, onSave }: Props) {
       })
       await onSave(blob)
       close()
-      onMessage('Dein Avatar wurde gespeichert.')
+      notifySuccess('Dein Avatar wurde gespeichert.')
     } catch (saveError) {
       console.error('Avatar konnte nicht gespeichert werden:', saveError)
       setError(
@@ -90,7 +92,7 @@ export function AvatarEditorForm({ disabled, onMessage, onSave }: Props) {
       onOpenChange={({ open: nextOpen }) => {
         if (pending) return
         if (nextOpen) {
-          onMessage('')
+          onOpen()
           setOpen(true)
         } else {
           close()

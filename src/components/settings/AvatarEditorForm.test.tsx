@@ -1,15 +1,9 @@
 // @vitest-environment jsdom
-import { ChakraProvider, defaultSystem } from '@chakra-ui/react'
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AvatarEditorForm } from './AvatarEditorForm'
+import { queryToasts, renderPage } from '@/test/render'
 
 vi.mock('react-avatar-editor', async () => {
   const { useEffect } = await import('react')
@@ -48,18 +42,12 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function renderForm(onSave = vi.fn().mockResolvedValue(undefined)) {
-  const onMessage = vi.fn()
-  render(
-    <ChakraProvider value={defaultSystem}>
-      <AvatarEditorForm
-        disabled={false}
-        onMessage={onMessage}
-        onSave={onSave}
-      />
-    </ChakraProvider>,
+async function renderForm(onSave = vi.fn().mockResolvedValue(undefined)) {
+  const onOpen = vi.fn()
+  await renderPage(
+    <AvatarEditorForm disabled={false} onOpen={onOpen} onSave={onSave} />,
   )
-  return { onSave, onMessage }
+  return { onOpen, onSave }
 }
 
 function fileInput() {
@@ -72,7 +60,7 @@ describe('AvatarEditorForm', () => {
   it.each(['image/jpeg', 'image/png', 'image/webp'])(
     'accepts %s and saves the cropped image',
     async (type) => {
-      const { onSave, onMessage } = renderForm()
+      const { onOpen, onSave } = await renderForm()
       const user = userEvent.setup()
       await user.click(screen.getByRole('button', { name: 'Bearbeiten' }))
       await user.upload(fileInput(), new File(['image'], 'avatar', { type }))
@@ -84,9 +72,10 @@ describe('AvatarEditorForm', () => {
       await user.click(screen.getByRole('button', { name: 'Avatar speichern' }))
       expect(onSave).toHaveBeenCalledOnce()
       expect(onSave.mock.calls[0][0]).toBeInstanceOf(Blob)
-      expect(onMessage).toHaveBeenLastCalledWith(
-        'Dein Avatar wurde gespeichert.',
-      )
+      expect(onOpen).toHaveBeenCalledOnce()
+      expect(
+        await screen.findByText('Dein Avatar wurde gespeichert.'),
+      ).toBeVisible()
       await waitFor(() =>
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
       )
@@ -94,7 +83,7 @@ describe('AvatarEditorForm', () => {
   )
 
   it('rejects unsupported and oversized files without saving', async () => {
-    const { onSave } = renderForm()
+    const { onSave } = await renderForm()
     const user = userEvent.setup({ applyAccept: false })
     await user.click(screen.getByRole('button', { name: 'Bearbeiten' }))
     const input = fileInput()
@@ -116,7 +105,7 @@ describe('AvatarEditorForm', () => {
   })
 
   it('accepts a dropped image and reports invalid dropped files', async () => {
-    renderForm()
+    await renderForm()
     await userEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }))
     const dropzone = screen.getByRole('button', {
       name: 'Avatarbild auswählen',
@@ -143,7 +132,7 @@ describe('AvatarEditorForm', () => {
   })
 
   it('cancels editing without saving', async () => {
-    const { onSave } = renderForm()
+    const { onSave } = await renderForm()
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Bearbeiten' }))
     await user.upload(
@@ -158,7 +147,7 @@ describe('AvatarEditorForm', () => {
   })
 
   it('updates zoom when the editor requests a touch or keyboard scale change', async () => {
-    renderForm()
+    await renderForm()
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Bearbeiten' }))
     await user.upload(
@@ -173,7 +162,7 @@ describe('AvatarEditorForm', () => {
   })
 
   it('rotates the preview with the keyboard and resets for a new image', async () => {
-    renderForm()
+    await renderForm()
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Bearbeiten' }))
     await user.upload(
@@ -202,7 +191,7 @@ describe('AvatarEditorForm', () => {
   it('reports a save failure and keeps the editor open', async () => {
     const onSave = vi.fn().mockRejectedValue(new Error('offline'))
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
-    renderForm(onSave)
+    await renderForm(onSave)
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Bearbeiten' }))
     await user.upload(
@@ -213,6 +202,7 @@ describe('AvatarEditorForm', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'nicht gespeichert',
     )
+    expect(queryToasts()).toEqual([])
     expect(screen.getByText('Avatar preview')).toBeVisible()
     expect(log).toHaveBeenCalledOnce()
   })
@@ -222,7 +212,7 @@ describe('AvatarEditorForm', () => {
     const onSave = vi.fn(
       () => new Promise<void>((resolve) => (finishSave = resolve)),
     )
-    renderForm(onSave)
+    await renderForm(onSave)
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Bearbeiten' }))
     await user.upload(

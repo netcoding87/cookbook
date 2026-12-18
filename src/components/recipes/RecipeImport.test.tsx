@@ -11,7 +11,6 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RecipeImportSection } from './RecipeImport'
 import { RecipeDraftContext } from './RecipeDraftContext'
-import { RecipeFeedbackContext } from './RecipeFeedbackContext'
 import type { RecipeDraft } from './RecipeDraftContext'
 import type { RecipeScope } from '@/db/collections'
 import type { RecipeImportResult } from '@/lib/recipe-import/model'
@@ -69,17 +68,14 @@ const scope = {
 
 function renderSection(cache = { current: null as RecipeDraft | null }) {
   const onImported = vi.fn()
-  const setMessage = vi.fn()
   const { unmount } = render(
     <ChakraProvider value={defaultSystem}>
       <RecipeDraftContext.Provider value={cache}>
-        <RecipeFeedbackContext.Provider value={{ message: '', setMessage }}>
-          <RecipeImportSection onImported={onImported} scope={scope} />
-        </RecipeFeedbackContext.Provider>
+        <RecipeImportSection onImported={onImported} scope={scope} />
       </RecipeDraftContext.Provider>
     </ChakraProvider>,
   )
-  return { cache, onImported, setMessage, unmount }
+  return { cache, onImported, unmount }
 }
 
 /** Declarations that apply to the element from the `md` breakpoint on. */
@@ -276,13 +272,12 @@ describe('RecipeImportSection', () => {
 
   it('fills the form, closes, and allows further links', async () => {
     importRecipe.mockResolvedValue(result)
-    const { cache, onImported, setMessage } = renderSection()
+    const { cache, onImported } = renderSection()
     await openForm()
     await submit(`  ${link} `)
     await waitFor(() => expect(onImported).toHaveBeenCalledTimes(1))
     expect(importRecipe).toHaveBeenCalledWith(link, expect.any(AbortSignal))
     expect(cache.current?.draft.name).toBe('Suppe')
-    expect(setMessage).toHaveBeenCalledWith('')
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     )

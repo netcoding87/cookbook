@@ -36,17 +36,13 @@ afterEach(() => {
 })
 
 /** Renders the overview with recipes held by the in-memory stream. */
-async function renderOverview(
-  options: TestRecipeScopeOptions & { feedback?: string } = {},
-) {
-  const { feedback, ...scopeOptions } = options
+async function renderOverview(options: TestRecipeScopeOptions = {}) {
   const test = createTestRecipeScope({
     recipes: [firstSoup, secondSoup],
-    ...scopeOptions,
+    ...options,
   })
   const page = await renderPage(
     <RecipesPage onSearchChange={() => {}} scope={test.scope} search={{}} />,
-    { feedback },
   )
   return { ...page, ...test }
 }
@@ -57,22 +53,17 @@ function createLink() {
 
 describe('RecipesPage overview', () => {
   it('offers recipe creation when the collection is empty', async () => {
-    const { router, user } = await renderOverview({
-      feedback: 'Gespeichert',
-      recipes: [],
-    })
+    const { router, user } = await renderOverview({ recipes: [] })
 
     expect(
       await screen.findByRole('heading', { name: emptyCollection }),
     ).toBeVisible()
     const create = screen.getByRole('link', { name: 'Erstes Rezept anlegen' })
     expect(create).toHaveAttribute('href', '/new')
-    expect(screen.getByRole('status')).toHaveTextContent('Gespeichert')
 
     await user.click(create)
 
     expect(router.state.location.pathname).toBe('/new')
-    expect(screen.queryByText('Gespeichert')).not.toBeInTheDocument()
   })
 
   it('shows neither a repeated page heading nor an introductory text', async () => {
@@ -214,10 +205,8 @@ describe('RecipesPage overview', () => {
     expect(tile(longTitle).queryByText('Löschen')).not.toBeInTheDocument()
   })
 
-  it('places recipe creation after the overview controls and clears feedback on click', async () => {
-    const { router, user } = await renderOverview({
-      feedback: 'Previous save feedback',
-    })
+  it('places recipe creation after the overview controls', async () => {
+    const { router, user } = await renderOverview()
     await screen.findAllByRole('listitem')
 
     const create = createLink()
@@ -240,14 +229,10 @@ describe('RecipesPage overview', () => {
     expect(filterButton.parentElement).toHaveStyle({
       justifyContent: 'flex-end',
     })
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Previous save feedback',
-    )
 
     await user.click(create)
 
     expect(router.state.location.pathname).toBe('/new')
-    expect(screen.queryByText('Previous save feedback')).not.toBeInTheDocument()
   })
 
   it('disables recipe creation while loading', async () => {

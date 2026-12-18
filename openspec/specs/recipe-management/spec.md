@@ -262,7 +262,14 @@ menu button with editing as its primary action.
 
 - **WHEN** the user confirms deletion from the reading view and deletion succeeds
 - **THEN** the user returns to the recipe list
-- **AND** a deletion failure is reported without falsely claiming success
+- **AND** a success toast confirms that the recipe was deleted
+
+#### Scenario: Deletion from the reading view fails
+
+- **WHEN** the user confirms deletion from the reading view and deletion fails
+- **THEN** the confirmation dialog stays open and shows the error above its actions
+- **AND** the recipe remains displayed and no success is reported
+- **AND** confirming again retries the deletion and cancelling closes the dialog without deleting
 
 ### Requirement: Present recipe tile metadata and actions
 
@@ -639,10 +646,11 @@ form data, and allow the user to deliberately reload the saved version.
 
 The system SHALL provide creation access from the recipe list and editing
 access from the recipe reading view. After a successful creation it SHALL
-return to the list and show success; after saving or cancelling an edit it
-SHALL return to that recipe's reading view. It SHALL confirm before discarding
-unsaved changes during in-app navigation and SHALL NOT request a browser unload
-confirmation. Creation SHALL use `/new`, and editing SHALL use `/:id/edit`.
+return to the list and show a success toast; after saving or cancelling an
+edit it SHALL return to that recipe's reading view. It SHALL confirm before
+discarding unsaved changes during in-app navigation and SHALL NOT request a
+browser unload confirmation. Creation SHALL use `/new`, and editing SHALL use
+`/:id/edit`.
 
 #### Scenario: Edit from the existing list
 
@@ -658,13 +666,14 @@ confirmation. Creation SHALL use `/new`, and editing SHALL use `/:id/edit`.
 #### Scenario: Successful save
 
 - **WHEN** a user successfully creates a recipe
-- **THEN** the application returns to the existing list and shows success
+- **THEN** the application returns to the existing list and shows a success toast
 
 #### Scenario: Return after editing
 
 - **WHEN** a user successfully saves an edit or cancels editing
 - **THEN** the application returns to that recipe's reading view
-- **AND** a successful save is acknowledged
+- **AND** a successful save is acknowledged with a success toast
+- **AND** cancelling shows no confirmation
 
 #### Scenario: Leave with unsaved changes
 

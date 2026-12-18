@@ -23,6 +23,7 @@ import {
   passwordMaxLength,
 } from '@/lib/password-policy'
 import { FormActions } from '@/components/FormActions'
+import { notifySuccess } from '@/lib/feedback'
 
 type AuthMode = 'sign-in' | 'sign-up'
 
@@ -67,7 +68,6 @@ export function AuthPage({
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [verificationSent, setVerificationSent] = useState(false)
-  const [verificationMessage, setVerificationMessage] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [pending, setPending] = useState(false)
   const [recovering, setRecovering] = useState(initialRecovery)
@@ -135,7 +135,6 @@ export function AuthPage({
 
   async function resendVerification() {
     setError('')
-    setVerificationMessage('')
     setPending(true)
     try {
       const result = await authClient.sendVerificationEmail({
@@ -151,7 +150,7 @@ export function AuthPage({
         )
         return
       }
-      setVerificationMessage(
+      notifySuccess(
         'Falls ein unbestätigtes Konto für diese E-Mail-Adresse besteht, wurde ein Bestätigungslink gesendet.',
       )
     } catch {
@@ -276,9 +275,6 @@ export function AuthPage({
               {error}
             </Text>
           )}
-          {verificationMessage && (
-            <Text role="status">{verificationMessage}</Text>
-          )}
           <FormActions stacked>
             <Button
               loading={pending}
@@ -293,7 +289,6 @@ export function AuthPage({
               onClick={() => {
                 setVerificationSent(false)
                 setError('')
-                setVerificationMessage('')
                 setShowPassword(false)
                 setMode('sign-in')
               }}

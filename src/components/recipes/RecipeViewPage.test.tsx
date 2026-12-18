@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import { HttpResponse, http } from 'msw'
-import { useContext, useState } from 'react'
+import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { RecipeFeedbackContext } from './RecipeFeedbackContext'
 import { RecipeViewPage } from './RecipeViewPage'
 import type { HttpHandler } from 'msw'
 import type { RecipeScope } from '@/db/collections'
@@ -12,7 +11,7 @@ import type { TestRecipeScopeOptions } from '@/test/recipes'
 import { syncBlockedMessage, syncPendingDeletedMessage } from '@/db/collections'
 import { server } from '@/test/msw/server'
 import { createTestRecipeScope } from '@/test/recipes'
-import { renderPage } from '@/test/render'
+import { queryToasts, renderPage } from '@/test/render'
 
 const soup: Recipe = {
   id: 'c0ad6b0a-a003-40b5-b9a2-65a832f0be82',
@@ -29,7 +28,6 @@ const staleWarning = 'Dieses Rezept ist möglicherweise nicht aktuell.'
 const loadingLabel = 'Rezept wird geladen …'
 
 type ViewOptions = TestRecipeScopeOptions & {
-  feedback?: string
   recipeId?: string
   /** Handlers that take precedence over the test scope's handlers. */
   serve?: Array<HttpHandler>
@@ -41,7 +39,6 @@ type ViewOptions = TestRecipeScopeOptions & {
  * session's recipes.
  */
 async function renderView({
-  feedback,
   recipeId = soup.id,
   serve = [],
   ...scopeOptions
@@ -55,15 +52,9 @@ async function renderView({
     await test.scope.collection.preload()
   const page = await renderPage(
     <RecipeViewPage recipeId={recipeId} scope={test.scope} />,
-    { feedback, path: `/${recipeId}` },
+    { path: `/${recipeId}` },
   )
   return { ...test, ...page }
-}
-
-/** Shows the session feedback, which the signed-in shell displays. */
-function FeedbackMessage() {
-  const feedback = useContext(RecipeFeedbackContext)
-  return <p>Rückmeldung: {feedback?.message}</p>
 }
 
 /** Renders the reading view with props a test can switch later. */
@@ -354,14 +345,6 @@ describe('RecipeViewPage', () => {
       ).not.toBeInTheDocument()
     })
 
-    it('shows edit feedback on the reading view', async () => {
-      await renderView({ feedback: 'Rezept erfolgreich gespeichert.' })
-
-      expect(screen.getByRole('status')).toHaveTextContent(
-        'Rezept erfolgreich gespeichert.',
-      )
-    })
-
     it.each([
       ['easy', 'Einfach', 'green'],
       ['medium', 'Mittel', 'yellow'],
@@ -464,6 +447,7 @@ describe('RecipeViewPage', () => {
         { method: 'DELETE', recipe: { id: otherSoup.id } },
       ])
       expect(serverRecipes()).toEqual([soup])
+      expect(await screen.findByText('Rezept wurde gelöscht.')).toBeVisible()
     })
 
     it('reports a deletion that synchronization has not delivered yet as done', async () => {
@@ -471,10 +455,7 @@ describe('RecipeViewPage', () => {
       await test.scope.collection.preload()
       test.stream.withholdConfirmations()
       const { router, user } = await renderPage(
-        <>
-          <RecipeViewPage recipeId={soup.id} scope={test.scope} />
-          <FeedbackMessage />
-        </>,
+        <RecipeViewPage recipeId={soup.id} scope={test.scope} />,
         { path: `/${soup.id}` },
       )
 
@@ -487,9 +468,8 @@ describe('RecipeViewPage', () => {
       )
 
       await waitFor(() => expect(router.state.location.pathname).toBe('/'))
-      expect(
-        screen.getByText(`Rückmeldung: ${syncPendingDeletedMessage}`),
-      ).toBeVisible()
+      expect(await screen.findByText(syncPendingDeletedMessage)).toBeVisible()
+      expect(screen.queryByText('Rezept wurde gelöscht.')).toBeNull()
       expect(screen.queryByText(/txId|konnte nicht gelöscht/)).toBeNull()
       expect(test.serverRecipes()).toEqual([otherSoup])
     })
@@ -514,31 +494,82 @@ describe('RecipeViewPage', () => {
       )
     })
 
-    it('shows an error when a confirmed recipe deletion fails', async () => {
+    it('reports a failed deletion in the open dialog and retries it', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {})
       const { router, serverRecipes, user } = await renderView()
       const deletions: Array<unknown> = []
       server.use(
-        http.delete('*/api/recipes', async ({ request }) => {
-          deletions.push(await request.json())
-          return HttpResponse.json({ error: 'Fehler.' }, { status: 500 })
-        }),
+        http.delete(
+          '*/api/recipes',
+          async ({ request }) => {
+            deletions.push(await request.json())
+            return HttpResponse.json({ error: 'Fehler.' }, { status: 500 })
+          },
+          { once: true },
+        ),
       )
       await selectRecipeAction(user, 'Löschen')
       const dialog = await screen.findByRole('alertdialog')
+      const confirm = within(dialog).getByRole('button', {
+        name: 'Rezept endgültig löschen',
+      })
 
+      await user.click(confirm)
+
+      const alert = await within(dialog).findByRole('alert')
+      expect(alert).toHaveTextContent(
+        'Das Rezept konnte nicht gelöscht werden.',
+      )
+      // The error sits above the dialog's actions.
+      expect(
+        alert.compareDocumentPosition(confirm) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+      expect(queryToasts()).toEqual([])
+      expect(deletions).toEqual([{ id: soup.id }])
+      expect(serverRecipes()).toContainEqual(soup)
+      expect(router.state.location.pathname).toBe(`/${soup.id}`)
+      // The recipe stays displayed behind the modal dialog.
+      expect(
+        screen.getByRole('heading', { hidden: true, level: 2, name: 'Suppe' }),
+      ).toBeInTheDocument()
+
+      // Confirming again retries; this time the test scope deletes it.
+      await user.click(confirm)
+
+      await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+      expect(serverRecipes()).not.toContainEqual(soup)
+      expect(await screen.findByText('Rezept wurde gelöscht.')).toBeVisible()
+    })
+
+    it('clears a deletion error when the dialog is closed', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      const { serverRecipes, user } = await renderView()
+      server.use(
+        http.delete('*/api/recipes', () =>
+          HttpResponse.json({ error: 'Fehler.' }, { status: 500 }),
+        ),
+      )
+      await selectRecipeAction(user, 'Löschen')
+      const dialog = await screen.findByRole('alertdialog')
       await user.click(
         within(dialog).getByRole('button', {
           name: 'Rezept endgültig löschen',
         }),
       )
+      await within(dialog).findByRole('alert')
 
-      expect(await screen.findByRole('alert')).toHaveTextContent(
-        'Das Rezept konnte nicht gelöscht werden.',
+      await user.click(
+        within(dialog).getByRole('button', { name: 'Abbrechen' }),
       )
-      expect(deletions).toEqual([{ id: soup.id }])
+      await waitFor(() =>
+        expect(dialog).toHaveAttribute('data-state', 'closed'),
+      )
       expect(serverRecipes()).toContainEqual(soup)
-      expect(router.state.location.pathname).toBe(`/${soup.id}`)
+
+      await selectRecipeAction(user, 'Löschen')
+      const reopened = await screen.findByRole('alertdialog')
+      expect(within(reopened).queryByRole('alert')).toBeNull()
     })
   })
 
@@ -804,7 +835,8 @@ describe('RecipeViewPage', () => {
       act(() => stream.fail())
       await user.click(confirm)
 
-      expect(await screen.findByText(syncBlockedMessage)).toBeVisible()
+      const dialog = screen.getByRole('alertdialog')
+      expect(await within(dialog).findByText(syncBlockedMessage)).toBeVisible()
       expect(requests).toEqual([])
     })
   })

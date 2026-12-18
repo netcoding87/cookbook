@@ -3,7 +3,6 @@ import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useRecipeImport } from './RecipeImport'
 import { RecipeDraftContext } from './RecipeDraftContext'
-import { RecipeFeedbackContext } from './RecipeFeedbackContext'
 import type { ReactNode } from 'react'
 import type { RecipeDraft } from './RecipeDraftContext'
 import type { RecipeScope } from '@/db/collections'
@@ -54,11 +53,7 @@ function renderImport(cache = { current: null as RecipeDraft | null }) {
   const onImported = vi.fn()
   const wrapper = ({ children }: { children: ReactNode }) => (
     <RecipeDraftContext.Provider value={cache}>
-      <RecipeFeedbackContext.Provider
-        value={{ message: '', setMessage: vi.fn() }}
-      >
-        {children}
-      </RecipeFeedbackContext.Provider>
+      {children}
     </RecipeDraftContext.Provider>
   )
   const hook = renderHook(() => useRecipeImport(scope, onImported), {
