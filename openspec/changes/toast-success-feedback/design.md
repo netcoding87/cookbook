@@ -67,6 +67,15 @@ pending. All `feedback.setMessage('')` calls, the provider in
 `SignedInContent`, the context file and its wrapper in `src/test/render.tsx`
 are removed. Clearing is no longer needed because toasts expire.
 
+### Remove the lifted password confirmation state
+
+`passwordChanged` / `onPasswordChange` were lifted from `PasswordSettings`
+through `SettingsPage`, `SignedInContext`, `SignedInContent` up to
+`AuthenticatedApp` only so the inline confirmation survived the settings
+remount during the session refetch after a password change. The toaster lives
+outside that tree, so `PasswordSettings` calls `notifySuccess` itself and the
+lifted state and props are removed.
+
 ### Replace the sharing controls' local toaster
 
 `RecipeSharingControls` uses `notifySuccess('Link kopiert.')`. Its

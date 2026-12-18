@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
-import { useState } from 'react'
-import { ChakraProvider, defaultSystem } from '@chakra-ui/react'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { HttpResponse, http } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PasswordSettings } from './PasswordSettings'
 import { server } from '@/test/msw/server'
+import { queryToasts, renderPage } from '@/test/render'
 
 const mocks = vi.hoisted(() => ({ changePassword: vi.fn() }))
 vi.mock('@/lib/auth-client', () => ({
@@ -31,27 +30,13 @@ function servePasswordStatus(hasPassword: boolean) {
 }
 
 function renderSettings() {
-  function Settings() {
-    const [passwordChanged, onPasswordChange] = useState(false)
-    return (
-      <PasswordSettings
-        onPasswordChange={onPasswordChange}
-        passwordChanged={passwordChanged}
-        sessionId="session-one"
-      />
-    )
-  }
-  render(
-    <ChakraProvider value={defaultSystem}>
-      <Settings />
-    </ChakraProvider>,
-  )
+  return renderPage(<PasswordSettings sessionId="session-one" />)
 }
 
 describe('PasswordSettings', () => {
   it('hides the password section for accounts without a password', async () => {
     const requests = servePasswordStatus(false)
-    renderSettings()
+    await renderSettings()
     await waitFor(() => expect(requests).toHaveLength(1))
     expect(
       screen.queryByRole('heading', { name: 'Passwort ändern' }),
@@ -62,7 +47,7 @@ describe('PasswordSettings', () => {
   it('changes an existing password without revoking other sessions', async () => {
     servePasswordStatus(true)
     mocks.changePassword.mockResolvedValue({ data: { user: {} }, error: null })
-    renderSettings()
+    await renderSettings()
     const user = userEvent.setup()
     await user.type(
       await screen.findByLabelText('Aktuelles Passwort'),
@@ -80,9 +65,9 @@ describe('PasswordSettings', () => {
       revokeOtherSessions: false,
       fetchOptions: { headers: { 'X-Cookbook-Session': 'session-one' } },
     })
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'Passwort wurde geändert',
-    )
+    expect(
+      await screen.findByText('Dein Passwort wurde geändert.'),
+    ).toBeVisible()
     expect(screen.getByLabelText('Neues Passwort')).toHaveValue('')
     expect(screen.getByLabelText('Neues Passwort wiederholen')).toHaveValue('')
   })
@@ -95,7 +80,7 @@ describe('PasswordSettings', () => {
         finish = resolve
       }),
     )
-    renderSettings()
+    await renderSettings()
     const user = userEvent.setup()
     await user.type(
       await screen.findByLabelText('Aktuelles Passwort'),
@@ -113,14 +98,14 @@ describe('PasswordSettings', () => {
     expect(changing).toHaveAttribute('data-loading')
     expect(changing).toBeDisabled()
     finish({ data: { user: {} }, error: null })
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'Passwort wurde geändert',
-    )
+    expect(
+      await screen.findByText('Dein Passwort wurde geändert.'),
+    ).toBeVisible()
   })
 
   it('updates the password requirements while typing', async () => {
     servePasswordStatus(true)
-    renderSettings()
+    await renderSettings()
     const user = userEvent.setup()
     await user.type(await screen.findByLabelText('Neues Passwort'), 'A1')
     expect(screen.getByText('Mindestens ein Großbuchstabe')).toHaveTextContent(
@@ -139,7 +124,7 @@ describe('PasswordSettings', () => {
 
   it('updates the matching requirement for both password fields', async () => {
     servePasswordStatus(true)
-    renderSettings()
+    await renderSettings()
     const user = userEvent.setup()
     const password = await screen.findByLabelText('Neues Passwort')
     const confirmation = screen.getByLabelText('Neues Passwort wiederholen')
@@ -163,7 +148,7 @@ describe('PasswordSettings', () => {
 
   it('rejects invalid new passwords without making a request', async () => {
     servePasswordStatus(true)
-    renderSettings()
+    await renderSettings()
     const user = userEvent.setup()
     await user.type(
       await screen.findByLabelText('Aktuelles Passwort'),
@@ -178,7 +163,7 @@ describe('PasswordSettings', () => {
 
   it('prevents submission if the new passwords do not match', async () => {
     servePasswordStatus(true)
-    renderSettings()
+    await renderSettings()
     const user = userEvent.setup()
     await user.type(
       await screen.findByLabelText('Aktuelles Passwort'),
@@ -200,7 +185,7 @@ describe('PasswordSettings', () => {
       data: null,
       error: { code: 'INVALID_PASSWORD' },
     })
-    renderSettings()
+    await renderSettings()
     const user = userEvent.setup()
     await user.type(
       await screen.findByLabelText('Aktuelles Passwort'),
@@ -215,13 +200,14 @@ describe('PasswordSettings', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Passwort ist falsch',
     )
+    expect(queryToasts()).toEqual([])
   })
 
   it('reports an unavailable authentication service', async () => {
     servePasswordStatus(true)
     mocks.changePassword.mockRejectedValue(new Error('offline'))
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
-    renderSettings()
+    await renderSettings()
     const user = userEvent.setup()
     await user.type(
       await screen.findByLabelText('Aktuelles Passwort'),
@@ -236,6 +222,7 @@ describe('PasswordSettings', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'nicht erreichbar',
     )
+    expect(queryToasts()).toEqual([])
     expect(log).toHaveBeenCalledOnce()
   })
 
@@ -247,7 +234,7 @@ describe('PasswordSettings', () => {
       }),
     )
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
-    renderSettings()
+    await renderSettings()
     expect(await screen.findByRole('alert')).toHaveTextContent('nicht geladen')
     expect(log).toHaveBeenCalledOnce()
 

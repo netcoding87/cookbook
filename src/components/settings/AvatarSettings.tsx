@@ -3,6 +3,7 @@ import { Button, Flex, Heading, Stack, Text } from '@chakra-ui/react'
 import { AvatarEditorForm } from './AvatarEditorForm'
 import { UserAvatar } from './UserAvatar'
 import type { useAvatar } from './useAvatar'
+import { notifySuccess } from '@/lib/feedback'
 
 type Props = {
   avatar: ReturnType<typeof useAvatar>
@@ -11,17 +12,15 @@ type Props = {
 }
 
 export function AvatarSettings({ avatar, email, providerUrl }: Props) {
-  const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [removing, setRemoving] = useState(false)
 
   async function remove() {
-    setMessage('')
     setError('')
     setRemoving(true)
     try {
       await avatar.remove()
-      setMessage('Dein Avatar wurde entfernt.')
+      notifySuccess('Dein Avatar wurde entfernt.')
     } catch (removeError) {
       console.error('Avatar konnte nicht entfernt werden:', removeError)
       setError(
@@ -46,10 +45,7 @@ export function AvatarSettings({ avatar, email, providerUrl }: Props) {
         />
         <AvatarEditorForm
           disabled={avatar.loading || removing}
-          onMessage={(nextMessage) => {
-            setError('')
-            setMessage(nextMessage)
-          }}
+          onOpen={() => setError('')}
           onSave={avatar.save}
         />
         {avatar.url && (
@@ -65,11 +61,6 @@ export function AvatarSettings({ avatar, email, providerUrl }: Props) {
           </Button>
         )}
       </Flex>
-      {message && (
-        <Text color="fg.success" role="status">
-          {message}
-        </Text>
-      )}
       {error && (
         <Text color="fg.error" role="alert">
           {error}

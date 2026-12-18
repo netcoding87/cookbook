@@ -23,9 +23,6 @@ export function AuthenticatedApp({ children }: { children: React.ReactNode }) {
     () => !navigator.onLine || document.visibilityState !== 'visible',
   )
   const [offline, setOffline] = useState(() => !navigator.onLine)
-  const [passwordChangedSessionId, setPasswordChangedSessionId] = useState<
-    string | null
-  >(null)
   const [deletionResult, setDeletionResult] = useState<{
     sessionId: string
     notificationSent: boolean
@@ -199,10 +196,6 @@ export function AuthenticatedApp({ children }: { children: React.ReactNode }) {
           clientId: crypto.randomUUID(),
         })
       }}
-      onPasswordChange={(changed) =>
-        setPasswordChangedSessionId(changed ? visibleSession.session.id : null)
-      }
-      passwordChanged={passwordChangedSessionId === visibleSession.session.id}
       sessionId={visibleSession.session.id}
     >
       {children}

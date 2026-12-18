@@ -6,8 +6,6 @@ export type SignedInState = {
   email: string
   image: string | null | undefined
   onAccountDeleted: (notificationSent: boolean) => void
-  onPasswordChange: (changed: boolean) => void
-  passwordChanged: boolean
   sessionId: string
 }
 

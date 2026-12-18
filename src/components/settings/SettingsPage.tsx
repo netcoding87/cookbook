@@ -24,15 +24,7 @@ const deletionResultSchema = z.object({
 const deletionErrorSchema = z.object({ code: z.string().optional() })
 
 export function SettingsPage() {
-  const {
-    avatar,
-    email,
-    image,
-    onAccountDeleted,
-    onPasswordChange,
-    passwordChanged,
-    sessionId,
-  } = useSignedIn()
+  const { avatar, email, image, onAccountDeleted, sessionId } = useSignedIn()
   const [confirmingDeletion, setConfirmingDeletion] = useState(false)
   const [confirmationEmail, setConfirmationEmail] = useState('')
   const [deletionPending, setDeletionPending] = useState(false)
@@ -100,11 +92,7 @@ export function SettingsPage() {
           </Field.Root>
           <AvatarSettings avatar={avatar} email={email} providerUrl={image} />
         </Stack>
-        <PasswordSettings
-          onPasswordChange={onPasswordChange}
-          passwordChanged={passwordChanged}
-          sessionId={sessionId}
-        />
+        <PasswordSettings sessionId={sessionId} />
         <Stack
           as="section"
           bg="bg.error"

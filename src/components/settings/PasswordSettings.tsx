@@ -9,18 +9,11 @@ import { getAuthErrorMessage } from '@/lib/auth-errors'
 import { PasswordRequirements } from '@/components/auth/PasswordRequirements'
 import { isValidPassword, passwordMaxLength } from '@/lib/password-policy'
 import { FormActions } from '@/components/FormActions'
+import { notifySuccess } from '@/lib/feedback'
 
 const availabilitySchema = z.object({ hasPassword: z.boolean() })
 
-export function PasswordSettings({
-  onPasswordChange,
-  passwordChanged,
-  sessionId,
-}: {
-  onPasswordChange: (changed: boolean) => void
-  passwordChanged: boolean
-  sessionId: string
-}) {
+export function PasswordSettings({ sessionId }: { sessionId: string }) {
   const [hasPassword, setHasPassword] = useState<boolean | null>(null)
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
@@ -60,7 +53,6 @@ export function PasswordSettings({
   async function submit(event: FormEvent) {
     event.preventDefault()
     setError('')
-    onPasswordChange(false)
     if (!isValidPassword(newPassword)) {
       setError(
         newPassword.length > passwordMaxLength
@@ -93,7 +85,7 @@ export function PasswordSettings({
       setCurrentPassword('')
       setNewPassword('')
       setConfirmPassword('')
-      onPasswordChange(true)
+      notifySuccess('Dein Passwort wurde geändert.')
     } catch (changeError) {
       console.error('Passwort konnte nicht geändert werden:', changeError)
       setError(
@@ -172,11 +164,6 @@ export function PasswordSettings({
           {error && (
             <Text color="fg.error" role="alert">
               {error}
-            </Text>
-          )}
-          {passwordChanged && (
-            <Text color="fg.success" role="status">
-              Dein Passwort wurde geändert.
             </Text>
           )}
           <FormActions>

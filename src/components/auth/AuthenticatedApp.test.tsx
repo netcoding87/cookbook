@@ -47,7 +47,6 @@ const authMocks = vi.hoisted(() => ({
   signUpEmail: vi.fn(),
   signOut: vi.fn(),
   broadcast: vi.fn(),
-  passwordSettingsProps: vi.fn(),
   avatarSettingsProps: vi.fn(),
   createRecipeScope: vi.fn(() => ({
     dispose: vi.fn().mockResolvedValue(undefined),
@@ -112,17 +111,7 @@ vi.mock('@/components/settings/AvatarSettings', () => ({
 }))
 
 vi.mock('@/components/settings/PasswordSettings', () => ({
-  PasswordSettings: (props: {
-    onPasswordChange: (changed: boolean) => void
-    passwordChanged: boolean
-  }) => {
-    authMocks.passwordSettingsProps(props)
-    return (
-      <div>
-        {props.passwordChanged ? 'Password changed' : 'Password settings'}
-      </div>
-    )
-  },
+  PasswordSettings: () => <div>Password settings</div>,
 }))
 
 let systemIsDark = false
@@ -510,60 +499,6 @@ describe('AuthenticatedApp', () => {
     expect(authMocks.avatarSettingsProps).toHaveBeenCalledWith(
       expect.objectContaining({ email: 'alex@example.com' }),
     )
-  })
-
-  it('keeps password confirmation through revalidation but not across sessions', async () => {
-    const user = {
-      name: 'Alex',
-      email: 'alex@example.com',
-      emailVerified: true,
-    }
-    const sessionState = {
-      data: { session: { id: 'session-a' }, user },
-      isPending: false,
-      isRefetching: false,
-      error: null,
-    }
-    authMocks.useSession.mockReturnValue(sessionState)
-    const app = renderApp('settings')
-    await screen.findByText('Password settings')
-    expect(
-      screen.getByRole('heading', { level: 1, name: 'Einstellungen' }),
-    ).toBeVisible()
-    const { onPasswordChange } =
-      authMocks.passwordSettingsProps.mock.lastCall![0]
-
-    authMocks.useSession.mockReturnValue({
-      ...sessionState,
-      isRefetching: true,
-    })
-    app.rerender(
-      <Provider>
-        <TestApp page="settings" />
-      </Provider>,
-    )
-    expect(screen.getByText('Password settings')).not.toBeVisible()
-    act(() => onPasswordChange(true))
-
-    authMocks.useSession.mockReturnValue(sessionState)
-    app.rerender(
-      <Provider>
-        <TestApp page="settings" />
-      </Provider>,
-    )
-    expect(await screen.findByText('Password changed')).toBeVisible()
-
-    authMocks.useSession.mockReturnValue({
-      ...sessionState,
-      data: { session: { id: 'session-b' }, user },
-    })
-    app.rerender(
-      <Provider>
-        <TestApp page="settings" />
-      </Provider>,
-    )
-    expect(await screen.findByText('Password settings')).toBeVisible()
-    expect(screen.queryByText('Password changed')).not.toBeInTheDocument()
   })
 
   it('remembers overview selections through revalidation but not across sessions', async () => {

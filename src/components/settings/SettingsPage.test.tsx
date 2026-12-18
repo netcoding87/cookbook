@@ -34,8 +34,6 @@ function renderSettingsPage() {
     email: 'alex@example.com',
     image: null,
     onAccountDeleted,
-    onPasswordChange: vi.fn(),
-    passwordChanged: false,
     sessionId: 'test-session',
   }
   render(

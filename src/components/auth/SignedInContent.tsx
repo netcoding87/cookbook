@@ -34,8 +34,6 @@ type Props = {
   email: string
   image: string | null | undefined
   onAccountDeleted: (notificationSent: boolean) => void
-  onPasswordChange: (changed: boolean) => void
-  passwordChanged: boolean
   sessionId: string
   busy?: boolean
   statusContent?: React.ReactNode
@@ -46,8 +44,6 @@ export function SignedInContent({
   email,
   image,
   onAccountDeleted,
-  onPasswordChange,
-  passwordChanged,
   sessionId,
   busy = false,
   statusContent,
@@ -182,8 +178,6 @@ export function SignedInContent({
             email,
             image,
             onAccountDeleted,
-            onPasswordChange,
-            passwordChanged,
             sessionId,
           }}
         >

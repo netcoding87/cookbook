@@ -13,13 +13,13 @@
 - [x] 2.2 Fire `notifyPending(syncPendingDeletedMessage)` for a pending deletion in `RecipeViewPage`; keep the deletion error inline; update `RecipeViewPage.test.tsx` for the pending toast and for an inline error without a toast
 - [x] 2.3 Remove `RecipeFeedbackContext` (file, provider in `SignedInContent`, consumers in `RecipesPage`, `RecipeViewPage`, `RecipeImport`, `RecipeEditorPage`, wrapper in `src/test/render.tsx`) and verify `grep -r RecipeFeedback src` finds nothing and `SignedInRecipes.test.tsx` and the import tests pass
 - [x] 2.4 Switch `RecipeSharingControls` to `notifySuccess('Link kopiert.')`, drop its local toaster and `dismiss()` calls; verify `RecipeSharingControls.test.tsx` covers the toast on success and inline error without toast on failure
-- [ ] 2.5 Verify the e2e recipe journey (`e2e/recipes.spec.ts`) still finds "Rezept erfolgreich gespeichert." after saving, adjusting the locator only if needed, with `npm run test:e2e`
+- [x] 2.5 Verify the e2e recipe journey (`e2e/recipes.spec.ts`) still finds "Rezept erfolgreich gespeichert." after saving, adjusting the locator only if needed, with `npm run test:e2e`
 
 ## 3. Account feedback
 
-- [ ] 3.1 Replace the inline success text in `AvatarSettings` / `AvatarEditorForm` (`onMessage`) with `notifySuccess` for save and removal; keep errors inline; update `AvatarEditorForm.test.tsx` and add avatar removal coverage
-- [ ] 3.2 Replace "Dein Passwort wurde geändert." in `PasswordSettings` with `notifySuccess`; keep errors inline; cover success toast and inline failure in a test
-- [ ] 3.3 Replace `verificationMessage` in `AuthPage` with `notifySuccess` using the existing non-disclosing text, keeping the verification instructions on the page; cover it in a test
+- [x] 3.1 Replace the inline success text in `AvatarSettings` / `AvatarEditorForm` (`onMessage`) with `notifySuccess` for save and removal; keep errors inline; update `AvatarEditorForm.test.tsx` and add avatar removal coverage
+- [x] 3.2 Replace "Dein Passwort wurde geändert." in `PasswordSettings` with `notifySuccess` and remove the lifted `passwordChanged` / `onPasswordChange` state up to `AuthenticatedApp`; keep errors inline; cover success toast and inline failure in a test
+- [x] 3.3 Replace `verificationMessage` in `AuthPage` with `notifySuccess` using the existing non-disclosing text, keeping the verification instructions on the page; cover it in a test
 
 ## 4. Conventions and verification
 

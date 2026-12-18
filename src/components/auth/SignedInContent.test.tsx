@@ -38,8 +38,6 @@ function renderSignedInContent(path = '/') {
       email="alex@example.com"
       image={null}
       onAccountDeleted={vi.fn()}
-      onPasswordChange={vi.fn()}
-      passwordChanged={false}
       sessionId="test-session"
     >
       <p>Page content</p>
