@@ -23,9 +23,9 @@
 
 ## 4. Conventions and verification
 
-- [ ] 4.1 Add the success-toast rule (success via `src/lib/feedback.ts` toasts, failures and page states inline) to the conventions in `AGENTS.md` and verify it does not contradict the error presentation rule
-- [ ] 4.2 Check in a browser at a narrow and a wide viewport that toasts appear fully visible after saving a recipe, changing the avatar and copying a share link, and survive the navigation after a save
-- [ ] 4.3 Run `npm run test`, `npm run typecheck`, `npm run lint`, `npm run format`, `npm run build` and `npm run test:e2e`, and verify all pass
+- [x] 4.1 Add the success-toast rule (success via `src/lib/feedback.ts` toasts, failures and page states inline) to the conventions in `AGENTS.md` and verify it does not contradict the error presentation rule
+- [x] 4.2 Check in a browser at a narrow and a wide viewport that toasts appear fully visible after saving a recipe, changing the avatar and copying a share link, and survive the navigation after a save
+- [x] 4.3 Run `npm run test`, `npm run typecheck`, `npm run lint`, `npm run format`, `npm run build` and `npm run test:e2e`, and verify all pass
 
 ## Workflow follow-up
 
