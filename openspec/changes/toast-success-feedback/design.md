@@ -48,7 +48,7 @@ files in `src/components/ui/`.
 
 Add `src/lib/feedback.ts` with `notifySuccess(title)` and
 `notifyPending(title)` that call `toaster.create` with the shared types and
-durations (`success` with the snippet's default duration, `info` with a
+durations (`success` with 5 s instead of the snippet default of 2 s, which is too short to read after a navigation, `info` with a
 duration of 20 s for stored-but-unsynchronized changes). Call
 sites never pass types or durations directly, which keeps the rule from
 `action-feedback` in one place and gives tests one module to observe.

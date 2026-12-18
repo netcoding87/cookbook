@@ -2,10 +2,10 @@
 
 ## 1. Shared toaster
 
-- [ ] 1.1 Add Chakra's `toaster` snippet as `src/components/ui/toaster.tsx` with the Chakra CLI, unmodified, and verify `npm run typecheck` passes
-- [ ] 1.2 Render `<Toaster />` once inside the `Provider` in `src/routes/__root.tsx` and verify `npm run build` succeeds
-- [ ] 1.3 Add `src/lib/feedback.ts` with `notifySuccess` (`success`, default duration) and `notifyPending` (`info`, 20 s duration); cover type and duration with a co-located unit test
-- [ ] 1.4 Render `<Toaster />` in `renderPage` (`src/test/render.tsx`) and verify a component test can find a toast created through `notifySuccess` by its text
+- [x] 1.1 Add Chakra's `toaster` snippet as `src/components/ui/toaster.tsx` with the Chakra CLI, unmodified, and verify `npm run typecheck` passes
+- [x] 1.2 Render `<Toaster />` once inside the `Provider` in `src/routes/__root.tsx` and verify `npm run build` succeeds
+- [x] 1.3 Add `src/lib/feedback.ts` with `notifySuccess` (`success`, 5 s duration) and `notifyPending` (`info`, 20 s duration); cover type and duration with a co-located unit test
+- [x] 1.4 Render `<Toaster />` in `renderPage` (`src/test/render.tsx`) and verify a component test can find a toast created through `notifySuccess` by its text
 
 ## 2. Recipe feedback
 

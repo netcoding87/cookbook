@@ -1,6 +1,7 @@
 import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { Provider } from '@/components/ui/provider'
+import { Toaster } from '@/components/ui/toaster'
 import { ShellErrorBoundary } from '@/components/ShellErrorBoundary'
 
 function usePwaServiceWorker() {
@@ -23,7 +24,10 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       </head>
       <body>
         <ShellErrorBoundary>
-          <Provider>{children}</Provider>
+          <Provider>
+            {children}
+            <Toaster />
+          </Provider>
         </ShellErrorBoundary>
         <Scripts />
       </body>

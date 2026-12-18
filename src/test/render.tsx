@@ -14,6 +14,7 @@ import type { RecipeOverviewSearch } from '@/lib/recipe-overview-search'
 import { RecipeDraftContext } from '@/components/recipes/RecipeDraftContext'
 import { RecipeFeedbackContext } from '@/components/recipes/RecipeFeedbackContext'
 import { RecipeOverviewSearchContext } from '@/components/recipes/RecipeOverviewSearchContext'
+import { Toaster, toaster } from '@/components/ui/toaster'
 
 export type RenderPageOptions = {
   /** Path the memory router starts at. */
@@ -45,7 +46,8 @@ function FeedbackProvider({
  * Renders a signed-in page with Chakra, the session contexts the recipe
  * pages expect, and a real TanStack router on an in-memory history, so
  * links, navigation and blockers behave as in the app. Navigation leaves
- * the rendered page in place; assert on `router.state.location`.
+ * the rendered page in place; assert on `router.state.location`. Toasts
+ * render as in the app; toasts of earlier tests are removed first.
  */
 export async function renderPage(
   ui: ReactElement,
@@ -59,6 +61,7 @@ export async function renderPage(
     routeTree: rootRoute,
   })
   const user = userEvent.setup()
+  toaster.remove()
   const result = render(
     <ChakraProvider value={defaultSystem}>
       <RecipeDraftContext.Provider value={draft}>
@@ -68,6 +71,7 @@ export async function renderPage(
           </FeedbackProvider>
         </RecipeOverviewSearchContext.Provider>
       </RecipeDraftContext.Provider>
+      <Toaster />
     </ChakraProvider>,
   )
   await act(() => router.load())
