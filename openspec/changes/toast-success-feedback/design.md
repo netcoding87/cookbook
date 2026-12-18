@@ -67,6 +67,20 @@ pending. All `feedback.setMessage('')` calls, the provider in
 `SignedInContent`, the context file and its wrapper in `src/test/render.tsx`
 are removed. Clearing is no longer needed because toasts expire.
 
+### Confirm deletion only after the server and stream confirmed it
+
+`collection.delete` removes the recipe optimistically, but `deleteRecipe`
+already awaits `isPersisted` (server response and txid in the stream, up to
+5 s). We keep that: on success the view calls `notifySuccess('Rezept wurde
+gelöscht.')` (or `notifyPending` on a txid timeout) and navigates; on failure
+TanStack DB rolls the deletion back, the dialog stays open and shows an error
+alert above its actions, and confirming again retries.
+
+- Alternative: navigate immediately and report a failure with a toast in the
+  list. Rejected: it shows a success that can turn out false, makes the
+  recipe reappear unexplained in the list and would turn a failure into a
+  toast, against `error-presentation`.
+
 ### Remove the lifted password confirmation state
 
 `passwordChanged` / `onPasswordChange` were lifted from `PasswordSettings`

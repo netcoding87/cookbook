@@ -14,12 +14,14 @@ success feedback makes confirmations unobtrusive and removes that plumbing.
 
 - Acknowledge successful user-initiated requests with a temporary toast from
   one application-wide toaster instead of inline status text: recipe save
-  (create and edit), recipe deletion when its synchronization is still
-  pending, avatar save and removal, password change, verification link
+  (create and edit), recipe deletion (informational when its
+  synchronization is still pending), avatar save and removal, password change, verification link
   resend, and share link copy.
 - Present "stored but not yet synchronized" outcomes as an informational
   toast that stays visible longer than a plain success confirmation.
 - Keep the success toast visible across the navigation that follows a save.
+- Report a failed recipe deletion inside the still-open confirmation dialog,
+  above its actions, so confirming again retries it.
 - Keep all failures (validation, request and action errors) inline as today;
   failures never produce a success toast. `error-presentation` is unchanged.
 - Keep texts that describe a page state (password recovery requested, email
@@ -41,6 +43,8 @@ success feedback makes confirmations unobtrusive and removes that plumbing.
 - `recipe-management`: the recipe form navigation acknowledges a successful
   save with a success toast that remains visible after returning to the list
   or reading view.
+- `recipe-management`: deleting from the reading view confirms success with a
+  toast and reports a failure in the open confirmation dialog.
 
 ## Impact
 

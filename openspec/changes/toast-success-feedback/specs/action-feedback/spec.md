@@ -21,6 +21,12 @@ within the viewport with its message visible.
 - **THEN** a success toast confirms that the recipe was saved
 - **AND** no inline confirmation text is shown on the page
 
+#### Scenario: Recipe deleted
+
+- **WHEN** a user successfully deletes a recipe
+- **THEN** a success toast confirms that the recipe was deleted
+- **AND** no inline confirmation text is shown on the page
+
 #### Scenario: Avatar saved or removed
 
 - **WHEN** a user successfully saves a new avatar crop or removes their custom avatar
@@ -104,7 +110,7 @@ NOT show a success toast.
 
 #### Scenario: Request fails
 
-- **WHEN** saving a recipe, avatar, password or sharing state, or copying a share link fails
+- **WHEN** saving a recipe, avatar, password or sharing state, deleting a recipe, or copying a share link fails
 - **THEN** the error is shown inline in its context
 - **AND** no success toast appears
 

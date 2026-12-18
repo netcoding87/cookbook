@@ -15,6 +15,8 @@
 - [x] 2.4 Switch `RecipeSharingControls` to `notifySuccess('Link kopiert.')`, drop its local toaster and `dismiss()` calls; verify `RecipeSharingControls.test.tsx` covers the toast on success and inline error without toast on failure
 - [x] 2.5 Verify the e2e recipe journey (`e2e/recipes.spec.ts`) still finds "Rezept erfolgreich gespeichert." after saving, adjusting the locator only if needed, with `npm run test:e2e`
 
+- [x] 2.6 Confirm a successful deletion in `RecipeViewPage` with `notifySuccess('Rezept wurde gelöscht.')`; on failure keep the dialog open with an error alert above its actions and retry on confirming again; cover success toast, failure in the dialog without toast, and a successful retry in `RecipeViewPage.test.tsx`
+
 ## 3. Account feedback
 
 - [x] 3.1 Replace the inline success text in `AvatarSettings` / `AvatarEditorForm` (`onMessage`) with `notifySuccess` for save and removal; keep errors inline; update `AvatarEditorForm.test.tsx` and add avatar removal coverage

@@ -10,7 +10,6 @@ import {
   Portal,
   Separator,
   Stack,
-  Text,
 } from '@chakra-ui/react'
 import { useLiveQuery } from '@tanstack/react-db'
 import { Link as RouterLink, useNavigate } from '@tanstack/react-router'
@@ -22,7 +21,7 @@ import type { RecipeScope } from '@/db/collections'
 import type { Recipe } from '@/lib/recipe'
 import { ErrorState } from '@/components/ErrorState'
 import { Loading } from '@/components/Loading'
-import { notifyPending } from '@/lib/feedback'
+import { notifyPending, notifySuccess } from '@/lib/feedback'
 import {
   RecipeSyncPendingError,
   initialRecipeSyncStatus,
@@ -180,9 +179,9 @@ export function RecipeViewPage({
   async function deleteRecipe() {
     if (!recipe) return
     setDeleteError('')
+    // The dialog stays open on failure, so confirming again retries.
     if (scope.getSyncStatus().failed) {
       setDeleteError(syncBlockedMessage)
-      setDialogOpen(false)
       return
     }
     setDeletingRecipe(recipe)
@@ -196,13 +195,16 @@ export function RecipeViewPage({
         syncPending = true
       }
       if (syncPending) notifyPending(syncPendingDeletedMessage)
+      else notifySuccess('Rezept wurde gelöscht.')
+      setDialogOpen(false)
       void navigate({ to: '/', search: overviewSearchMemory.current })
     } catch (cause) {
       console.error('Rezept konnte nicht gelöscht werden:', cause)
-      setDeleteError('Das Rezept konnte nicht gelöscht werden.')
+      setDeleteError(
+        'Das Rezept konnte nicht gelöscht werden. Bitte versuche es erneut.',
+      )
     } finally {
       setDeletingRecipe(null)
-      setDialogOpen(false)
     }
   }
 
@@ -277,11 +279,6 @@ export function RecipeViewPage({
             </Alert.Content>
           </Alert.Root>
         )}
-        {deleteError && (
-          <Text color="fg.error" data-print-hide role="alert">
-            {deleteError}
-          </Text>
-        )}
         <RecipeContent
           imageSrc={`/api/recipe-image?id=${encodeURIComponent(recipe.id)}&revision=${recipe.revision}`}
           recipe={recipe}
@@ -307,7 +304,10 @@ export function RecipeViewPage({
           <Menu.Root
             onSelect={({ value }) => {
               if (value === 'print') window.print()
-              if (value === 'delete' && !syncFailed) setDialogOpen(true)
+              if (value === 'delete' && !syncFailed) {
+                setDeleteError('')
+                setDialogOpen(true)
+              }
             }}
             positioning={{ placement: 'bottom-end' }}
           >
@@ -366,7 +366,9 @@ export function RecipeViewPage({
             finalFocusEl={() => menuTriggerRef.current}
             initialFocusEl={() => cancelRef.current}
             onOpenChange={({ open }) => {
-              if (!deletingRecipe) setDialogOpen(open)
+              if (deletingRecipe) return
+              setDialogOpen(open)
+              setDeleteError('')
             }}
             open={dialogOpen}
             role="alertdialog"
@@ -379,10 +381,18 @@ export function RecipeViewPage({
                     <Dialog.Title>Rezept löschen?</Dialog.Title>
                   </Dialog.Header>
                   <Dialog.Body>
-                    <Dialog.Description>
-                      Möchtest du „{recipe.name}“ wirklich löschen? Diese Aktion
-                      kann nicht rückgängig gemacht werden.
-                    </Dialog.Description>
+                    <Stack gap={4}>
+                      <Dialog.Description>
+                        Möchtest du „{recipe.name}“ wirklich löschen? Diese
+                        Aktion kann nicht rückgängig gemacht werden.
+                      </Dialog.Description>
+                      {deleteError && (
+                        <Alert.Root role="alert" status="error">
+                          <Alert.Indicator />
+                          <Alert.Description>{deleteError}</Alert.Description>
+                        </Alert.Root>
+                      )}
+                    </Stack>
                   </Dialog.Body>
                   <Dialog.Footer>
                     <FormActions>

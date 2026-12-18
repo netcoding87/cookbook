@@ -447,6 +447,7 @@ describe('RecipeViewPage', () => {
         { method: 'DELETE', recipe: { id: otherSoup.id } },
       ])
       expect(serverRecipes()).toEqual([soup])
+      expect(await screen.findByText('Rezept wurde gelöscht.')).toBeVisible()
     })
 
     it('reports a deletion that synchronization has not delivered yet as done', async () => {
@@ -468,6 +469,7 @@ describe('RecipeViewPage', () => {
 
       await waitFor(() => expect(router.state.location.pathname).toBe('/'))
       expect(await screen.findByText(syncPendingDeletedMessage)).toBeVisible()
+      expect(screen.queryByText('Rezept wurde gelöscht.')).toBeNull()
       expect(screen.queryByText(/txId|konnte nicht gelöscht/)).toBeNull()
       expect(test.serverRecipes()).toEqual([otherSoup])
     })
@@ -492,32 +494,82 @@ describe('RecipeViewPage', () => {
       )
     })
 
-    it('shows an error when a confirmed recipe deletion fails', async () => {
+    it('reports a failed deletion in the open dialog and retries it', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {})
       const { router, serverRecipes, user } = await renderView()
       const deletions: Array<unknown> = []
       server.use(
-        http.delete('*/api/recipes', async ({ request }) => {
-          deletions.push(await request.json())
-          return HttpResponse.json({ error: 'Fehler.' }, { status: 500 })
-        }),
+        http.delete(
+          '*/api/recipes',
+          async ({ request }) => {
+            deletions.push(await request.json())
+            return HttpResponse.json({ error: 'Fehler.' }, { status: 500 })
+          },
+          { once: true },
+        ),
       )
       await selectRecipeAction(user, 'Löschen')
       const dialog = await screen.findByRole('alertdialog')
+      const confirm = within(dialog).getByRole('button', {
+        name: 'Rezept endgültig löschen',
+      })
 
+      await user.click(confirm)
+
+      const alert = await within(dialog).findByRole('alert')
+      expect(alert).toHaveTextContent(
+        'Das Rezept konnte nicht gelöscht werden.',
+      )
+      // The error sits above the dialog's actions.
+      expect(
+        alert.compareDocumentPosition(confirm) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+      expect(queryToasts()).toEqual([])
+      expect(deletions).toEqual([{ id: soup.id }])
+      expect(serverRecipes()).toContainEqual(soup)
+      expect(router.state.location.pathname).toBe(`/${soup.id}`)
+      // The recipe stays displayed behind the modal dialog.
+      expect(
+        screen.getByRole('heading', { hidden: true, level: 2, name: 'Suppe' }),
+      ).toBeInTheDocument()
+
+      // Confirming again retries; this time the test scope deletes it.
+      await user.click(confirm)
+
+      await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+      expect(serverRecipes()).not.toContainEqual(soup)
+      expect(await screen.findByText('Rezept wurde gelöscht.')).toBeVisible()
+    })
+
+    it('clears a deletion error when the dialog is closed', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      const { serverRecipes, user } = await renderView()
+      server.use(
+        http.delete('*/api/recipes', () =>
+          HttpResponse.json({ error: 'Fehler.' }, { status: 500 }),
+        ),
+      )
+      await selectRecipeAction(user, 'Löschen')
+      const dialog = await screen.findByRole('alertdialog')
       await user.click(
         within(dialog).getByRole('button', {
           name: 'Rezept endgültig löschen',
         }),
       )
+      await within(dialog).findByRole('alert')
 
-      expect(await screen.findByRole('alert')).toHaveTextContent(
-        'Das Rezept konnte nicht gelöscht werden.',
+      await user.click(
+        within(dialog).getByRole('button', { name: 'Abbrechen' }),
       )
-      expect(queryToasts()).toEqual([])
-      expect(deletions).toEqual([{ id: soup.id }])
+      await waitFor(() =>
+        expect(dialog).toHaveAttribute('data-state', 'closed'),
+      )
       expect(serverRecipes()).toContainEqual(soup)
-      expect(router.state.location.pathname).toBe(`/${soup.id}`)
+
+      await selectRecipeAction(user, 'Löschen')
+      const reopened = await screen.findByRole('alertdialog')
+      expect(within(reopened).queryByRole('alert')).toBeNull()
     })
   })
 
@@ -783,7 +835,8 @@ describe('RecipeViewPage', () => {
       act(() => stream.fail())
       await user.click(confirm)
 
-      expect(await screen.findByText(syncBlockedMessage)).toBeVisible()
+      const dialog = screen.getByRole('alertdialog')
+      expect(await within(dialog).findByText(syncBlockedMessage)).toBeVisible()
       expect(requests).toEqual([])
     })
   })
