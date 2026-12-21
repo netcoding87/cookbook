@@ -12,7 +12,7 @@ import type { StartedTestContainer } from 'testcontainers'
 /** Renovate keeps these in step with the Compose files (see renovate.json). */
 export const electricImage = 'electricsql/electric:1.8.1'
 export const postgresImage = 'postgres:17-alpine'
-export const mailpitImage = 'axllent/mailpit:v1.27.4'
+export const mailpitImage = 'axllent/mailpit:v1.35.1'
 
 const templateDatabase = 'cookbook_template'
 
