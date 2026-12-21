@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { CollectionPreloadAbortedError } from '@tanstack/react-db'
 import { HttpResponse, delay, http } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RecipeSyncPendingError, createRecipeScope } from './collections'
@@ -15,6 +16,16 @@ afterEach(() => {
 const recipeId = '98bfbf4a-5d4a-4771-8dce-e68f949c688f'
 
 type ShapeAnswer = () => Response | Promise<Response | void>
+
+/**
+ * Starts the initial synchronization of a scope that is disposed before it
+ * becomes ready. Cleaning the collection up rejects such a pending preload.
+ */
+function abandonedPreload(scope: RecipeScope) {
+  return expect(scope.collection.preload()).rejects.toBeInstanceOf(
+    CollectionPreloadAbortedError,
+  )
+}
 
 /** An Electric shape response with the given rows and column types. */
 function shapeResponse(
@@ -139,8 +150,8 @@ describe('session recipe scopes', () => {
     const requests = serveShape()
     const first = createRecipeScope('session-a')
     const second = createRecipeScope('session-b')
-    const firstReady = first.collection.preload()
-    const secondReady = second.collection.preload()
+    const firstReady = abandonedPreload(first)
+    const secondReady = abandonedPreload(second)
     await vi.waitFor(() => expect(requests).toHaveLength(2))
 
     const [firstRequest, secondRequest] = requests
@@ -203,7 +214,7 @@ describe('session recipe scopes', () => {
     })
     const oldScope = createRecipeScope('session-a')
     const nextScope = createRecipeScope('session-b')
-    const ready = oldScope.collection.preload()
+    const ready = abandonedPreload(oldScope)
     await vi.waitFor(() => expect(requests).toHaveLength(1))
     await oldScope.dispose()
     finishRequest()
@@ -325,7 +336,7 @@ describe('session recipe scopes', () => {
     serveShape(() => new HttpResponse('unavailable', { status: 401 }))
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const scope = createRecipeScope('session-a')
-    const ready = scope.collection.preload()
+    const ready = abandonedPreload(scope)
     await vi.waitFor(() => expect(scope.getSyncStatus().failed).toBe(true))
 
     const transaction = scope.collection.insert({
@@ -402,7 +413,7 @@ describe('session recipe scopes', () => {
     const failure = () => new HttpResponse('unavailable', { status: 503 })
     const requests = serveShape(failure, failure, failure)
     const scope = createRecipeScope('session-a')
-    const ready = scope.collection.preload()
+    const ready = abandonedPreload(scope)
 
     await vi.waitFor(() => expect(requests.length).toBeGreaterThanOrEqual(4))
     expect(scope.getSyncStatus().failed).toBe(true)
@@ -415,7 +426,7 @@ describe('session recipe scopes', () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
     const requests = serveShape(() => delay('infinite'))
     const scope = createRecipeScope('session-a')
-    const ready = scope.collection.preload()
+    const ready = abandonedPreload(scope)
     await vi.waitFor(() => expect(requests).toHaveLength(1))
 
     await scope.dispose()
@@ -435,7 +446,7 @@ describe('session recipe scopes', () => {
       // Without a cap, the sixth wait would be about 32 s.
       const requests = serveShape(...Array.from({ length: 8 }, () => failure))
       const scope = createRecipeScope('session-a')
-      const ready = scope.collection.preload()
+      const ready = abandonedPreload(scope)
       for (let attempt = 1; attempt <= 7; attempt++) {
         await vi.advanceTimersByTimeAsync(10_000)
         expect(requests.length).toBeGreaterThan(attempt)

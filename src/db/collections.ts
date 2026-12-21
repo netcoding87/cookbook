@@ -30,6 +30,9 @@ export class RecipeSyncPendingError extends Error {
   }
 }
 
+/** How long a stored change waits for the stream before it counts as pending. */
+const syncConfirmationTimeout = 5_000
+
 /** Reports a stored change whose stream confirmation timed out as pending. */
 async function confirmed(persisted: Promise<unknown>) {
   try {
@@ -182,16 +185,30 @@ export function createElectricRecipeCollection(
         },
         onError: (error) => (context.reportFailure(error) ? {} : undefined),
       },
-      onInsert: ({ transaction }) => {
+      // Wait for the stream to deliver the stored change; after this timeout
+      // confirmed() reports it as pending instead of failed.
+      onInsert: async ({ collection, transaction }) => {
         const mutation = transaction.mutations[0]
-        return context.persist.insert(mutation.modified, mutation.metadata)
+        const { txid } = await context.persist.insert(
+          mutation.modified,
+          mutation.metadata,
+        )
+        await collection.utils.awaitTxId(txid, syncConfirmationTimeout)
       },
-      onUpdate: ({ transaction }) => {
+      onUpdate: async ({ collection, transaction }) => {
         const mutation = transaction.mutations[0]
-        return context.persist.update(mutation.modified, mutation.metadata)
+        const { txid } = await context.persist.update(
+          mutation.modified,
+          mutation.metadata,
+        )
+        await collection.utils.awaitTxId(txid, syncConfirmationTimeout)
       },
-      onDelete: ({ transaction }) =>
-        context.persist.delete(transaction.mutations[0].original.id),
+      onDelete: async ({ collection, transaction }) => {
+        const { txid } = await context.persist.delete(
+          transaction.mutations[0].original.id,
+        )
+        await collection.utils.awaitTxId(txid, syncConfirmationTimeout)
+      },
     }),
   )
 }
