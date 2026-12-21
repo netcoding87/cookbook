@@ -1,4 +1,4 @@
-FROM node:24.12.0-alpine AS builder
+FROM node:24.24.0-alpine AS builder
 WORKDIR /app
 ARG BUILD_DATE
 ARG BUILD_SHA
@@ -12,7 +12,7 @@ RUN npm run build
 # The built server bundles its dependencies and traces native ones (sharp)
 # into .output/server/node_modules, and applies pending migrations from
 # drizzle/ at startup, so the runtime needs no project node_modules.
-FROM node:24.12.0-alpine
+FROM node:24.24.0-alpine
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=builder /app/drizzle ./drizzle
