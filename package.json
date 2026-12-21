@@ -65,7 +65,7 @@
     "@types/react-dom": "^19.2.0",
     "@types/sanitize-html": "^2.16.2",
     "@vite-pwa/assets-generator": "^2.0.0",
-    "@vite-pwa/tanstack": "^0.0.6",
+    "@vite-pwa/tanstack": "^0.0.7",
     "@vitejs/plugin-react": "^6.3.0",
     "@vitest/coverage-v8": "^4.1.12",
     "dotenv": "^17.2.3",
