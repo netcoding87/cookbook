@@ -1,8 +1,8 @@
 import { getRouteApi } from '@tanstack/react-router'
-import { useRecipeScopeContext } from './RecipeScopeContext'
-import type { RecipeOverviewSearch } from '@/lib/recipe-overview-search'
 import { Loading } from '@/components/Loading'
 import { RecipesPage } from '@/components/recipes/RecipesPage'
+import { useRecipeScopeContext } from './RecipeScopeContext'
+import type { RecipeOverviewSearch } from '@/lib/recipe-overview-search'
 
 const overviewRoute = getRouteApi('/_app/')
 

@@ -1,8 +1,8 @@
 import { HttpResponse, delay, http } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { proxyRecipes } from './api.electric.recipes'
 import { getRecipeSession } from '@/lib/auth'
 import { server } from '@/test/msw/server'
+import { proxyRecipes } from './api.electric.recipes'
 
 vi.mock('@/lib/auth', () => ({
   getRecipeSession: vi.fn(),

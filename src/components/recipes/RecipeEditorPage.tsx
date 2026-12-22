@@ -2,12 +2,6 @@ import { useContext, useEffect, useState, useSyncExternalStore } from 'react'
 import { Button, Container, Separator, Stack } from '@chakra-ui/react'
 import { useLiveQuery } from '@tanstack/react-db'
 import { Link as RouterLink, useNavigate } from '@tanstack/react-router'
-import { RecipeForm } from './RecipeForm'
-import { RecipeDraftContext } from './RecipeDraftContext'
-import { useRecipeOverviewSearchMemory } from './RecipeOverviewSearchContext'
-import { RecipeImportSection } from './RecipeImport'
-import type { RecipeScope } from '@/db/collections'
-import type { Recipe } from '@/lib/recipe'
 import { ErrorState } from '@/components/ErrorState'
 import { Loading } from '@/components/Loading'
 import { notifyPending, notifySuccess } from '@/lib/feedback'
@@ -15,6 +9,12 @@ import {
   initialRecipeSyncStatus,
   syncPendingSavedMessage,
 } from '@/db/collections'
+import { RecipeForm } from './RecipeForm'
+import { RecipeDraftContext } from './RecipeDraftContext'
+import { useRecipeOverviewSearchMemory } from './RecipeOverviewSearchContext'
+import { RecipeImportSection } from './RecipeImport'
+import type { RecipeScope } from '@/db/collections'
+import type { Recipe } from '@/lib/recipe'
 
 export function RecipeEditorPage({
   photoImportEnabled = false,

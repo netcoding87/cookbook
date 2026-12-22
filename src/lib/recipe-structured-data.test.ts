@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { formatIsoDuration } from '@/lib/recipe-import/duration'
 import {
   parseGermanDuration,
   preparationSteps,
   serializeJsonLd,
   toSchemaOrgRecipe,
 } from './recipe-structured-data'
-import { formatIsoDuration } from '@/lib/recipe-import/duration'
 
 describe('parseGermanDuration', () => {
   it.each([

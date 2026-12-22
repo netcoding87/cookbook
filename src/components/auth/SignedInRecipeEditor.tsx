@@ -1,6 +1,6 @@
-import { useRecipeScopeContext } from './RecipeScopeContext'
 import { Loading } from '@/components/Loading'
 import { RecipeEditorPage } from '@/components/recipes/RecipeEditorPage'
+import { useRecipeScopeContext } from './RecipeScopeContext'
 
 export function SignedInRecipeEditor({
   photoImportEnabled = false,

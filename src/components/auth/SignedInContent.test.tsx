@@ -10,9 +10,9 @@ import {
   it,
   vi,
 } from 'vitest'
-import { SignedInContent } from './SignedInContent'
 import { renderPage } from '@/test/render'
 import { server } from '@/test/msw/server'
+import { SignedInContent } from './SignedInContent'
 
 // The real scope would start a shape stream; the shell only owns its
 // lifecycle, which RecipeScopeContext.test covers.

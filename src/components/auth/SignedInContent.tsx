@@ -9,14 +9,6 @@ import {
 } from '@chakra-ui/react'
 import { Link as RouterLink, useLocation } from '@tanstack/react-router'
 import { LuInfo, LuLogOut, LuSettings, LuUserRound } from 'react-icons/lu'
-import { SignedInContext } from './SignedInContext'
-import { RecipeScopeProvider } from './RecipeScopeContext'
-import {
-  UnsavedChangesContext,
-  discardChangesMessage,
-} from './UnsavedChangesContext'
-import type { RecipeDraft } from '@/components/recipes/RecipeDraftContext'
-import type { RecipeOverviewSearch } from '@/lib/recipe-overview-search'
 import { Loading } from '@/components/Loading'
 import {
   RecipeDraftContext,
@@ -29,6 +21,14 @@ import { useAvatar } from '@/components/settings/useAvatar'
 import { AppHeader, AppPanel, AppShell } from '@/components/AppLayout'
 import { authClient } from '@/lib/auth-client'
 import { getAuthErrorMessage } from '@/lib/auth-errors'
+import {
+  UnsavedChangesContext,
+  discardChangesMessage,
+} from './UnsavedChangesContext'
+import { RecipeScopeProvider } from './RecipeScopeContext'
+import { SignedInContext } from './SignedInContext'
+import type { RecipeOverviewSearch } from '@/lib/recipe-overview-search'
+import type { RecipeDraft } from '@/components/recipes/RecipeDraftContext'
 
 type Props = {
   email: string

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Box, Button, Field, Heading, Stack, Text } from '@chakra-ui/react'
 import { z } from 'zod'
-import type { FormEvent } from 'react'
 import { ErrorState } from '@/components/ErrorState'
 import { PasswordInput } from '@/components/ui/password-input'
 import { authClient } from '@/lib/auth-client'
@@ -10,6 +9,7 @@ import { PasswordRequirements } from '@/components/auth/PasswordRequirements'
 import { isValidPassword, passwordMaxLength } from '@/lib/password-policy'
 import { FormActions } from '@/components/FormActions'
 import { notifySuccess } from '@/lib/feedback'
+import type { FormEvent } from 'react'
 
 const availabilitySchema = z.object({ hasPassword: z.boolean() })
 

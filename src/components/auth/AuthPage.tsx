@@ -10,7 +10,6 @@ import {
   Stack,
   Text,
 } from '@chakra-ui/react'
-import type { FormEvent, ReactNode } from 'react'
 import { authClient } from '@/lib/auth-client'
 import { getAuthErrorMessage } from '@/lib/auth-errors'
 import { PasswordInput } from '@/components/ui/password-input'
@@ -24,6 +23,7 @@ import {
 } from '@/lib/password-policy'
 import { FormActions } from '@/components/FormActions'
 import { notifySuccess } from '@/lib/feedback'
+import type { FormEvent, ReactNode } from 'react'
 
 type AuthMode = 'sign-in' | 'sign-up'
 

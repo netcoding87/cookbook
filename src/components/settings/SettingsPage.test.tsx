@@ -4,10 +4,10 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { HttpResponse, http } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { SettingsPage } from './SettingsPage'
-import type { SignedInState } from '@/components/auth/SignedInContext'
 import { SignedInContext } from '@/components/auth/SignedInContext'
 import { server } from '@/test/msw/server'
+import { SettingsPage } from './SettingsPage'
+import type { SignedInState } from '@/components/auth/SignedInContext'
 
 type DeletionRequest = { body: unknown; headers: Record<string, string> }
 

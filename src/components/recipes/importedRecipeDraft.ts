@@ -1,3 +1,4 @@
+import { discardChangesMessage } from '@/components/auth/UnsavedChangesContext'
 import { isRecipeDraftReplaceable } from './RecipeDraftContext'
 import { initialRecipe } from './RecipeForm'
 import type { RefObject } from 'react'
@@ -8,7 +9,6 @@ import type {
   RecipeImportImage,
   RecipeImportResult,
 } from '@/lib/recipe-import/model'
-import { discardChangesMessage } from '@/components/auth/UnsavedChangesContext'
 
 const imageExtensions: Record<string, string> = {
   'image/jpeg': 'jpg',

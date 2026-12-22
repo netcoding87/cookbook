@@ -11,11 +11,11 @@ import {
   Stack,
   Text,
 } from '@chakra-ui/react'
-import { AvatarSettings } from './AvatarSettings'
-import { PasswordSettings } from './PasswordSettings'
 import { useSignedIn } from '@/components/auth/SignedInContext'
 import { getAuthErrorMessage } from '@/lib/auth-errors'
 import { FormActions } from '@/components/FormActions'
+import { PasswordSettings } from './PasswordSettings'
+import { AvatarSettings } from './AvatarSettings'
 
 const deletionResultSchema = z.object({
   success: z.literal(true),

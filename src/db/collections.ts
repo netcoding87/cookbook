@@ -5,13 +5,13 @@ import {
 } from '@tanstack/electric-db-collection'
 import { createCollection } from '@tanstack/react-db'
 import { z } from 'zod'
-import type { Recipe } from '@/lib/recipe'
-import type { RecipeImportResult } from '@/lib/recipe-import/model'
 import { recipeSchema } from '@/lib/recipe'
 import {
   RecipeImportError,
   recipeImportErrorCodes,
 } from '@/lib/recipe-import/model'
+import type { Recipe } from '@/lib/recipe'
+import type { RecipeImportResult } from '@/lib/recipe-import/model'
 
 export type RecipeImageChange =
   { action: 'keep' } | { action: 'remove' } | { action: 'replace'; file: File }

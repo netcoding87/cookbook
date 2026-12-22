@@ -2,14 +2,14 @@ import { useEffect, useState } from 'react'
 import { Button, Link, Separator, Stack, Text } from '@chakra-ui/react'
 import { useNavigate } from '@tanstack/react-router'
 import { LuBookmarkPlus } from 'react-icons/lu'
-import { RecipeContent } from './RecipeContent'
-import { RecipeEmptyState } from './RecipeEmptyState'
-import type { Recipe } from '@/lib/recipe'
 import { AppHeader, AppPanel, AppShell } from '@/components/AppLayout'
 import { ErrorState } from '@/components/ErrorState'
 import { Loading } from '@/components/Loading'
 import { authClient } from '@/lib/auth-client'
 import { recipeSchema } from '@/lib/recipe'
+import { RecipeEmptyState } from './RecipeEmptyState'
+import { RecipeContent } from './RecipeContent'
+import type { Recipe } from '@/lib/recipe'
 
 export function SharedRecipePage({
   metadataError = false,

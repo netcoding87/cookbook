@@ -1,15 +1,15 @@
 import { randomUUID } from 'node:crypto'
 import sharp from 'sharp'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { postRecipePhotoImport } from './api.recipe-photo-import'
-import type * as ClientModule from '@/lib/recipe-import/recognition-client.server'
-import type { RecognizedRecipe } from '@/lib/recipe-import/recognition-schema'
 import { getRecipeSession } from '@/lib/auth'
 import {
   RecipeImportError,
   recipeImportErrorMessages,
 } from '@/lib/recipe-import/model'
 import { recognizeRecipe } from '@/lib/recipe-import/recognition-client.server'
+import { postRecipePhotoImport } from './api.recipe-photo-import'
+import type * as ClientModule from '@/lib/recipe-import/recognition-client.server'
+import type { RecognizedRecipe } from '@/lib/recipe-import/recognition-schema'
 
 vi.mock('@/lib/auth', () => ({ getRecipeSession: vi.fn() }))
 vi.mock(

@@ -9,11 +9,11 @@ import {
 } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createTestRecipeScope } from '@/test/recipes'
+import { renderPage } from '@/test/render'
 import { RecipesPage } from './RecipesPage'
 import type { Recipe } from '@/lib/recipe'
 import type { RecipeOverviewSearch } from '@/lib/recipe-overview-search'
-import { createTestRecipeScope } from '@/test/recipes'
-import { renderPage } from '@/test/render'
 
 const noMatch = 'Keine passenden Rezepte gefunden.'
 const resetAll = 'Suche und Filter zurücksetzen'

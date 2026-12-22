@@ -10,9 +10,9 @@ import {
   Text,
 } from '@chakra-ui/react'
 import { LuCamera, LuImage } from 'react-icons/lu'
-import type { useRecipeImport } from './RecipeImport'
 import { syncBlockedMessage } from '@/db/collections'
 import { FormActions } from '@/components/FormActions'
+import type { useRecipeImport } from './RecipeImport'
 
 type Props = {
   onOpenChange: (open: boolean) => void

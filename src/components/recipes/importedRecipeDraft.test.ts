@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { discardChangesMessage } from '@/components/auth/UnsavedChangesContext'
 import {
   createImportedRecipeDraft,
   importedImageFile,
@@ -6,7 +7,6 @@ import {
 } from './importedRecipeDraft'
 import type { RecipeDraft } from './RecipeDraftContext'
 import type { RecipeImportResult } from '@/lib/recipe-import/model'
-import { discardChangesMessage } from '@/components/auth/UnsavedChangesContext'
 
 const result: RecipeImportResult = {
   recipe: {

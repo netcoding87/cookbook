@@ -7,12 +7,12 @@ import {
   within,
 } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createTestRecipeScope } from '@/test/recipes'
+import { renderPage } from '@/test/render'
 import { RecipeEditorPage } from './RecipeEditorPage'
 import { RecipeForm } from './RecipeForm'
 import type { RecipeScope } from '@/db/collections'
 import type { Recipe } from '@/lib/recipe'
-import { createTestRecipeScope } from '@/test/recipes'
-import { renderPage } from '@/test/render'
 
 const jodit = vi.hoisted(() => ({
   config: null as { buttons?: Array<string>; width?: string } | null,

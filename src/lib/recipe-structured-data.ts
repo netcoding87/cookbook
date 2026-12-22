@@ -1,6 +1,6 @@
 import { Parser } from 'htmlparser2'
-import type { Recipe } from '@/lib/recipe'
 import { recipeCategories, recipeUnits } from '@/lib/recipe-options'
+import type { Recipe } from '@/lib/recipe'
 
 const durationPart =
   /(\d+(?:[.,]\d+)?)\s*(tage?n?|d|std\.?|stunden?|h|min\.?|minuten?)(?=\s|$)/giy

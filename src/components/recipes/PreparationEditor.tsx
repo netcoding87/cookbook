@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef } from 'react'
 import { Box, Field, Skeleton, VisuallyHidden } from '@chakra-ui/react'
-import type { JoditEditorProps } from 'jodit-react'
 import { useColorMode } from '@/components/ui/color-mode'
+import type { JoditEditorProps } from 'jodit-react'
 
 const JoditEditor = lazy(() => import('jodit-react'))
 

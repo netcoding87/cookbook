@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
-import type { RecipeScope } from '@/db/collections'
 import { createRecipeScope } from '@/db/collections'
+import type { RecipeScope } from '@/db/collections'
 
 type ScopeState = { scope: RecipeScope | null }
 

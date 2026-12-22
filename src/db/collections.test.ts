@@ -2,11 +2,11 @@
 import { CollectionPreloadAbortedError } from '@tanstack/react-db'
 import { HttpResponse, delay, http } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { RecipeSyncPendingError, createRecipeScope } from './collections'
-import type { RecipeScope } from './collections'
 import { createTestRecipeScope } from '@/test/recipes'
 import { server } from '@/test/msw/server'
 import { stubNodeFormData } from '@/test/node-form-data'
+import { RecipeSyncPendingError, createRecipeScope } from './collections'
+import type { RecipeScope } from './collections'
 
 afterEach(() => {
   vi.unstubAllGlobals()

@@ -1,8 +1,8 @@
 import { createContext } from 'react'
+import { discardChangesMessage } from '@/components/auth/UnsavedChangesContext'
 import type { RefObject } from 'react'
 import type { RecipeImageChange } from '@/db/collections'
 import type { Recipe } from '@/lib/recipe'
-import { discardChangesMessage } from '@/components/auth/UnsavedChangesContext'
 
 export type RecipeDraft = {
   recipe?: Recipe

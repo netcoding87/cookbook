@@ -4,10 +4,10 @@ import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { HttpResponse, http } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { AboutPage } from './AboutPage'
-import type { JsonBodyType } from 'msw'
 import { fixtures } from '@/test/msw/handlers'
 import { server } from '@/test/msw/server'
+import { AboutPage } from './AboutPage'
+import type { JsonBodyType } from 'msw'
 
 afterEach(() => {
   cleanup()

@@ -10,9 +10,9 @@ import {
 } from '@tanstack/react-router'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
+import { Loading } from '@/components/Loading'
 import { routerNavigationOptions } from './router-navigation'
 import type { ComponentType } from 'react'
-import { Loading } from '@/components/Loading'
 
 afterEach(cleanup)
 

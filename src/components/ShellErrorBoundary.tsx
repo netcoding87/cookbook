@@ -1,6 +1,6 @@
 import { Component } from 'react'
-import type { ErrorInfo, ReactNode } from 'react'
 import { confirmDiscardRecipeDraft } from '@/components/recipes/RecipeDraftContext'
+import type { ErrorInfo, ReactNode } from 'react'
 
 /**
  * Client-side boundary around the outer application shell. Its fallback must

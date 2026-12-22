@@ -2,11 +2,11 @@
 import { act, cleanup, screen, waitFor } from '@testing-library/react'
 import { HttpResponse, http } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { RecipeSharingControls } from './RecipeSharingControls'
-import type { Recipe } from '@/lib/recipe'
 import { server } from '@/test/msw/server'
 import { createTestRecipeScope } from '@/test/recipes'
 import { renderPage } from '@/test/render'
+import { RecipeSharingControls } from './RecipeSharingControls'
+import type { Recipe } from '@/lib/recipe'
 
 const recipe: Recipe = {
   id: 'c0ad6b0a-a003-40b5-b9a2-65a832f0be82',

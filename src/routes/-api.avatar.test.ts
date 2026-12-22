@@ -1,8 +1,8 @@
 import sharp from 'sharp'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { deleteAvatar, getAvatar, putAvatar } from './api.avatar'
 import { db } from '@/db'
 import { getRecipeSession } from '@/lib/auth'
+import { deleteAvatar, getAvatar, putAvatar } from './api.avatar'
 
 vi.mock('@/lib/auth', () => ({ getRecipeSession: vi.fn() }))
 vi.mock('@/db', () => ({

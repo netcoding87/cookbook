@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { Button, Flex, Heading, Stack, Text } from '@chakra-ui/react'
+import { notifySuccess } from '@/lib/feedback'
 import { AvatarEditorForm } from './AvatarEditorForm'
 import { UserAvatar } from './UserAvatar'
 import type { useAvatar } from './useAvatar'
-import { notifySuccess } from '@/lib/feedback'
 
 type Props = {
   avatar: ReturnType<typeof useAvatar>

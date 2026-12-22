@@ -9,11 +9,11 @@ import {
 } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createTestRecipeScope } from '@/test/recipes'
+import { renderPage } from '@/test/render'
 import { IngredientTable } from './IngredientTable'
 import { RecipeForm } from './RecipeForm'
 import type { RecipeIngredient } from '@/lib/recipe'
-import { createTestRecipeScope } from '@/test/recipes'
-import { renderPage } from '@/test/render'
 
 vi.mock('jodit-react', async () => {
   const React = await import('react')

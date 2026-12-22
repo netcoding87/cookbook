@@ -9,17 +9,17 @@ import {
 import { HttpResponse, http } from 'msw'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { syncPendingSavedMessage } from '@/db/collections'
+import { server } from '@/test/msw/server'
+import { stubNodeFormData } from '@/test/node-form-data'
+import { createTestRecipeScope } from '@/test/recipes'
+import { queryToasts, renderPage } from '@/test/render'
 import { RecipeEditorPage } from './RecipeEditorPage'
 import { RecipeDraftContext } from './RecipeDraftContext'
 import type { RecipeDraft } from './RecipeDraftContext'
 import type { RecipeScope } from '@/db/collections'
 import type { Recipe } from '@/lib/recipe'
 import type { RecipeOverviewSearch } from '@/lib/recipe-overview-search'
-import { syncPendingSavedMessage } from '@/db/collections'
-import { server } from '@/test/msw/server'
-import { stubNodeFormData } from '@/test/node-form-data'
-import { createTestRecipeScope } from '@/test/recipes'
-import { queryToasts, renderPage } from '@/test/render'
 
 vi.mock('jodit-react', async () => {
   const React = await import('react')
