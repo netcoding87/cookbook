@@ -17,9 +17,9 @@ import {
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { LuTrash2 } from 'react-icons/lu'
+import { recipeUnits } from '@/lib/recipe-options'
 import type { DragEndEvent } from '@dnd-kit/core'
 import type { RecipeIngredient } from '@/lib/recipe'
-import { recipeUnits } from '@/lib/recipe-options'
 
 type IngredientRowProps = {
   id: string

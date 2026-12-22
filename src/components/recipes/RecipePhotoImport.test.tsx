@@ -3,17 +3,17 @@ import { ChakraProvider, defaultSystem } from '@chakra-ui/react'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { RecipeImportSection } from './RecipeImport'
-import { RecipeDraftContext } from './RecipeDraftContext'
-import type { RecipeDraft } from './RecipeDraftContext'
-import type { RecipeScope } from '@/db/collections'
-import type { RecipeImportResult } from '@/lib/recipe-import/model'
 import { syncBlockedMessage } from '@/db/collections'
 import { downscalePhoto } from '@/lib/recipe-import/photo-downscale'
 import {
   RecipeImportError,
   recipeImportErrorMessages,
 } from '@/lib/recipe-import/model'
+import { RecipeImportSection } from './RecipeImport'
+import { RecipeDraftContext } from './RecipeDraftContext'
+import type { RecipeDraft } from './RecipeDraftContext'
+import type { RecipeScope } from '@/db/collections'
+import type { RecipeImportResult } from '@/lib/recipe-import/model'
 
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => vi.fn(),

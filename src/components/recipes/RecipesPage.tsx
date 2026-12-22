@@ -31,15 +31,6 @@ import {
   LuSearch,
   LuStar,
 } from 'react-icons/lu'
-import { RecipeEmptyState } from './RecipeEmptyState'
-import { useRecipeOverviewSearchMemory } from './RecipeOverviewSearchContext'
-import { RecipeTileSkeletonGrid } from './RecipeTileSkeleton'
-import type { RecipeScope } from '@/db/collections'
-import type {
-  RecipeFilters,
-  RecipeOverviewSearch,
-  RecipeSortOrder,
-} from '@/lib/recipe-overview-search'
 import { ErrorState } from '@/components/ErrorState'
 import { initialRecipeSyncStatus } from '@/db/collections'
 import {
@@ -57,6 +48,15 @@ import {
   recipeSearchMaxLength,
 } from '@/lib/recipe-search'
 import { FormActions } from '@/components/FormActions'
+import { RecipeTileSkeletonGrid } from './RecipeTileSkeleton'
+import { useRecipeOverviewSearchMemory } from './RecipeOverviewSearchContext'
+import { RecipeEmptyState } from './RecipeEmptyState'
+import type {
+  RecipeFilters,
+  RecipeOverviewSearch,
+  RecipeSortOrder,
+} from '@/lib/recipe-overview-search'
+import type { RecipeScope } from '@/db/collections'
 
 function getCategoryAndDescendantIds(categoryId: string) {
   const categoryIds = new Set([categoryId])

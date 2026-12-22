@@ -4,8 +4,8 @@ import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { HttpResponse, http } from 'msw'
 import { afterEach, describe, expect, it } from 'vitest'
-import { ResetPasswordPage } from './ResetPasswordPage'
 import { server } from '@/test/msw/server'
+import { ResetPasswordPage } from './ResetPasswordPage'
 
 afterEach(cleanup)
 

@@ -4,10 +4,10 @@ import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { HttpResponse, http } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { AuthPage } from './AuthPage'
 import { Toaster, toaster } from '@/components/ui/toaster'
 import { server } from '@/test/msw/server'
 import { queryToasts } from '@/test/render'
+import { AuthPage } from './AuthPage'
 
 afterEach(cleanup)
 

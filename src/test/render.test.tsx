@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { queryToasts, renderPage } from './render'
 import { notifySuccess } from '@/lib/feedback'
+import { queryToasts, renderPage } from './render'
 
 describe('renderPage', () => {
   afterEach(() => {

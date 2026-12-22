@@ -1,5 +1,5 @@
-import { emailMocks } from './email'
 import { handleAuthRequest } from '@/routes/api.auth.$'
+import { emailMocks } from './email'
 
 export const baseURL = process.env.BETTER_AUTH_URL
 export const testEmail = 'auth-flow@example.test'

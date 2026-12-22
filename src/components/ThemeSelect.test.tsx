@@ -10,8 +10,8 @@ import {
   it,
   vi,
 } from 'vitest'
-import { ThemeSelect } from './ThemeSelect'
 import { Provider } from '@/components/ui/provider'
+import { ThemeSelect } from './ThemeSelect'
 
 let systemIsDark = false
 const themeListeners = new Set<(event: MediaQueryListEvent) => void>()

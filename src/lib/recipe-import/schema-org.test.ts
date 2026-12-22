@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { toSchemaOrgRecipe } from '@/lib/recipe-structured-data'
 import { findJsonLdRecipe } from './json-ld'
 import { toRecipeImportDraft } from './mapper'
 import { mapSchemaOrgRecipe, plainText } from './schema-org'
-import { toSchemaOrgRecipe } from '@/lib/recipe-structured-data'
 
 const pageUrl = 'https://www.example.com/rezepte/kartoffelsuppe'
 

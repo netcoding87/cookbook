@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { db } from '@/db'
+import { getRecipeSession } from '@/lib/auth'
 import {
   createRecipe,
   deleteRecipe,
   getRecipe,
   updateRecipe,
 } from './api.recipes'
-import { db } from '@/db'
-import { getRecipeSession } from '@/lib/auth'
 
 vi.mock('@/lib/auth', () => ({ getRecipeSession: vi.fn() }))
 vi.mock('@/db', () => ({

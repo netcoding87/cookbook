@@ -1,6 +1,8 @@
 import { TimeoutWaitingForTxIdError } from '@tanstack/electric-db-collection'
 import { createCollection } from '@tanstack/react-db'
 import { HttpResponse, http } from 'msw'
+import { createRecipeScope } from '@/db/collections'
+import { recipeSchema } from '@/lib/recipe'
 import { server } from './msw/server'
 import type { ChangeMessageOrDeleteKeyMessage } from '@tanstack/db'
 import type {
@@ -8,8 +10,6 @@ import type {
   RecipeCollectionContext,
 } from '@/db/collections'
 import type { Recipe } from '@/lib/recipe'
-import { createRecipeScope } from '@/db/collections'
-import { recipeSchema } from '@/lib/recipe'
 
 type SyncParams = {
   begin: () => void

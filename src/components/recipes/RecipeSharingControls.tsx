@@ -13,9 +13,9 @@ import {
   Switch,
   Text,
 } from '@chakra-ui/react'
-import type { RecipeScope } from '@/db/collections'
 import { initialRecipeSyncStatus, syncBlockedMessage } from '@/db/collections'
 import { notifySuccess } from '@/lib/feedback'
+import type { RecipeScope } from '@/db/collections'
 
 type ShareState = Awaited<ReturnType<RecipeScope['getRecipeShare']>>
 

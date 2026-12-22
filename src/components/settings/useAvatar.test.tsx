@@ -2,8 +2,8 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { HttpResponse, delay, http } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useAvatar } from './useAvatar'
 import { server } from '@/test/msw/server'
+import { useAvatar } from './useAvatar'
 
 afterEach(() => {
   vi.restoreAllMocks()

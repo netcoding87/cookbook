@@ -14,11 +14,6 @@ import {
 import { useLiveQuery } from '@tanstack/react-db'
 import { Link as RouterLink, useNavigate } from '@tanstack/react-router'
 import { LuChevronDown, LuPrinter, LuTrash2 } from 'react-icons/lu'
-import { RecipeContent } from './RecipeContent'
-import { useRecipeOverviewSearchMemory } from './RecipeOverviewSearchContext'
-import { RecipeSharingControls } from './RecipeSharingControls'
-import type { RecipeScope } from '@/db/collections'
-import type { Recipe } from '@/lib/recipe'
 import { ErrorState } from '@/components/ErrorState'
 import { Loading } from '@/components/Loading'
 import { notifyPending, notifySuccess } from '@/lib/feedback'
@@ -29,6 +24,11 @@ import {
   syncPendingDeletedMessage,
 } from '@/db/collections'
 import { FormActions } from '@/components/FormActions'
+import { RecipeContent } from './RecipeContent'
+import { useRecipeOverviewSearchMemory } from './RecipeOverviewSearchContext'
+import { RecipeSharingControls } from './RecipeSharingControls'
+import type { RecipeScope } from '@/db/collections'
+import type { Recipe } from '@/lib/recipe'
 
 export function RecipeViewPage({
   recipeId,

@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Badge, Box, Grid, Heading, Image, Stack, Text } from '@chakra-ui/react'
 import { LuImage, LuImageOff, LuStar } from 'react-icons/lu'
-import type { Recipe } from '@/lib/recipe'
 import {
   difficultyColorPalettes,
   difficultyLabels,
@@ -9,6 +8,7 @@ import {
   recipeUnits,
 } from '@/lib/recipe-options'
 import { sanitizeRecipePreparation } from '@/lib/recipe-preparation'
+import type { Recipe } from '@/lib/recipe'
 
 export function RecipeContent({
   recipe,

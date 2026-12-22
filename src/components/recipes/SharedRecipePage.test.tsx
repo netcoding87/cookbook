@@ -10,9 +10,9 @@ import {
 import userEvent from '@testing-library/user-event'
 import { HttpResponse, delay, http } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { SharedRecipePage } from './SharedRecipePage'
 import { Provider } from '@/components/ui/provider'
 import { server } from '@/test/msw/server'
+import { SharedRecipePage } from './SharedRecipePage'
 
 type TestSession = {
   data: { user: { emailVerified: boolean } } | null

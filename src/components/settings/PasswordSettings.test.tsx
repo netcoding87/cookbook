@@ -3,9 +3,9 @@ import { cleanup, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { HttpResponse, http } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { PasswordSettings } from './PasswordSettings'
 import { server } from '@/test/msw/server'
 import { queryToasts, renderPage } from '@/test/render'
+import { PasswordSettings } from './PasswordSettings'
 
 const mocks = vi.hoisted(() => ({ changePassword: vi.fn() }))
 vi.mock('@/lib/auth-client', () => ({

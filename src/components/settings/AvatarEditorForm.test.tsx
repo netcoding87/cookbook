@@ -2,8 +2,8 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { AvatarEditorForm } from './AvatarEditorForm'
 import { queryToasts, renderPage } from '@/test/render'
+import { AvatarEditorForm } from './AvatarEditorForm'
 
 vi.mock('react-avatar-editor', async () => {
   const { useEffect } = await import('react')

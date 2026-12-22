@@ -1,4 +1,5 @@
 import { Parser } from 'htmlparser2'
+import { recipeCategories } from '@/lib/recipe-options'
 import { formatIsoDuration } from './duration'
 import { parseIngredient } from './ingredients'
 import { escapeHtml, orderedStepList } from './preparation-html'
@@ -6,7 +7,6 @@ import { isShareLinkPath } from './share-link'
 import type { JsonLdNode } from './json-ld'
 import type { ImportedRecipe } from './model'
 import type { RecipeIngredient } from '@/lib/recipe'
-import { recipeCategories } from '@/lib/recipe-options'
 
 const maxSubtitleLength = 160
 

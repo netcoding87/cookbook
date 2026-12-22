@@ -26,11 +26,6 @@ import {
 } from '@chakra-ui/react'
 import { useBlocker } from '@tanstack/react-router'
 import { LuImagePlus } from 'react-icons/lu'
-import { IngredientTable } from './IngredientTable'
-import { PreparationEditor } from './PreparationEditor'
-import { RecipeDraftContext, isRecipeDraftDirty } from './RecipeDraftContext'
-import type { RecipeImageChange, RecipeScope } from '@/db/collections'
-import type { Recipe } from '@/lib/recipe'
 import { FormActions } from '@/components/FormActions'
 import {
   UnsavedChangesContext,
@@ -44,6 +39,11 @@ import {
 } from '@/db/collections'
 import { recipeSchema } from '@/lib/recipe'
 import { recipeCategories } from '@/lib/recipe-options'
+import { IngredientTable } from './IngredientTable'
+import { PreparationEditor } from './PreparationEditor'
+import { RecipeDraftContext, isRecipeDraftDirty } from './RecipeDraftContext'
+import type { RecipeImageChange, RecipeScope } from '@/db/collections'
+import type { Recipe } from '@/lib/recipe'
 
 export function initialRecipe(recipe?: Recipe): Recipe {
   return {

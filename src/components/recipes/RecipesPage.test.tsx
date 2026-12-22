@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createTestRecipeScope } from '@/test/recipes'
+import { renderPage } from '@/test/render'
 import { RecipesPage } from './RecipesPage'
 import type { TestRecipeScopeOptions } from '@/test/recipes'
 import type { Recipe } from '@/lib/recipe'
-import { createTestRecipeScope } from '@/test/recipes'
-import { renderPage } from '@/test/render'
 
 const firstSoup: Recipe = {
   id: 'c0ad6b0a-a003-40b5-b9a2-65a832f0be82',

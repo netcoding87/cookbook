@@ -1,5 +1,5 @@
-import type { RecipeIngredient } from '@/lib/recipe'
 import { recipeUnits } from '@/lib/recipe-options'
+import type { RecipeIngredient } from '@/lib/recipe'
 
 type UnitName = (typeof recipeUnits)[number]['name']
 

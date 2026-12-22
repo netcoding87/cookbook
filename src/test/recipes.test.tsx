@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { cleanup, screen } from '@testing-library/react'
 import { afterEach, expect, it } from 'vitest'
+import { RecipesPage } from '@/components/recipes/RecipesPage'
 import { createTestRecipeScope } from './recipes'
 import { renderPage } from './render'
-import { RecipesPage } from '@/components/recipes/RecipesPage'
 
 afterEach(cleanup)
 

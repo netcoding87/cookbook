@@ -8,14 +8,14 @@ import {
   Stack,
   Text,
 } from '@chakra-ui/react'
-import { AuthLayout } from './AuthPage'
-import { PasswordRequirements } from './PasswordRequirements'
-import type { FormEvent } from 'react'
 import { ErrorState } from '@/components/ErrorState'
 import { PasswordInput } from '@/components/ui/password-input'
 import { authClient } from '@/lib/auth-client'
 import { isValidPassword, passwordMaxLength } from '@/lib/password-policy'
 import { FormActions } from '@/components/FormActions'
+import { PasswordRequirements } from './PasswordRequirements'
+import { AuthLayout } from './AuthPage'
+import type { FormEvent } from 'react'
 
 export function ResetPasswordPage({ token }: { token: string | null }) {
   const [password, setPassword] = useState('')

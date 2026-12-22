@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getAboutRuntimeInfo } from './api.about'
 import { getRecipeSession } from '@/lib/auth'
+import { getAboutRuntimeInfo } from './api.about'
 
 vi.mock('@/lib/auth', () => ({ getRecipeSession: vi.fn() }))
 

@@ -1,12 +1,12 @@
-import { safeFetch } from './fetcher.server'
-import type { SafeFetchOptions } from './fetcher.server'
-import type { RecipeImportImage } from './model'
 import {
   detectRecipeImageType,
   maxRecipeImageBytes,
   stripRecipeImageMetadata,
   validateRecipeImage,
 } from '@/lib/recipe-image.server'
+import { safeFetch } from './fetcher.server'
+import type { SafeFetchOptions } from './fetcher.server'
+import type { RecipeImportImage } from './model'
 
 const imageAccept = 'image/webp,image/jpeg,image/png,image/gif;q=0.9,*/*;q=0.1'
 

@@ -1,6 +1,7 @@
 import { createServer } from 'node:net'
 import { HttpResponse, delay, http, passthrough } from 'msw'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { server } from '@/test/msw/server'
 import { RecipeImportError } from './model'
 import {
   diagnosticText,
@@ -9,7 +10,6 @@ import {
 } from './recognition-client.server'
 import type { AddressInfo } from 'node:net'
 import type { RecognizedRecipe } from './recognition-schema'
-import { server } from '@/test/msw/server'
 
 const baseUrl = 'https://vision.example.test/v1'
 // A loopback port that was just released: requests to it fail with a real

@@ -18,12 +18,12 @@ import {
   vi,
 } from 'vitest'
 import { HttpResponse, http } from 'msw'
-import { AuthenticatedApp } from './AuthenticatedApp'
-import { SignedInRecipes } from './SignedInRecipes'
-import type { AnchorHTMLAttributes } from 'react'
 import { Provider } from '@/components/ui/provider'
 import { SettingsPage } from '@/components/settings/SettingsPage'
 import { server } from '@/test/msw/server'
+import { AuthenticatedApp } from './AuthenticatedApp'
+import { SignedInRecipes } from './SignedInRecipes'
+import type { AnchorHTMLAttributes } from 'react'
 
 const routerMocks = vi.hoisted(() => ({ pathname: '/' }))
 

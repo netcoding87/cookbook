@@ -2,14 +2,14 @@ import { drizzleAdapter } from '@better-auth/drizzle-adapter'
 import { betterAuth } from 'better-auth'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { tanstackStartCookies } from 'better-auth/tanstack-start'
+import { db } from '@/db'
+import { account, session, user as userTable, verification } from '@/db/schema'
 import { sendAuthEmail } from './email'
 import {
   isValidPassword,
   passwordMaxLength,
   passwordMinLength,
 } from './password-policy'
-import { db } from '@/db'
-import { account, session, user as userTable, verification } from '@/db/schema'
 
 function requiredEnvironmentVariable(name: string) {
   const value = process.env[name]

@@ -7,12 +7,12 @@ import {
 } from '@tanstack/react-router'
 import { act, render } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { ReactElement } from 'react'
-import type { RecipeDraft } from '@/components/recipes/RecipeDraftContext'
-import type { RecipeOverviewSearch } from '@/lib/recipe-overview-search'
 import { RecipeDraftContext } from '@/components/recipes/RecipeDraftContext'
 import { RecipeOverviewSearchContext } from '@/components/recipes/RecipeOverviewSearchContext'
 import { Toaster, toaster } from '@/components/ui/toaster'
+import type { ReactElement } from 'react'
+import type { RecipeDraft } from '@/components/recipes/RecipeDraftContext'
+import type { RecipeOverviewSearch } from '@/lib/recipe-overview-search'
 
 export type RenderPageOptions = {
   /** Path the memory router starts at. */

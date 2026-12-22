@@ -1,10 +1,10 @@
 import sharp from 'sharp'
-import { RecipeImportError } from './model'
-import type { RecognitionImage } from './recognition-client.server'
 import {
   detectRecipeImageType,
   maxRecipeImageBytes,
 } from '@/lib/recipe-image.server'
+import { RecipeImportError } from './model'
+import type { RecognitionImage } from './recognition-client.server'
 
 /** Long edge vision models process without downscaling further. */
 export const maxRecognitionImageEdge = 1568

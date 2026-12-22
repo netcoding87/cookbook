@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { toaster } from '@/components/ui/toaster'
 import {
   notifyPending,
   notifySuccess,
   pendingToastDuration,
   successToastDuration,
 } from './feedback'
-import { toaster } from '@/components/ui/toaster'
 
 describe('feedback', () => {
   afterEach(() => {
