@@ -308,8 +308,8 @@ npm run generate:pwa-assets
 
 ### Requirements
 
-- **Node.js 24.12.0** and npm for local development; the Node version is also
-  configured for [Volta](https://volta.sh/) in `package.json`.
+- **Node.js** and npm for local development, in the version pinned for
+  [Volta](https://volta.sh/) in `package.json` (`volta.node`).
 - **Docker and Docker Compose** for PostgreSQL and ElectricSQL.
 - **Git** for version control.
 - **OpenSpec CLI** for spec-driven development:

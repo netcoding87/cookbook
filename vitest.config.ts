@@ -20,6 +20,9 @@ export default defineConfig({
       {
         extends: true,
         test: {
+          // Node 25+ defines its own localStorage (undefined without
+          // --localstorage-file), which hides the jsdom Web Storage.
+          execArgv: ['--no-experimental-webstorage'],
           exclude: [integrationTests],
           include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts'],
           name: 'unit',
