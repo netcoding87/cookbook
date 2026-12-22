@@ -104,6 +104,13 @@
       "minimumReleaseAgeBehaviour": "timestamp-optional"
     },
     {
+      "description": "Local and test PostgreSQL follow the major version of the production database in Dokploy: raise it only after production was upgraded",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["postgres"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
       "groupName": "Mailpit image",
       "matchDatasources": ["docker"],
       "matchPackageNames": ["axllent/mailpit"]

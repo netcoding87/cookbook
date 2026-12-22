@@ -184,7 +184,10 @@ dependencies, commands, or conventions change.
 - Keep production `docker-compose.yaml` independent of the local PostgreSQL
   service; `docker-compose.override.yaml` is local only.
 - Reference service images by explicit version, never `latest`, and use the
-  same version in Compose and `src/test/environment/stack.ts`. Keep the Node
+  same version in Compose and `src/test/environment/stack.ts`. Local and test
+  PostgreSQL use the major version of the production database in Dokploy;
+  Renovate proposes no PostgreSQL major update, so raise it by hand after
+  production was upgraded, with a new local volume. Keep the Node
   version only in `volta.node` and the `Dockerfile`; workflows read it from
   `package.json`.
 - The CI workflow (`.github/workflows/ci.yml`) runs every test level on pull
