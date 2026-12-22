@@ -1,5 +1,6 @@
 import { setupServer } from 'msw/node'
 import { handlers } from './handlers'
+import type { UnhandledFrameHandle } from 'msw'
 
 /**
  * Answers every HTTP request of unit and component tests. Tests override
@@ -17,14 +18,25 @@ server.events.on('response:mocked', ({ response }) => {
 
 const unhandled: Array<string> = []
 
+type UnhandledFrameCallback = Extract<
+  UnhandledFrameHandle,
+  (...args: Array<never>) => unknown
+>
+
 /**
  * Records a request no handler answers. Throwing makes MSW answer it with a
  * 500 response, so it never reaches the network. The unit setup fails the
  * running test afterwards, even when the code under test handles the error
  * response.
  */
-export function rejectUnhandledRequest(request: Request): never {
-  const description = `${request.method} ${request.url}`
+export const rejectUnhandledRequest: UnhandledFrameCallback = ({ frame }) => {
+  const { data } = frame
+  const description =
+    data instanceof Object &&
+    'request' in data &&
+    data.request instanceof Request
+      ? `${data.request.method} ${data.request.url}`
+      : `${frame.protocol} frame`
   unhandled.push(description)
   throw new Error(`Unhandled request in a unit test: ${description}`)
 }

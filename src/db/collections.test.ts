@@ -2,6 +2,7 @@
 import { CollectionPreloadAbortedError } from '@tanstack/react-db'
 import { HttpResponse, delay, http } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { recordFetchCalls } from '@/test/fetch-calls'
 import { createTestRecipeScope } from '@/test/recipes'
 import { server } from '@/test/msw/server'
 import { stubNodeFormData } from '@/test/node-form-data'
@@ -148,6 +149,7 @@ describe('session recipe scopes', () => {
 
   it('uses separate uncached shapes and aborts a disposed stream', async () => {
     const requests = serveShape()
+    const fetchCalls = recordFetchCalls()
     const first = createRecipeScope('session-a')
     const second = createRecipeScope('session-b')
     const firstReady = abandonedPreload(first)
@@ -158,7 +160,10 @@ describe('session recipe scopes', () => {
     expect(new URL(firstRequest.url).searchParams.get('scope')).not.toBe(
       new URL(secondRequest.url).searchParams.get('scope'),
     )
-    expect(firstRequest.cache).toBe('no-store')
+    expect(fetchCalls('/api/electric/recipes')).toEqual([
+      expect.objectContaining({ cache: 'no-store' }),
+      expect.objectContaining({ cache: 'no-store' }),
+    ])
     expect(firstRequest.headers.get('x-cookbook-session')).toBe('session-a')
     expect(secondRequest.headers.get('x-cookbook-session')).toBe('session-b')
 
@@ -533,13 +538,16 @@ describe('session recipe scopes', () => {
     const requests = serveApi('post', '/api/recipe-import', () =>
       HttpResponse.json({ recipe, imageFailed: true }),
     )
+    const fetchCalls = recordFetchCalls()
     const scope = createRecipeScope('session-a')
 
     await expect(
       scope.importRecipe('https://example.com/rezept'),
     ).resolves.toEqual({ recipe, imageFailed: true })
     const [request] = requests
-    expect(request.cache).toBe('no-store')
+    expect(fetchCalls('/api/recipe-import')).toEqual([
+      expect.objectContaining({ cache: 'no-store' }),
+    ])
     expect(request.headers.get('X-Cookbook-Session')).toBe('session-a')
     expect(await request.json()).toEqual({ url: 'https://example.com/rezept' })
     await scope.dispose()
@@ -573,24 +581,33 @@ describe('session recipe scopes', () => {
 
   it('sends a photo import as multipart form data', async () => {
     const recipe = { ...importedRecipe, name: 'Apfelkuchen', source: null }
-    const requests = serveApi('post', '/api/recipe-photo-import', () =>
-      HttpResponse.json({ recipe }),
+    // The request body streams from the connection: read it before answering.
+    let body: FormData | undefined
+    const requests = serveApi(
+      'post',
+      '/api/recipe-photo-import',
+      async (request) => {
+        body = await request.formData()
+        return HttpResponse.json({ recipe })
+      },
     )
+    const fetchCalls = recordFetchCalls()
     const scope = createRecipeScope('session-a')
     await stubNodeFormData()
     const photo = new Blob(['photo'], { type: 'image/jpeg' })
 
     await expect(scope.importRecipePhoto(photo)).resolves.toEqual({ recipe })
     const [request] = requests
-    expect(request.cache).toBe('no-store')
+    expect(fetchCalls('/api/recipe-photo-import')).toEqual([
+      expect.objectContaining({ cache: 'no-store' }),
+    ])
     expect(request.headers.get('X-Cookbook-Session')).toBe('session-a')
     // The browser sets the multipart boundary; the client must not override it.
     expect(request.headers.get('Content-Type')).toMatch(
       /^multipart\/form-data; boundary=/,
     )
-    const body = await request.formData()
-    expect(body.getAll('photo')).toHaveLength(1)
-    expect((body.get('photo') as File).name).toBe('photo.jpg')
+    expect(body?.getAll('photo')).toHaveLength(1)
+    expect((body?.get('photo') as File).name).toBe('photo.jpg')
     await scope.dispose()
   })
 
@@ -599,6 +616,7 @@ describe('session recipe scopes', () => {
       delay('infinite'),
     )
     const scope = createRecipeScope('session-a')
+    await stubNodeFormData()
     const controller = new AbortController()
     const running = scope.importRecipePhoto(new Blob(['x']), controller.signal)
     await vi.waitFor(() => expect(requests).toHaveLength(1))

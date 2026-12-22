@@ -8,7 +8,7 @@ import {
 
 // Listen before the test file is imported: clients such as Better Auth keep
 // the `fetch` they find at import time, which must already be intercepted.
-server.listen({ onUnhandledRequest: rejectUnhandledRequest })
+server.listen({ onUnhandledFrame: rejectUnhandledRequest })
 
 if (typeof window !== 'undefined') {
   // Chakra measures menus and popovers; jsdom has no ResizeObserver.

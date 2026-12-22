@@ -107,6 +107,8 @@ describe('useAvatar', () => {
       ({ sessionId }) => useAvatar(sessionId),
       { initialProps: { sessionId: 'old-session' } },
     )
+    // The old request must be pending in the handler before the session changes.
+    await waitFor(() => expect(requests).toHaveLength(1))
     rerender({ sessionId: 'new-session' })
     await waitFor(() => expect(result.current.loading).toBe(false))
     await act(() => {

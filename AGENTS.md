@@ -165,7 +165,10 @@ dependencies, commands, or conventions change.
   start an HTTP server. A request without a handler fails the test.
   Register per-test handlers with `server.use`. Only `safeFetch` tests
   (`fetcher.server`, `image.server`) use a local server, because `safeFetch`
-  bypasses the global `fetch`.
+  bypasses the global `fetch`. MSW intercepts on the HTTP level: handlers
+  never see client-only options such as `cache`, so assert those with
+  `recordFetchCalls` (`src/test/fetch-calls.ts`), which observes `fetch`
+  without replacing it, and read a request body in the handler.
 - Component tests render with `renderPage` (`src/test/render.tsx`, real
   router and contexts) and get recipes from `createTestRecipeScope`
   (`src/test/recipes.ts`): the real recipe scope with an in-memory stream
