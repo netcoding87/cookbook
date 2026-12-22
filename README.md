@@ -404,6 +404,30 @@ initialization variables are applied when an empty data directory is first
 created; changing `.env` later does not automatically update an existing
 database user.
 
+Local PostgreSQL uses the major version of the production database. A new
+major version cannot open the data of the previous one, so each major
+version gets a new volume. To keep local data from the PostgreSQL 17
+volume `cookbook_postgres_data`, dump it with a temporary container before
+starting the new version, restore it into the new database and recreate
+ElectricSQL so it builds its shapes from the restored data:
+
+```sh
+set -a; . ./.env; set +a
+docker compose down
+docker run -d --name cookbook-pg17 \
+  -v cookbook_postgres_data:/var/lib/postgresql/data postgres:17-alpine
+until docker exec cookbook-pg17 pg_isready -U "$APP_DB_USER" -d "$APP_DB_NAME"; do sleep 1; done
+docker exec cookbook-pg17 pg_dump -U "$APP_DB_USER" -d "$APP_DB_NAME" > cookbook.sql
+docker rm -f cookbook-pg17
+docker compose up -d --wait postgres
+docker compose exec -T postgres \
+  psql -v ON_ERROR_STOP=1 -U "$APP_DB_USER" -d "$APP_DB_NAME" < cookbook.sql
+docker compose up -d --force-recreate
+```
+
+After checking the restored data, remove `cookbook.sql` and the old volume
+with `docker volume rm cookbook_postgres_data`.
+
 To capture authentication emails locally, use these SMTP settings in `.env`
 when running the app with Vite:
 
