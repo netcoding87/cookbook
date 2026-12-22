@@ -70,7 +70,7 @@
     "@vitest/coverage-v8": "^4.1.12",
     "dotenv": "^18.0.0",
     "drizzle-kit": "^0.31.8",
-    "eslint": "^9.0.0",
+    "eslint": "^10.0.0",
     "jsdom": "^27.0.0",
     "magicast": "^0.5.5",
     "msw": "^2.15.0",
