@@ -20,6 +20,7 @@ import {
 import { HttpResponse, http } from 'msw'
 import { Provider } from '@/components/ui/provider'
 import { SettingsPage } from '@/components/settings/SettingsPage'
+import { accountDeletionFarewell } from '@/lib/account-deletion-copy'
 import { server } from '@/test/msw/server'
 import { AuthenticatedApp } from './AuthenticatedApp'
 import { SignedInRecipes } from './SignedInRecipes'
@@ -719,6 +720,7 @@ describe('AuthenticatedApp', () => {
       }),
     )
     authMocks.useSession.mockReturnValue(sessionState)
+    const scrollTo = vi.spyOn(window, 'scrollTo')
     const app = renderApp('settings')
     await userEvent.click(screen.getByRole('button', { name: 'Konto löschen' }))
     await userEvent.type(
@@ -746,13 +748,29 @@ describe('AuthenticatedApp', () => {
       </Provider>,
     )
     expect(
-      await screen.findByText(
-        'Dein Konto und alle deine Rezepte wurden endgültig gelöscht.',
-      ),
-    ).toHaveAttribute('role', 'status')
+      await screen.findByRole('heading', { level: 1, name: 'Konto gelöscht' }),
+    ).toBeVisible()
+    const farewell = screen.getByRole('status')
+    for (const paragraph of accountDeletionFarewell) {
+      expect(within(farewell).getByText(paragraph)).toBeVisible()
+    }
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Bestätigungsmail konnte nicht versendet werden',
     )
+    expect(screen.getByRole('button', { name: 'Darstellung' })).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: 'Benutzermenü' }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('img')).not.toBeInTheDocument()
+    expect(
+      document.querySelector('img[src="/illustrations/account-deleted.svg"]'),
+    ).toHaveAttribute('alt', '')
+    expect(screen.getByRole('link', { name: 'Zur Anmeldung' })).toHaveAttribute(
+      'href',
+      '/',
+    )
+    expect(scrollTo).toHaveBeenCalledWith(0, 0)
+    scrollTo.mockRestore()
 
     authMocks.useSession.mockReturnValue({
       ...sessionState,

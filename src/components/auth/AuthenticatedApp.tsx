@@ -1,10 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
-import { Box, Button, Container, Heading, Stack, Text } from '@chakra-ui/react'
+import {
+  Box,
+  Button,
+  Container,
+  EmptyState,
+  Image,
+  Stack,
+  Text,
+} from '@chakra-ui/react'
+import { Link as RouterLink } from '@tanstack/react-router'
 import { getGlobalBroadcastChannel } from 'better-auth/client'
+import { AppHeader, AppPanel, AppShell } from '@/components/AppLayout'
 import { Loading } from '@/components/Loading'
 import { ErrorState } from '@/components/ErrorState'
+import { accountDeletionFarewell } from '@/lib/account-deletion-copy'
 import { authClient } from '@/lib/auth-client'
-import { FormActions } from '@/components/FormActions'
 import { SignedInContent } from './SignedInContent'
 import { AuthPage } from './AuthPage'
 
@@ -30,6 +40,12 @@ export function AuthenticatedApp({ children }: { children: React.ReactNode }) {
   const latestSessionId = useRef<string | null>(null)
   if (session?.session.id) latestSessionId.current = session.session.id
   const revalidateRef = useRef<() => void>(() => {})
+
+  // The confirmation replaces the settings page in place, so start it at the
+  // top instead of at the settings page's scroll position.
+  useEffect(() => {
+    if (deletionResult) window.scrollTo(0, 0)
+  }, [deletionResult])
 
   useEffect(() => {
     let revision = 0
@@ -127,27 +143,46 @@ export function AuthenticatedApp({ children }: { children: React.ReactNode }) {
     (!session?.session.id || session.session.id === deletionResult.sessionId)
   ) {
     return (
-      <Container maxW="md" py={{ base: 8, md: 16 }}>
-        <Stack gap={4}>
-          <Heading as="h1" size="lg">
-            Konto gelöscht
-          </Heading>
-          <Text role="status">
-            Dein Konto und alle deine Rezepte wurden endgültig gelöscht.
-          </Text>
-          {!deletionResult.notificationSent && (
-            <Text color="fg.error" role="alert">
-              Die Bestätigungsmail konnte nicht versendet werden. Dein Konto
-              wurde trotzdem gelöscht.
-            </Text>
-          )}
-          <FormActions>
-            <Button onClick={() => setDeletionResult(null)}>
-              Zur Anmeldung
-            </Button>
-          </FormActions>
-        </Stack>
-      </Container>
+      <AppShell>
+        <AppHeader />
+        <AppPanel>
+          <EmptyState.Root px={{ base: 2, md: 8 }} py={{ base: 8, md: 12 }}>
+            <EmptyState.Content gap={6} textAlign="center">
+              <EmptyState.Indicator>
+                <Image
+                  alt=""
+                  h={{ base: 48, md: 64 }}
+                  maxW="full"
+                  objectFit="contain"
+                  src="/illustrations/account-deleted.svg"
+                  w={{ base: 48, md: 64 }}
+                />
+              </EmptyState.Indicator>
+              <Stack gap={2} maxW="xl">
+                <EmptyState.Title as="h1">Konto gelöscht</EmptyState.Title>
+                <Stack gap={2} role="status">
+                  {accountDeletionFarewell.map((paragraph) => (
+                    <EmptyState.Description key={paragraph}>
+                      {paragraph}
+                    </EmptyState.Description>
+                  ))}
+                </Stack>
+              </Stack>
+              {!deletionResult.notificationSent && (
+                <Text color="fg.error" role="alert">
+                  Die Bestätigungsmail konnte nicht versendet werden. Dein Konto
+                  wurde trotzdem gelöscht.
+                </Text>
+              )}
+              <Button asChild>
+                <RouterLink onClick={() => setDeletionResult(null)} to="/">
+                  Zur Anmeldung
+                </RouterLink>
+              </Button>
+            </EmptyState.Content>
+          </EmptyState.Root>
+        </AppPanel>
+      </AppShell>
     )
   }
 

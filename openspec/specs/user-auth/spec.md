@@ -120,6 +120,22 @@ and entry of the account email address.
 - **WHEN** account deletion succeeds but the notification email cannot be sent
 - **THEN** the user is informed that the account was deleted and the email could not be sent
 
+#### Scenario: Deletion confirmation in the application frame
+
+- **WHEN** account deletion succeeds
+- **THEN** the confirmation is shown inside the application frame with the brand and theme selection but without an account menu
+- **AND** it shows a decorative illustration that assistive technology ignores, the heading "Konto gelöscht", and a single action that leads to sign-in on the start page
+
+#### Scenario: Deletion confirmation matches the notification email
+
+- **WHEN** account deletion succeeds
+- **THEN** the text below the confirmation heading is the same farewell text as the body of the notification email
+
+#### Scenario: Leave the deletion confirmation
+
+- **WHEN** the user chooses "Zur Anmeldung" on the deletion confirmation
+- **THEN** the address changes to the start page and the sign-in form is shown
+
 ### Requirement: Responsive authentication presentation
 
 The authentication experience SHALL show its forms on the left and a food
