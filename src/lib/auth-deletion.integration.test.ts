@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { eq } from 'drizzle-orm'
 import { db } from '@/db'
+import {
+  accountDeletionEmailSubject,
+  accountDeletionEmailText,
+} from '@/lib/account-deletion-copy'
 import * as schema from '@/db/schema'
 import {
   cookieHeader,
@@ -157,9 +161,9 @@ describe('Account deletion integration', () => {
     expect(emailMocks.messages).toHaveLength(1)
     expect(emailMocks.messages[0]).toMatchObject({
       to: 'delete-owner@example.test',
-      subject: 'Dein Cookbook-Konto wurde gelöscht',
+      subject: accountDeletionEmailSubject,
+      text: accountDeletionEmailText,
     })
-    expect(emailMocks.messages[0].text).toContain('endgültig gelöscht')
     expect(emailMocks.messages[0].text).not.toContain('http')
     const secondSession = await request('get-session', {
       headers: { cookie: secondOwnerCookie },

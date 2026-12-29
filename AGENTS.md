@@ -74,7 +74,8 @@ dependencies, commands, or conventions change.
   instead of closing it goes in `auxiliary`. Contextual actions within
   content (image or avatar removal, conflict reload, retry in an alert,
   disclosure toggles) stay start-aligned at natural width. `ErrorState`
-  actions and the shared recipe's call to action stay centered; the recipe
+  actions, the account deletion confirmation's action and the shared
+  recipe's call to action stay centered; the recipe
   reading view header keeps its own layout.
 - Never show plain loading text. A page waiting for its content shows the
   shared `Loading` spinner (`src/components/Loading.tsx`) with a `label`

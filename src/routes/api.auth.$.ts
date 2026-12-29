@@ -1,4 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router'
+import {
+  accountDeletionEmailSubject,
+  accountDeletionEmailText,
+} from '@/lib/account-deletion-copy'
 import { auth, getRecipeSession } from '@/lib/auth'
 import { sendAuthEmail } from '@/lib/email'
 
@@ -68,8 +72,8 @@ async function deleteAccount(request: Request) {
   try {
     await sendAuthEmail({
       to: session.user.email,
-      subject: 'Dein Cookbook-Konto wurde gelöscht',
-      text: 'Schade, dass du uns verlässt. Dein Cookbook-Konto und alle damit verbundenen Rezepte und Daten wurden endgültig gelöscht.\n\nDu kannst jederzeit ein neues Konto erstellen. Wir würden uns freuen, dich wieder bei Cookbook begrüßen zu dürfen.',
+      subject: accountDeletionEmailSubject,
+      text: accountDeletionEmailText,
     })
   } catch (error) {
     notificationSent = false
