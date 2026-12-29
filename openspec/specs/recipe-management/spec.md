@@ -485,8 +485,8 @@ keyboard without a visible drag handle.
 
 ### Requirement: Choose predefined categories and units
 
-The system SHALL offer the legacy category and unit lists, including their
-category hierarchy. A recipe SHALL have at most one category, and each
+The system SHALL offer the predefined category and unit lists, including
+their category hierarchy. A recipe SHALL have at most one category, and each
 ingredient SHALL have at most one unit; both are optional.
 
 #### Scenario: Categories

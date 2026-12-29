@@ -109,16 +109,6 @@ image SHALL be updated together in one pull request.
 - **WHEN** a Node patch release is proposed
 - **THEN** one pull request updates the development toolchain version, every CI workflow and the application image base
 
-### Requirement: Limit updates to the current application
-
-Update proposals SHALL cover only the current application and SHALL NOT
-include the legacy application kept as reference material.
-
-#### Scenario: Outdated legacy dependency
-
-- **WHEN** a dependency of the legacy application is outdated
-- **THEN** no update pull request is opened for it
-
 ### Requirement: Show pending updates
 
 The project SHALL provide one overview of all pending, scheduled and
