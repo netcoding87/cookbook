@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { queryToasts, renderPage } from '@/test/render'
+import { findToast, queryToasts, renderPage } from '@/test/render'
 import { AvatarEditorForm } from './AvatarEditorForm'
 
 vi.mock('react-avatar-editor', async () => {
@@ -73,9 +73,7 @@ describe('AvatarEditorForm', () => {
       expect(onSave).toHaveBeenCalledOnce()
       expect(onSave.mock.calls[0][0]).toBeInstanceOf(Blob)
       expect(onOpen).toHaveBeenCalledOnce()
-      expect(
-        await screen.findByText('Dein Avatar wurde gespeichert.'),
-      ).toBeVisible()
+      expect(await findToast('Dein Avatar wurde gespeichert.')).toBeVisible()
       await waitFor(() =>
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
       )

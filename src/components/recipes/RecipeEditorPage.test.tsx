@@ -13,7 +13,7 @@ import { syncPendingSavedMessage } from '@/db/collections'
 import { server } from '@/test/msw/server'
 import { stubNodeFormData } from '@/test/node-form-data'
 import { createTestRecipeScope } from '@/test/recipes'
-import { queryToasts, renderPage } from '@/test/render'
+import { findToast, queryToasts, renderPage } from '@/test/render'
 import { RecipeEditorPage } from './RecipeEditorPage'
 import { RecipeDraftContext } from './RecipeDraftContext'
 import type { RecipeDraft } from './RecipeDraftContext'
@@ -284,7 +284,7 @@ describe('RecipeEditorPage loading and saving', () => {
       await user.click(screen.getByRole('button', { name: 'Rezept speichern' }))
 
       await waitFor(() => expect(router.state.location.pathname).toBe(target))
-      expect(await screen.findByText(syncPendingSavedMessage)).toBeVisible()
+      expect(await findToast(syncPendingSavedMessage)).toBeVisible()
       expect(screen.queryByText(savedFeedback)).not.toBeInTheDocument()
       expect(screen.queryByText(/txId/i)).not.toBeInTheDocument()
       expect(

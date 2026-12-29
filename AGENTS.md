@@ -58,8 +58,9 @@ dependencies, commands, or conventions change.
   (`src/lib/feedback.ts`), never with inline status text. The one shared
   `Toaster` is rendered in `src/routes/__root.tsx`, so a toast fired before a
   navigation stays visible. Failures and texts describing a page state never
-  become toasts. Component tests find toasts by text and check their absence
-  with `queryToasts()` from `src/test/render.tsx`.
+  become toasts. Component tests find toasts by text with `findToast()`, which
+  waits until the toaster has shown them, and check their absence with
+  `queryToasts()` from `src/test/render.tsx`.
 - Show a running request on the button that started it with Chakra's
   `loading` state and a `loadingText` naming the action; a button without
   loading text keeps its accessible name through `aria-label`.
@@ -174,6 +175,11 @@ dependencies, commands, or conventions change.
   (`stream.upsert`, `remove`, `fail`, `recover`) and MSW handlers for the
   recipe API. Do not mock the router, `@tanstack/react-db` or
   `@/db/collections`. Tests that send files call `stubNodeFormData()`.
+- jsdom computes styles for a fixed 1024px viewport and resolves design
+  tokens, so component tests check layouts per breakpoint and the tokens a
+  component uses with `baseStyle()` and `mdStyle()` (`src/test/styles.ts`),
+  not with `getComputedStyle` or `toHaveStyle`. The test setup disables CSS
+  animations, because jsdom never fires their events.
 - Coverage is reported (`npm run test:coverage`, CI artifacts) without a
   minimum threshold.
 - Use `npm run db:seed -- <email>` only with a local PostgreSQL URL and an

@@ -4,7 +4,7 @@ import { HttpResponse, http } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { server } from '@/test/msw/server'
 import { createTestRecipeScope } from '@/test/recipes'
-import { renderPage } from '@/test/render'
+import { findToast, renderPage } from '@/test/render'
 import { RecipeSharingControls } from './RecipeSharingControls'
 import type { Recipe } from '@/lib/recipe'
 
@@ -85,7 +85,7 @@ describe('RecipeSharingControls', () => {
 
     await user.click(copyButton)
 
-    const toast = await screen.findByText('Link kopiert.')
+    const toast = await findToast('Link kopiert.')
     expect(toast).toBeVisible()
     expect(
       toast.closest('[data-scope="toast"][data-part="root"]'),

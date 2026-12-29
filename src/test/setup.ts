@@ -19,6 +19,13 @@ if (typeof window !== 'undefined') {
   }
   // The router restores the scroll position, which jsdom does not implement.
   window.scrollTo = () => {}
+  // jsdom computes animation styles but never fires animation events, so
+  // Chakra would keep closed dialogs mounted while it waits for their exit
+  // animation. Without an animation they unmount immediately.
+  const noAnimations = document.createElement('style')
+  noAnimations.textContent =
+    '*, *::before, *::after { animation-name: none !important; }'
+  document.head.append(noAnimations)
 }
 
 afterEach(() => {

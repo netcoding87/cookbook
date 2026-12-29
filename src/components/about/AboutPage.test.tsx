@@ -6,6 +6,7 @@ import { HttpResponse, http } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fixtures } from '@/test/msw/handlers'
 import { server } from '@/test/msw/server'
+import { baseStyle } from '@/test/styles'
 import { AboutPage } from './AboutPage'
 import type { JsonBodyType } from 'msw'
 
@@ -190,14 +191,14 @@ describe('AboutPage changelog', () => {
       name: '2026-12-07',
     })
     expect(dateHeading).toBeVisible()
-    expect(dateHeading).toHaveStyle({
-      fontSize: 'var(--chakra-font-sizes-sm)',
+    expect(baseStyle(dateHeading)).toMatchObject({
+      'font-size': 'var(--chakra-font-sizes-sm)',
     })
     const entry = screen.getByText('feat: add build information')
     expect(entry).toBeVisible()
-    expect(entry).toHaveStyle({
+    expect(baseStyle(entry)).toMatchObject({
       color: 'var(--chakra-colors-fg-muted)',
-      fontSize: 'var(--chakra-font-sizes-sm)',
+      'font-size': 'var(--chakra-font-sizes-sm)',
     })
     expect(
       screen.getByText(
@@ -206,10 +207,10 @@ describe('AboutPage changelog', () => {
     ).toBeVisible()
     const separator = screen.getByRole('separator')
     expect(separator).toBeVisible()
-    expect(separator).toHaveStyle({
-      marginBottom: 'var(--chakra-spacing-4)',
+    expect(baseStyle(separator)).toMatchObject({
+      'margin-bottom': 'var(--chakra-spacing-4)',
     })
-    expect(separator.parentElement).toHaveStyle({
+    expect(baseStyle(separator.parentElement!)).toMatchObject({
       gap: 'var(--chakra-spacing-5)',
     })
     expect(

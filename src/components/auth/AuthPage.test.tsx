@@ -6,7 +6,7 @@ import { HttpResponse, http } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Toaster, toaster } from '@/components/ui/toaster'
 import { server } from '@/test/msw/server'
-import { queryToasts } from '@/test/render'
+import { findToast, queryToasts } from '@/test/render'
 import { AuthPage } from './AuthPage'
 
 afterEach(cleanup)
@@ -318,7 +318,7 @@ describe('AuthPage email verification', () => {
     await user.click(
       screen.getByRole('button', { name: 'Bestätigungslink erneut senden' }),
     )
-    const toast = await screen.findByText(/wurde ein Bestätigungslink gesendet/)
+    const toast = await findToast(/wurde ein Bestätigungslink gesendet/)
     expect(toast).toBeVisible()
     expect(queryToasts()).toEqual([
       toast.closest('[data-scope="toast"][data-part="root"]'),

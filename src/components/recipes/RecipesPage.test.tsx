@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createTestRecipeScope } from '@/test/recipes'
 import { renderPage } from '@/test/render'
+import { baseStyle } from '@/test/styles'
 import { RecipesPage } from './RecipesPage'
 import type { TestRecipeScopeOptions } from '@/test/recipes'
 import type { Recipe } from '@/lib/recipe'
@@ -161,9 +162,9 @@ describe('RecipesPage overview', () => {
       ).not.toBeInTheDocument()
 
     // Category and difficulty appear as plain values without labels.
-    expect(tile(longTitle).getByText('Sonstiges')).toHaveStyle({
-      fontSize: 'var(--chakra-font-sizes-sm)',
-      marginTop: 'var(--chakra-spacing-1)',
+    expect(baseStyle(tile(longTitle).getByText('Sonstiges'))).toMatchObject({
+      'font-size': 'var(--chakra-font-sizes-sm)',
+      'margin-top': 'var(--chakra-spacing-1)',
     })
     expect(
       tile('Unrated placeholder').getByText('Keine Kategorie'),
@@ -182,11 +183,9 @@ describe('RecipesPage overview', () => {
     ]) {
       const badge = tile(name).getByText(difficulty)
       expect(badge).toBeVisible()
-      expect(
-        getComputedStyle(badge).getPropertyValue(
-          '--chakra-colors-color-palette-subtle',
-        ),
-      ).toBe(`var(--chakra-colors-${palette}-subtle)`)
+      expect(baseStyle(badge)).toMatchObject({
+        '--chakra-colors-color-palette-subtle': `var(--chakra-colors-${palette}-subtle)`,
+      })
     }
     for (const difficulty of ['Einfach', 'Mittel', 'Schwer'])
       expect(
