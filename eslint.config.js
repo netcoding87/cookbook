@@ -4,7 +4,6 @@ export default [
   ...tanstackConfig,
   {
     ignores: [
-      'legacy/**',
       'src/routeTree.gen.ts',
       'src/components/ui/**',
       '.output/**',

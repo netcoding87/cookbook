@@ -15,7 +15,7 @@
   "automergeStrategy": "squash",
   "prHourlyLimit": 0,
   "labels": ["dependencies"],
-  "ignorePaths": ["**/node_modules/**", "legacy/**"],
+  "ignorePaths": ["**/node_modules/**"],
   "lockFileMaintenance": {
     "enabled": true,
     "automerge": false

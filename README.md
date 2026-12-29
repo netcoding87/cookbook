@@ -80,16 +80,12 @@ cookbook/
 ├── drizzle/                  # Generated database migrations
 ├── e2e/                      # End-to-end journeys (Playwright)
 ├── openspec/                 # Specifications and changes
-├── legacy/                   # Previous Electron app for reference
 ├── Dockerfile                # Minimal app image (server output and migrations)
 ├── docker-compose.yaml       # Production ElectricSQL service
 ├── docker-compose.override.yaml # Local PostgreSQL and local ports
 ├── renovate.json             # Automated dependency updates
 └── AGENTS.md                 # AI agent guidance
 ```
-
-The legacy app and its data are not migrated. The new app uses a separate
-dataset.
 
 ### Reading and managing recipes
 
@@ -722,8 +718,7 @@ PostgreSQL and Mailpit images are pinned to explicit versions and updated
 together in Compose and in the test environment (`src/test/environment/stack.ts`),
 so production runs the version the tests verified. The Node version lives in
 `volta.node` and the `Dockerfile`; the workflows read it from `package.json`.
-The legacy app is excluded. The "Dependency Dashboard" issue lists all pending
-updates.
+The "Dependency Dashboard" issue lists all pending updates.
 
 Automatically merged updates are published and deployed like any other
 `master` commit. Repository settings managed outside the repository:

@@ -10,8 +10,6 @@ dependencies, commands, or conventions change.
 - Use Conventional Commits for all commits.
 - Use OpenSpec for feature development: create and maintain the relevant change
   artifacts before implementation, then keep specifications and tasks in sync.
-- Treat the previous application as legacy reference material, not as the basis
-  for an in-place migration.
 - Follow established standards and existing library features rather than
   introducing unnecessary custom infrastructure.
 - Add focused tests for new behavior and run the relevant checks.
