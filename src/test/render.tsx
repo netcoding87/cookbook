@@ -5,7 +5,7 @@ import {
   createRootRoute,
   createRouter,
 } from '@tanstack/react-router'
-import { act, render } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { RecipeDraftContext } from '@/components/recipes/RecipeDraftContext'
 import { RecipeOverviewSearchContext } from '@/components/recipes/RecipeOverviewSearchContext'
@@ -55,6 +55,23 @@ export async function renderPage(
   )
   await act(() => router.load())
   return { ...result, draft, overviewSearch, router, user }
+}
+
+/**
+ * Finds a toast by its text once the shared toaster has faded it in: the
+ * toaster shows a new toast one animation frame after rendering it.
+ */
+export async function findToast(text: string | RegExp) {
+  const toast = await screen.findByText(text)
+  await waitFor(() => {
+    if (
+      getComputedStyle(
+        toast.closest('[data-scope="toast"][data-part="root"]') ?? toast,
+      ).opacity === '0'
+    )
+      throw new Error(`The toast "${toast.textContent}" is still hidden.`)
+  })
+  return toast
 }
 
 /** Returns the toasts currently rendered by the shared toaster. */

@@ -2,7 +2,7 @@
 import { cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { queryToasts, renderPage } from '@/test/render'
+import { findToast, queryToasts, renderPage } from '@/test/render'
 import { AvatarSettings } from './AvatarSettings'
 
 vi.mock('./UserAvatar', () => ({
@@ -70,7 +70,7 @@ describe('AvatarSettings', () => {
       screen.getByRole('button', { name: 'Avatar entfernen' }),
     )
     expect(remove).toHaveBeenCalledOnce()
-    expect(await screen.findByText('Dein Avatar wurde entfernt.')).toBeVisible()
+    expect(await findToast('Dein Avatar wurde entfernt.')).toBeVisible()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
@@ -127,7 +127,7 @@ describe('AvatarSettings', () => {
     expect(removing).toBeDisabled()
     expect(removing).toHaveAttribute('data-loading')
     finishRemove()
-    expect(await screen.findByText('Dein Avatar wurde entfernt.')).toBeVisible()
+    expect(await findToast('Dein Avatar wurde entfernt.')).toBeVisible()
   })
 
   it('does not show removal inside the editor', async () => {

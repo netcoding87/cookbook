@@ -9,6 +9,7 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createTestRecipeScope } from '@/test/recipes'
 import { renderPage } from '@/test/render'
+import { baseStyle } from '@/test/styles'
 import { RecipeEditorPage } from './RecipeEditorPage'
 import { RecipeForm } from './RecipeForm'
 import type { RecipeScope } from '@/db/collections'
@@ -93,9 +94,9 @@ describe('RecipeForm closing actions', () => {
     expect(
       cancel.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
-    expect(cancel.parentElement).toHaveStyle({
-      flexDirection: 'column-reverse',
-      justifyContent: 'flex-end',
+    expect(baseStyle(cancel.parentElement!)).toMatchObject({
+      'flex-direction': 'column-reverse',
+      'justify-content': 'flex-end',
     })
   })
 })

@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { syncBlockedMessage, syncPendingDeletedMessage } from '@/db/collections'
 import { server } from '@/test/msw/server'
 import { createTestRecipeScope } from '@/test/recipes'
-import { queryToasts, renderPage } from '@/test/render'
+import { findToast, queryToasts, renderPage } from '@/test/render'
+import { baseStyle } from '@/test/styles'
 import { RecipeViewPage } from './RecipeViewPage'
 import type { HttpHandler } from 'msw'
 import type { RecipeScope } from '@/db/collections'
@@ -192,8 +193,8 @@ describe('RecipeViewPage', () => {
       expect(screen.getByText('vegan').tagName).toBe('SPAN')
       expect(screen.getByText('schnell').tagName).toBe('SPAN')
       expect(screen.queryByText('Tags:')).not.toBeInTheDocument()
-      expect(screen.getByText('(4 Personen)')).toHaveStyle({
-        fontWeight: 'var(--chakra-font-weights-normal)',
+      expect(baseStyle(screen.getByText('(4 Personen)'))).toMatchObject({
+        'font-weight': 'var(--chakra-font-weights-normal)',
       })
       const category = screen.getByText('Dips')
       const tags = screen.getByText('vegan').parentElement
@@ -223,11 +224,10 @@ describe('RecipeViewPage', () => {
       expect(stars.querySelectorAll('svg[fill="currentColor"]')).toHaveLength(4)
       expect(stars.querySelectorAll('svg[fill="none"]')).toHaveLength(1)
       expect(screen.getByText('Einfach')).toBeVisible()
-      expect(
-        getComputedStyle(screen.getByText('Einfach')).getPropertyValue(
-          '--chakra-colors-color-palette-subtle',
-        ),
-      ).toBe('var(--chakra-colors-green-subtle)')
+      expect(baseStyle(screen.getByText('Einfach'))).toMatchObject({
+        '--chakra-colors-color-palette-subtle':
+          'var(--chakra-colors-green-subtle)',
+      })
       const backLink = screen.getByRole('link', {
         name: 'Zurück zu den Rezepten',
       })
@@ -354,11 +354,9 @@ describe('RecipeViewPage', () => {
       async (difficulty, label, palette) => {
         await renderView({ recipes: [{ ...soup, difficulty }] })
 
-        expect(
-          getComputedStyle(screen.getByText(label)).getPropertyValue(
-            '--chakra-colors-color-palette-subtle',
-          ),
-        ).toBe(`var(--chakra-colors-${palette}-subtle)`)
+        expect(baseStyle(screen.getByText(label))).toMatchObject({
+          '--chakra-colors-color-palette-subtle': `var(--chakra-colors-${palette}-subtle)`,
+        })
       },
     )
   })
@@ -447,7 +445,7 @@ describe('RecipeViewPage', () => {
         { method: 'DELETE', recipe: { id: otherSoup.id } },
       ])
       expect(serverRecipes()).toEqual([soup])
-      expect(await screen.findByText('Rezept wurde gelöscht.')).toBeVisible()
+      expect(await findToast('Rezept wurde gelöscht.')).toBeVisible()
     })
 
     it('reports a deletion that synchronization has not delivered yet as done', async () => {
@@ -468,7 +466,7 @@ describe('RecipeViewPage', () => {
       )
 
       await waitFor(() => expect(router.state.location.pathname).toBe('/'))
-      expect(await screen.findByText(syncPendingDeletedMessage)).toBeVisible()
+      expect(await findToast(syncPendingDeletedMessage)).toBeVisible()
       expect(screen.queryByText('Rezept wurde gelöscht.')).toBeNull()
       expect(screen.queryByText(/txId|konnte nicht gelöscht/)).toBeNull()
       expect(test.serverRecipes()).toEqual([otherSoup])
@@ -539,7 +537,7 @@ describe('RecipeViewPage', () => {
 
       await waitFor(() => expect(router.state.location.pathname).toBe('/'))
       expect(serverRecipes()).not.toContainEqual(soup)
-      expect(await screen.findByText('Rezept wurde gelöscht.')).toBeVisible()
+      expect(await findToast('Rezept wurde gelöscht.')).toBeVisible()
     })
 
     it('clears a deletion error when the dialog is closed', async () => {

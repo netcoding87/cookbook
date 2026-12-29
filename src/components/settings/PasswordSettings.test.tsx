@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { HttpResponse, http } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { server } from '@/test/msw/server'
-import { queryToasts, renderPage } from '@/test/render'
+import { findToast, queryToasts, renderPage } from '@/test/render'
 import { PasswordSettings } from './PasswordSettings'
 
 const mocks = vi.hoisted(() => ({ changePassword: vi.fn() }))
@@ -65,9 +65,7 @@ describe('PasswordSettings', () => {
       revokeOtherSessions: false,
       fetchOptions: { headers: { 'X-Cookbook-Session': 'session-one' } },
     })
-    expect(
-      await screen.findByText('Dein Passwort wurde geändert.'),
-    ).toBeVisible()
+    expect(await findToast('Dein Passwort wurde geändert.')).toBeVisible()
     expect(screen.getByLabelText('Neues Passwort')).toHaveValue('')
     expect(screen.getByLabelText('Neues Passwort wiederholen')).toHaveValue('')
   })
@@ -98,9 +96,7 @@ describe('PasswordSettings', () => {
     expect(changing).toHaveAttribute('data-loading')
     expect(changing).toBeDisabled()
     finish({ data: { user: {} }, error: null })
-    expect(
-      await screen.findByText('Dein Passwort wurde geändert.'),
-    ).toBeVisible()
+    expect(await findToast('Dein Passwort wurde geändert.')).toBeVisible()
   })
 
   it('updates the password requirements while typing', async () => {
